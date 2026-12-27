@@ -56,7 +56,13 @@ No Book, and more than 1,000 rows? Then Soba in your browser asks if it should m
 
 Want to look in the Freezer? Open your sheet on a computer, click ☰ at the bottom left, and pick “Freezer”.
 
-## 10. How do I stop?
+## 10. My sheet is a bit older. Is that okay?
+
+Yes, it still works. There may be old words in column C of Custom. Soba doesn’t show them. You can clear them, or just leave them.
+
+The house rules in your sheet don’t change by themselves. The newest ones are always here: [house rules](house-rules.md).
+
+## 11. How do I stop?
 
 - **For a break:** tell each AI in its own chat: “Stop checking Soba.”
 - **For good:** take away the AI’s access to Google Sheets in its app. Did you sign in to Soba with Google? Open your [Google Account’s list of apps](https://myaccount.google.com/connections), tap Soba, and end its access.

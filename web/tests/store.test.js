@@ -521,6 +521,18 @@ test('a request that a helper moved to Bin right away, or that you changed yours
   await store.refresh();
   assert.equal(store.notice, null);
 });
+test('the team hasn’t touched a card for days: the browser knows for how long, and every change starts the count again', async () => {
+  const { store, sheet } = await make({ memory: box() }), now = Date.now, wish = () => store.waited(store.data.items.Out.find((i) => i.cells[0] === 'My wish'));
+  sheet.set('Out', 3, 9, 'My wish'); await store.refresh(); assert.equal(wish(), 0);
+  try {
+    Date.now = () => now() + 0.9 * 864e5; assert.equal(wish(), 0, 'less than a day');
+    Date.now = () => now() + 3.5 * 864e5; assert.equal(wish(), 3);
+    sheet.set('Out', 4, 9, '⏳ I’m on it!\n— Miso'); await store.refresh(); assert.equal(wish(), 0, 'a helper wrote something');
+    Date.now = () => now() + 5 * 864e5; assert.equal(wish(), 1);
+    sheet.set('Out', 4, 9, 'Here you are!\n— Miso'); await store.refresh(); Date.now = () => now() + 9 * 864e5; assert.equal(wish(), 0, 'it’s your turn now, so nobody else is late');
+    Date.now = () => now() - 864e5; assert.equal(wish(), 0, 'a wrong clock');
+  } finally { Date.now = now; }
+});
 test('“With the team”: the newest change comes first, also when you come back, and the browser keeps only codes', async () => {
   const memory = box(), { store, sheet } = await make({ memory }), list = (s) => s.withTeam.map((i) => i.cells[0]).filter((w) => w.includes('wish'));
   sheet.set('Out', 3, 9, 'My old wish'); await store.refresh(); await wait(5);

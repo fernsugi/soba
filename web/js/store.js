@@ -284,6 +284,8 @@ export class Store {
     const time = (item) => this.#times[code(item)] ?? Infinity, list = (this.data?.withTeam ?? []).map((item) => [item, time(item)]);
     return list.sort(([, a], [, b]) => (a === b ? 0 : a < b ? 1 : -1)).map(([item]) => item);
   }
+  /** For how many whole days nothing has changed on a card that waits for the team, as far as this browser knows. */
+  waited(item) { const from = this.#times[code(item)]; return from && !item.needsYou ? Math.max(0, Math.floor((Date.now() - from) / 864e5)) : 0; }
   #show() {
     if (!this.#real) return;
     const s = this.#real.copy();

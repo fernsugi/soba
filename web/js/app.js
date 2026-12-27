@@ -1,9 +1,9 @@
 // Every page of Soba, drawn from the store. The look is copied from the iPhone app.
-import { bowl, face, icon } from './art.js';
+import { bowl, face, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
 import { around, filled, FULL, has, hint, KINDS, NO_NAME, PRIORITIES, saysSend, short, STATUSES, STAY, shown as label, voices, when } from './sheet.js';
-import { count, say } from './words.js';
+import { count, days, say } from './words.js';
 
 const TABS = [['home', say('Home')], ['hall', say('Hall')], ['tasks', say('Tasks')], ['more', say('More')]];
 /** What's behind “More”: its place, its name and its picture. On a computer they're in the menu on the left. */
@@ -135,8 +135,10 @@ export function start(store, root) {
   }
   /** Who a row's title is from: your own request, or a helper's question. A draft says “To …”, and anyone can add a task, so those say nothing. */
   const from = (i) => (i.tab === 'Out' ? YOU : i.tab === 'In' ? i.signed(names()).name ?? say('Your team') : null);
+  /** The team hasn't touched it for more than a day? Then it says for how long. */
+  const state = (i) => (store.waited(i) ? `${i.state} · ${days(store.waited(i))}` : i.state);
   const itemRow = (i) => row({
-    key: i.id, id: i.id, from: from(i), title: i.title, state: i.state, look: i.needsYou ? 'gold' : i.done ? 'done' : '', onclick: () => open({ item: i }),
+    key: i.id, id: i.id, from: from(i), title: i.title, state: state(i), look: i.needsYou ? 'gold' : i.done ? 'done' : '', onclick: () => open({ item: i }),
     symbol: i.tab === 'Task' ? (i.done ? 'check' : 'tasks') : i.tab === 'Out' && !i.needsYou ? 'clock' : SYMBOL[i.tab], // No check mark with the team: it would look finished.
   });
   const rows = (list) => h('div', { class: 'card rows' }, list);
@@ -326,8 +328,8 @@ export function start(store, root) {
       h('h2', {}, b.name), h('p', { class: filled(b.now) ? 'busy' : 'soft' }, filled(b.now) ? b.now : say('Free right now')), filled(b.role) && fold(`bro-${b.name}`, b.role)))), link(say('Invite an AI'), 'open', () => open({ room: 'invite' }), { class: 'plain wide' })]) };
     if (name === 'help') return { name: say('How Soba works'), content: () => [rows(HELP.map(([title, text]) => h('article', { class: 'help', key: title }, h('h2', {}, title), h('p', {}, text)))),
       h('a', { class: 'plain wide', key: 'faq', href: 'https://github.com/fernsugi/soba/blob/main/docs/faq.md', target: '_blank', rel: 'noopener noreferrer' }, icon('open'), say('More questions?'))] };
-    if (name === 'custom') return { name: say('Custom'), content: () => (store.data.custom.length ? [ // Your wishes on top of Soba, newest first. You only look: a helper writes them down.
-      rows(store.data.custom.toReversed().map((w) => h('article', { class: 'wish', key: w.row }, h('h2', {}, w.text)))),
+    if (name === 'custom') return { name: say('Custom'), content: () => (store.data.custom.length ? [ // Your wishes on top of Soba, newest first, each on a card of its own. You only look: a helper writes them down.
+      store.data.custom.toReversed().map((w) => h('article', { class: 'card wish', key: w.row }, topping(w.row), h('h2', {}, w.text))),
       quiet(say('Your team does it your way. Want to change something? Just ask on Home.')),
     ] : h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('Plain noodles so far!')), h('p', { class: 'soft' }, say('Want Soba your way? Just ask on Home, like “Call me Captain” or “Short answers, please”.')))) };
     const q = (finds.bin ?? '').trim(), n = shown.bin ?? 40, all = store.data?.bin ?? [], kinds = KINDS.filter((k) => all.some((b) => b.kind === k)), kind = kinds.includes(finds.kind) ? finds.kind : null;
@@ -419,7 +421,9 @@ export function start(store, root) {
         // The answer asks you something? Then its answers are the buttons. “Move to Bin” stays in the menu.
         it.tab === 'Out' && it.needsYou && !it.quick.length && button(say('All done'), bin, 'gold'),
         it.tab === 'Draft' && it.needsYou && [sendIt(it, next), !filled(c[1]) && quiet(NO_NAME)],
-        it.done && button(say('Move to Bin'), bin)));
+        it.done && button(say('Move to Bin'), bin),
+        // Maybe your AI's chat is closed, or it forgot to tidy up. A draft stays: it may not be sent yet.
+        store.waited(it) > 0 && [quiet(say('Nothing has happened here for {days}. Is your AI’s chat still open?', { days: days(store.waited(it)) })), it.tab !== 'Draft' && button(say('Move to Bin'), bin)]));
     const stop = () => { edit = null; update(); };
     let bar = null;
     if (!store.data) bar = null; // The page says why.

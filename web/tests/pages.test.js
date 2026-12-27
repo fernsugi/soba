@@ -70,6 +70,21 @@ test('on a phone Enter starts a new line, and ⌘ + Enter on a small keyboard se
   await p.sees('Sent to the team');
   assert.equal((await texts(p, '.row')).filter((r) => r.includes('One')).length, 1, 'both at once is never two');
 });
+test('the team is quiet for days: the row and the page say it, and one tap moves the card to Bin', { skip }, async () => {
+  const p = await browser.page(); await p.go(`${address}/dev/pretend.html?test`); await p.tap('Just look around'); await p.sees('3 things for you'); await p.wait(650);
+  const row = () => p.run(() => [...document.querySelectorAll('.row')].find((e) => e.innerText.includes('quiet café')).querySelector('.state').innerText), buttons = () => texts(p, '.read .buttons button');
+  const later = (days) => p.run((d) => { const now = Date.now.bind(Date); Date.now = () => now() + d * 864e5; return store.refresh(); }, days);
+  assert.equal(await row(), 'Waiting for the team');
+  await later(1.2); assert.equal(await row(), 'Waiting for the team · 1 day');
+  await later(2); assert.equal(await row(), 'Waiting for the team · 3 days');
+  assert.ok(!(await texts(p, '.card.focus')).join(' ').includes('days'), 'what waits for you is never late');
+  await p.tap('You: Find a quiet café'); await p.sees('Nothing has happened here for 3 days. Is your AI’s chat still open?'); assert.deepEqual(await buttons(), ['Move to Bin']);
+  await p.wait(650); await p.tap('Move to Bin', '.read'); await p.gone('quiet café');
+  // A draft may not be sent yet, so nobody puts it away by accident.
+  await p.run(() => store.quick(store.data.items.Draft[0], 'send')); await p.sees('Undo'); await p.gone('Undo'); await p.until(() => !store.saving);
+  await p.run(() => store.refresh()); await later(2); await p.sees('You said send · 2 days'); await p.tap('To Demo Friend'); await p.sees('Nothing has happened here for 2 days.'); assert.deepEqual(await buttons(), []);
+  assert.deepEqual(p.errors, []); await p.close();
+});
 test('your Book: chapters, pages, and a small wish in Bin that asks first', { skip }, async () => {
   const p = await demo();
   await p.tap('More', '.tabs'); await p.tap('Book'); await p.sees('Good to know'); assert.deepEqual(await texts(p, '.heading'), ['Party', 'Good to know']);
