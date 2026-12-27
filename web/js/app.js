@@ -245,7 +245,7 @@ export function start(store, root) {
     if (store.data) { if (card && card !== top?.id && !mine.some((i) => i.id === card)) gone = card; card = top?.id ?? null; }
     const alone = store.data && !store.data.bros.length && !n && !team.length;
     return {
-      title: !store.data ? 'Soba' : alone ? say('Welcome!') : n === 0 ? say('All clear') : n === 1 ? say('1 thing for you') : say('{n} things for you', { n }), big: store.data && !top && !alone, first: top, alone,
+      title: !store.data ? 'Soba' : alone ? say('Welcome!') : n === 0 ? say('All clear') : things(n), big: store.data && !top && !alone, first: top, alone,
       content: () => (alone && !WIDE.matches ? firstStep() : WIDE.matches ? [ // Here the first one is open already, on the right.
         n > 0 && rows(mine.map(itemRow)), team.length > 0 && [heading(say('With the team')), rows(team.map(itemRow))], !n && !team.length && quiet(say('What you ask shows up here.')),
       ] : [
@@ -455,7 +455,7 @@ export function start(store, root) {
     store.problem && [store.paused ? button(say('Go on'), () => store.goOn(), 'gold') : button(say('Try again'), () => store.refresh()), signOut()]);
 
   /** Things to do with this page: one small button, or a menu. */
-  const tools = (page) => (page.tool ? h('button', { type: 'button', class: 'round', 'aria-label': page.tool[0], title: page.tool[0], onclick: page.tool[2] }, icon(page.tool[1])) : page.menu && h('div', { class: 'menu', key: 'menu' }, h('button', { type: 'button', class: 'round', 'aria-label': say('More'), 'aria-expanded': String(menu), onclick: () => { menu = !menu; update(); } }, icon('dots')),
+  const tools = (page) => (page.tool ? h('button', { type: 'button', class: 'round', 'aria-label': page.tool[0], title: page.tool[0], onclick: page.tool[2] }, icon(page.tool[1])) : page.menu && h('div', { class: 'menu', key: 'menu' }, h('button', { type: 'button', class: 'round', 'aria-label': say('More choices'), 'aria-expanded': String(menu), onclick: () => { menu = !menu; update(); } }, icon('dots')),
     menu && h('div', { class: 'choices' }, page.menu.map(([label, symbol, act, off]) => h('button', { type: 'button', disabled: off, onclick: () => { menu = false; act(); } }, label, icon(symbol))))));
 
   /** One part of the screen: what's on top, the part that scrolls, and a box at the bottom. */
@@ -499,7 +499,10 @@ export function start(store, root) {
       pane(right, open ? `read-${here}` : `none-${at}`, { look: 'reading', note: 'low', top: h('header', { class: 'header over' }, toast(), right.menu && right.menu.map(([label, symbol, act]) => link(label, symbol, act))) })];
   }
 
-  const tabs = () => h('nav', { class: 'tabs', key: 'tabs' }, TABS.map(([id, name]) => h('button', { type: 'button', key: id, 'aria-current': place.tab === id ? 'page' : null, onclick: () => tapTab(id) },
+  const things = (n) => (n === 1 ? say('1 thing for you') : say('{n} things for you', { n }));
+  /** Home has a small number on it. Someone who hears the page gets the whole story: “Home, 3 things for you”. */
+  const spoken = (id, name) => (id === 'home' && store.data?.needs > 0 ? `${name}, ${things(store.data.needs)}` : null);
+  const tabs = () => h('nav', { class: 'tabs', key: 'tabs' }, TABS.map(([id, name]) => h('button', { type: 'button', key: id, 'aria-label': spoken(id, name), 'aria-current': place.tab === id ? 'page' : null, onclick: () => tapTab(id) },
     h('span', { class: 'pic' }, icon(id), id === 'home' && store.data?.needs > 0 && h('span', { class: 'badge' }, store.data.needs)), h('span', { class: 'name-tag' }, name))));
   const last = {};
   function tapTab(id) {
@@ -509,7 +512,7 @@ export function start(store, root) {
   }
   /** The menu on a computer: every page is one click away. */
   function side(at) {
-    const line = (id, name, symbol, count, look) => h('button', { type: 'button', key: id, class: look, 'aria-current': at === id ? 'page' : null, onclick: () => walk(id, at) }, icon(symbol), h('span', { class: 'title' }, name), count);
+    const line = (id, name, symbol, count, look) => h('button', { type: 'button', key: id, class: look, 'aria-label': spoken(id, name), 'aria-current': at === id ? 'page' : null, onclick: () => walk(id, at) }, icon(symbol), h('span', { class: 'title' }, name), count);
     return h('nav', { class: 'side', key: 'side' }, h('p', { class: 'brand' }, bowl(mood()), 'Soba'),
       TABS.slice(0, 3).map(([id, name]) => line(id, name, id, id === 'home' && store.data?.needs > 0 && h('span', { class: 'badge' }, store.data.needs))),
       ROOMS.map(([id, name, symbol], i) => line(id, name, symbol, store.data?.[id]?.length > 0 && h('span', { class: 'soft' }, store.data[id].length), i ? '' : 'apart')),
@@ -546,7 +549,7 @@ export function start(store, root) {
 
   /** Little windows that ask or tell one thing. */
   function windows() {
-    const shut = () => { dialog = null; update(); }, title = (words) => h('h2', { tabindex: -1, autofocus: true }, words); // You start at the title, never on a button.
+    const shut = () => { dialog = null; update(); }, title = (words) => h('h2', { id: 'asks', tabindex: -1, autofocus: true }, words); // You start at the title, never on a button. It's the window's name, too.
     if (store.notice && !store.isTyping) return box('notice', () => store.seen(), title(say('One thing to check')), h('p', {}, store.notice), button(say('OK'), () => store.seen(), 'gold'));
     if (dialog === 'book') return store.data?.bookOnItsWay ? box('book', shut, title(say('Your Book is on its way 📖')), h('p', {}, say('Your AIs are writing it. Look again a bit later.')), button(say('OK'), shut, 'gold'))
       : box('book', shut, title(say('Make your Book? 📖')), h('p', {}, say('Your AIs write the good parts of Hall and Bin in your Book. Then the old rows move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.')),
@@ -564,7 +567,7 @@ export function start(store, root) {
       words && h('p', {}, say('You didn’t send this yet, and signing out forgets it:\n\n“{words}”', { words: short(words, 160, 4) ?? words })),
       words && button(say('Copy my words and sign out'), copy, 'gold'), button(store.isDemo ? say('Close') : say('Sign out'), leave, 'red'), button(say('Cancel'), shut));
   }
-  const box = (key, shut, ...kids) => h('dialog', { key, oncancel: (e) => { e.preventDefault(); shut(); }, born: (el) => el.showModal() }, kids);
+  const box = (key, shut, ...kids) => h('dialog', { key, 'aria-labelledby': 'asks', oncancel: (e) => { e.preventDefault(); shut(); }, born: (el) => el.showModal() }, kids);
 
   // MARK: drawing
 

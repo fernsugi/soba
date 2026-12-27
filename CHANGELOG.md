@@ -7,10 +7,11 @@ The newest things come first.
 **Better, in the browser and in the iPhone app**
 
 - Custom is prettier. Every wish has its own card, with a small topping on it: an egg, a spring onion, a shrimp.
+- Something has waited for your team for more than a day? Now you see for how long. One tap moves it to Bin, if you don’t need it anymore. A draft stays, because it may not be sent yet.
 
 **Better in the browser**
 
-- Something has waited for your team for more than a day? Now you see for how long. One tap moves it to Bin, if you don’t need it anymore. A draft stays, because it may not be sent yet.
+- Do you use a screen reader? Now it says “Home, 3 things for you”, not only “3 Home”. And every little window has a name.
 
 **New house rules for your AIs**
 

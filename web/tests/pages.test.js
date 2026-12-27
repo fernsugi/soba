@@ -150,3 +150,21 @@ test('the small buttons in Bin show one kind, also together with the search', { 
   await p.run(() => { document.documentElement.style.fontSize = '40px'; }); // Too wide for the page? Then only this line slides.
   assert.deepEqual(await p.run(() => { const c = document.querySelector('.chips'), s = document.querySelector('.scroll'); return [c.scrollWidth > c.clientWidth, s.scrollWidth <= s.clientWidth]; }), [true, true]);
 });
+
+test('someone who can’t see the page hears it all: every button has a name, every page one big title', { skip }, async () => {
+  const p = await demo(); await p.tell('Accessibility.enable');
+  const NAMED = new Set(['button', 'link', 'textbox', 'dialog', 'region', 'group', 'image']);
+  const hear = async () => (await p.tell('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored).map((n) => ({ role: n.role?.value, name: (n.name?.value ?? '').replace(/\s+/g, ' ').trim(), level: n.properties?.find((x) => x.name === 'level')?.value.value }));
+  const check = async (page) => {
+    await p.wait(650); const all = await hear();
+    assert.deepEqual(all.filter((n) => NAMED.has(n.role) && !n.name), [], page); assert.equal(all.filter((n) => n.level === 1).length, 1, page);
+    return all.filter((n) => n.role === 'button').map((n) => n.name);
+  };
+  assert.ok((await check('Home')).includes('Home, 3 things for you'), 'not only “3 Home”');
+  for (const card of ['Which cover', 'To Demo Friend', 'You: Give me two', 'You: Find a quiet']) { await p.tap(card); const names = await check(card); assert.deepEqual([names.filter((n) => n === 'More').length, names.includes('More choices')], [1, true], 'two buttons, two names'); await p.tap('Back'); await p.wait(650); }
+  for (const tab of ['Hall', 'Tasks', 'More']) { await p.tap(tab, '.tabs'); await check(tab); }
+  for (const room of ['The bros', 'Book', 'Bin', 'Custom', 'How Soba works']) { await p.tap(room); await check(room); await p.tap('Back'); await p.wait(650); }
+  await p.tap('Close made-up data'); await p.wait(300);
+  assert.deepEqual((await hear()).filter((n) => n.role === 'dialog').map((n) => n.name), ['Close the made-up data?'], 'a little window says its question first');
+  assert.deepEqual(p.errors, []); await p.close();
+});
