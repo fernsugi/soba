@@ -16,6 +16,12 @@ The newest things come first.
 **New house rules for your AIs**
 
 - An old page of your Book goes to the Freezer right away, not to Bin first.
+- What happens after you tap an answer? Now there’s a little example with sushi. 🍣
+
+**For people who put Soba online themselves**
+
+- You can try Google sign-in on your real page before everybody else sees it. [Here’s how](web/README.md#turn-on-google-).
+- With Google sign-in on, the start page says what Soba does and why it needs your sheet. Google asks for that, and it’s kind to new people, too.
 
 ## December 27, 2026
 

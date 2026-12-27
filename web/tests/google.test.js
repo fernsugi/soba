@@ -1,7 +1,7 @@
 // Google's answers, and what Soba makes of them. No real Google in here.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Google, GoogleSheets, makeSheet, oops, SCOPE } from '../js/google.js';
+import { Google, GoogleSheets, makeSheet, oops, SCOPE, values } from '../js/google.js';
 import { SobaError } from '../js/sheet.js';
 
 const say = (code, message, status = 'X', reason = '', saving = false) => oops(code, { error: { code, message, status, details: reason ? [{ reason }] : [] } }, saving);
@@ -128,7 +128,9 @@ test('Google’s file window leaves the page, with a sheet or without one', asyn
 });
 test('Google isn’t used until it’s set up, and asks for one light kind of access', async () => {
   assert.equal(new Google({}).ready, false);
-  assert.equal(new Google({ clientID: '1.apps.googleusercontent.com', apiKey: 'a', project: '1' }).ready, true);
+  const own = { clientID: '1.apps.googleusercontent.com', apiKey: 'a', project: '1' };
+  assert.equal(new Google(own).ready, true);
+  for (const [trial, end, open] of [[false, '', true], [false, '#try', true], [undefined, '', true], [true, '', false], [true, '#other', false], [true, '#try', true]]) assert.equal(new Google(values({ ...own, trial }, end)).ready, open, `trial ${trial}, address ends with “${end}”`);
   await assert.rejects(new Google({}).signIn(), /isn’t set up yet/);
   assert.equal(SCOPE, 'https://www.googleapis.com/auth/drive.file');
 });
