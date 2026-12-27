@@ -536,7 +536,7 @@ export function start(store, root) {
     const again = store.sheetID, google = store.google.ready, off = store.signingIn;
     const inside = (picture, name, words) => [h('span', { class: 'pic', 'aria-hidden': 'true' }, picture), h('span', { class: 'lines' }, h('strong', {}, name), h('span', {}, words))];
     const door = (picture, name, words, onclick, look = '', disabled = false) => h('button', { type: 'button', key: name, class: `door ${look}`, disabled, onclick }, inside(picture, name, words));
-    return h('main', { class: 'welcome', key: 'welcome' }, h('div', { class: 'hello' }, bowl('happy', 'cream'), h('h1', { tabindex: -1 }, 'Soba'), h('p', {}, say('Your team, your sheet,\none warm bowl.'))),
+    return h('main', { class: 'welcome', key: 'welcome' }, h('div', { class: 'hello' }, bowl('happy', 'cream'), h('h1', { tabindex: -1 }, 'Soba'), h('p', {}, say('Your team, your sheet,\none warm bowl.')), google && h('p', { class: 'what' }, say('You ask, your AI helpers answer, all in your own Google Sheet.'))),
       h('div', { class: 'start' }, store.problem && h('p', { class: 'problem', role: 'alert' }, store.problem),
         google && door('🍜', store.signingIn ? say('One moment…') : say('Open my Soba'), again ? say('Sign in with Google. It opens the sheet from last time.') : say('Sign in with Google, then pick your sheet.'), () => store.signIn(), 'gold', off),
         google && again && h('button', { type: 'button', key: 'another', class: 'plain light', disabled: store.signingIn, onclick: () => store.signIn({ another: true }) }, say('Pick another sheet')),
@@ -544,7 +544,7 @@ export function start(store, root) {
         door('👀', say('Just look around'), say('Made-up words. No sign-in, and nothing is saved.'), () => store.openDemo(), google ? '' : 'gold'),
         // Not set up yet? Then there is no shut door, but a way that works today.
         !google && h('a', { key: 'by hand', class: 'door', href: 'https://github.com/fernsugi/soba#like-it-make-it-yours-in-three-bites-' }, inside('🌱', say('Start by hand'), say('Put the blank sheet in your own Google Drive.'))),
-        h('p', { class: 'soft' }, google ? say('Soba can open only the sheet you pick or start here. You can take that back anytime.') : say('Signing in with Google isn’t open here yet.'), ' ', h('a', { href: 'privacy.html' }, say('Your privacy')))));
+        h('p', { class: 'soft' }, google ? say('Soba can open only the sheet you pick or start here, to show it and save your words. You can take that back anytime.') : say('Signing in with Google isn’t open here yet.'), ' ', h('a', { href: 'privacy.html' }, say('Your privacy')))));
   }
 
   /** Little windows that ask or tell one thing. */

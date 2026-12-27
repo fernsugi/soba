@@ -262,7 +262,7 @@ dialog { box-shadow: 0 0 0 200vmax #00000059; } /* The dark around it. A ::backd
 /* The first page. */
 .start-page { color: #fff; }
 .welcome { display: flex; flex-direction: column; height: 100%; padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); overflow: hidden auto; text-align: center; }
-.hello { flex: 1 0 auto; display: grid; justify-items: center; align-content: center; gap: 18px; padding: 16px 0; .bowl { width: min(190px, 34vh); } h1 { font-size: 44px; font-weight: 700; line-height: 1.2; } p { font-size: 1.176rem; opacity: .9; white-space: pre-line; } }
+.hello { flex: 1 0 auto; display: grid; justify-items: center; align-content: center; gap: 18px; padding: 16px 0; .bowl { width: min(190px, 34vh); } h1 { font-size: 44px; font-weight: 700; line-height: 1.2; } p { font-size: 1.176rem; opacity: .9; white-space: pre-line; } .what { max-width: 17rem; margin-top: -6px; font-size: 1rem; text-wrap: balance; } &:has(.what) .bowl { width: min(190px, 24vh); } }
 .start { display: grid; gap: 12px; width: 100%; max-width: 24rem; margin: 0 auto; .soft { color: inherit; opacity: .85; font-size: .882rem; a { display: inline-block; color: inherit; } } .button { font-weight: 700; } }
 .door {
   display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 12px 18px; border-radius: 22px; background: #ffffff1f; color: inherit; text-align: left; text-decoration: none; line-height: 1.3;

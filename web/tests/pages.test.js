@@ -13,9 +13,10 @@ test('during a trial only the address with #try shows the doors to Google, and n
   const { address: here, server } = await serve(0, { own: "export const CONFIG = { clientID: 'made-up.apps.googleusercontent.com', apiKey: 'made-up', project: '1', trial: true };" });
   t.after(() => { server.closeAllConnections(); server.close(); });
   const p = await browser.page(), doors = () => texts(p, '.door strong'), other = () => p.asked.filter((u) => !u.startsWith(here));
-  await p.go(`${here}/`); assert.deepEqual(await doors(), ['Just look around', 'Start by hand']); await p.sees('Signing in with Google isn’t open here yet.'); assert.deepEqual([other(), p.errors], [[], []]);
+  await p.go(`${here}/`); assert.deepEqual(await doors(), ['Just look around', 'Start by hand']); await p.sees('Signing in with Google isn’t open here yet.'); assert.deepEqual([other(), p.errors, await texts(p, '.hello p')], [[], [], ['Your team, your sheet, one warm bowl.']]);
   await p.tell('Network.setBlockedURLs', { urls: ['*://*.google.com/*'] }); // The real Google stays out of the tests.
   await p.go(`${here}/?again#try`); assert.deepEqual(await doors(), ['Open my Soba', 'Start new', 'Just look around']); await p.sees('You can take that back anytime.');
+  for (const words of ['You ask, your AI helpers answer, all in your own Google Sheet.', 'to show it and save your words']) await p.sees(words); // Google asks for this on the first page: what Soba does, and why it needs a sheet.
   await p.tap('Just look around'); await p.sees('With the team'); await p.tap('Hall', '.tabs'); assert.equal(await p.run(() => location.hash), '#try', 'the end of the address stays, so you can load the page again');
   await p.close();
 });
