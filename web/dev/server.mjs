@@ -12,7 +12,8 @@ const home = fileURLToPath(new URL('..', import.meta.url));
 const KINDS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
 const OWN = '/config.local.js';
-export function serve(port = 0, { real = false } = {}) {
+/** `own` is another config.js, for the tests. */
+export function serve(port = 0, { real = false, own = '' } = {}) {
   const google = pretend();
   const server = createServer(async (ask, answer) => {
     const { pathname } = new URL(ask.url, 'http://localhost');
@@ -22,7 +23,7 @@ export function serve(port = 0, { real = false } = {}) {
     try {
       if (!real && file === normalize(join(home, OWN))) throw new Error('private');
       if (!file.startsWith(home) || file.split(sep).some((x) => x.startsWith('.') && x.length > 1)) throw new Error('outside');
-      const words = await readFile(file);
+      const words = own && name === '/config.js' ? own : await readFile(file);
       answer.writeHead(200, { 'Content-Type': KINDS[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer-when-downgrade' }).end(words); // Google asks for this one on localhost.
     } catch { answer.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not here'); }
   });

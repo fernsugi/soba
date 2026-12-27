@@ -4,4 +4,5 @@ export const CONFIG = {
   clientID: '', // ends with .apps.googleusercontent.com
   apiKey: '', // for Google's window where you pick your sheet
   project: '', // the number of your Google project
+  trial: false, // true: the Google doors show only at your address with #try at the end, so you can try it before everybody else
 };

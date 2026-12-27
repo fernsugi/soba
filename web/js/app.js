@@ -544,7 +544,7 @@ export function start(store, root) {
         door('👀', say('Just look around'), say('Made-up words. No sign-in, and nothing is saved.'), () => store.openDemo(), google ? '' : 'gold'),
         // Not set up yet? Then there is no shut door, but a way that works today.
         !google && h('a', { key: 'by hand', class: 'door', href: 'https://github.com/fernsugi/soba#like-it-make-it-yours-in-three-bites-' }, inside('🌱', say('Start by hand'), say('Put the blank sheet in your own Google Drive.'))),
-        h('p', { class: 'soft' }, google ? say('Soba can open only the sheet you pick or start here.') : say('Signing in with Google isn’t open here yet.'), ' ', h('a', { href: 'privacy.html' }, say('Your privacy')))));
+        h('p', { class: 'soft' }, google ? say('Soba can open only the sheet you pick or start here. You can take that back anytime.') : say('Signing in with Google isn’t open here yet.'), ' ', h('a', { href: 'privacy.html' }, say('Your privacy')))));
   }
 
   /** Little windows that ask or tell one thing. */

@@ -103,6 +103,9 @@ const script = (src) => new Promise((ok, no) => {
 });
 const stopped = () => Object.assign(new SobaError(say('You closed Google’s window.')), { cancelled: true });
 
+/** The values from config.js, or none. During a trial the doors to Google show only at the address with #try at the end. */
+export const values = ({ trial = false, ...own }, end = '') => (trial && end !== '#try' ? {} : own);
+
 /** Google's own windows for signing in and for picking a sheet. No password ever reaches this page. */
 export class Google {
   #key = ''; #until = 0; #email = ''; #ready = null;

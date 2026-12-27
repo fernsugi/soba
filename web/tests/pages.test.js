@@ -1,12 +1,23 @@
 // The pages on a phone, with made-up data. A real Chrome taps and types like a person.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { serve } from '../dev/server.mjs';
 import { address, browser, demo, skip, texts, typed } from './kitchen.mjs';
 
 test('Your own Google values stay out of the normal start', { skip }, async () => {
   const { CONFIG } = await import(`data:text/javascript,${encodeURIComponent(await (await fetch(`${address}/config.js`)).text())}`);
-  assert.deepEqual(CONFIG, { clientID: '', apiKey: '', project: '' });
+  assert.deepEqual(CONFIG, { clientID: '', apiKey: '', project: '', trial: false });
   for (const way of ['config.local.js', 'js/%2e%2e/config.local.js', 'config%2Elocal.js']) assert.equal((await fetch(`${address}/${way}`)).status, 404, way);
+});
+test('during a trial only the address with #try shows the doors to Google, and nobody else meets Google', { skip }, async (t) => {
+  const { address: here, server } = await serve(0, { own: "export const CONFIG = { clientID: 'made-up.apps.googleusercontent.com', apiKey: 'made-up', project: '1', trial: true };" });
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const p = await browser.page(), doors = () => texts(p, '.door strong'), other = () => p.asked.filter((u) => !u.startsWith(here));
+  await p.go(`${here}/`); assert.deepEqual(await doors(), ['Just look around', 'Start by hand']); await p.sees('Signing in with Google isn’t open here yet.'); assert.deepEqual([other(), p.errors], [[], []]);
+  await p.tell('Network.setBlockedURLs', { urls: ['*://*.google.com/*'] }); // The real Google stays out of the tests.
+  await p.go(`${here}/?again#try`); assert.deepEqual(await doors(), ['Open my Soba', 'Start new', 'Just look around']); await p.sees('You can take that back anytime.');
+  await p.tap('Just look around'); await p.sees('With the team'); await p.tap('Hall', '.tabs'); assert.equal(await p.run(() => location.hash), '#try', 'the end of the address stays, so you can load the page again');
+  await p.close();
 });
 test('nothing is asked from other places, and no mistakes show up', { skip }, async () => {
   const p = await demo();

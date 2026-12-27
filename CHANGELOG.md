@@ -17,6 +17,10 @@ The newest things come first.
 
 - An old page of your Book goes to the Freezer right away, not to Bin first.
 
+**For people who put Soba online themselves**
+
+- You can try Google sign-in on your real page before everybody else sees it. [Here’s how](web/README.md#turn-on-google-).
+
 ## December 27, 2026
 
 **Better, in the browser and in the iPhone app**

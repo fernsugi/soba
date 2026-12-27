@@ -35,6 +35,8 @@ It takes about a minute. The page checks tap and type in a real Chrome, so they 
 
 This is only for the person who puts the page online. Everyone else just taps a door.
 
+Did you copy Soba to your own address? Then you need your own values, because ours only work on our page. Without them your page is fine, too: it shows the made-up words, and no doors to Google.
+
 1. Go to [Google Cloud](https://console.cloud.google.com) and make a new project.
 2. Turn on three things: **Google Sheets API**, **Google Picker API** and **Google Drive API**. (Soba asks Drive only one thing: “Which account is this?”)
 3. Fill in the page that people see when they sign in. Who can use it? “External”. Add only one kind of access: `.../auth/drive.file`. It’s the light one: Soba can open only the sheet you pick or start with it.
@@ -44,7 +46,9 @@ This is only for the person who puts the page online. Everyone else just taps a 
    - APIs: only the Google Picker API.
 6. Try it on your own computer first: copy `config.js` to `config.local.js`, write the client ID, the API key and the project number in the copy, and start `node dev/server.mjs --google`. The copy stays on your computer.
 7. Ready to go online? Write the values for your real address in `config.js`. They aren’t passwords. Everyone who opens the page can see them, and that’s okay: they only work on your address.
-8. Open it for everyone: change “Testing” to “In production”. While it says “Testing”, only the people on your list can sign in.
+   - Do you use our “Put Soba online” job on GitHub? Then leave `config.js` as it is. Open your repo’s Settings → Secrets and variables → Actions → Variables, and make `GOOGLE_CLIENT_ID`, `GOOGLE_API_KEY`, `GOOGLE_PROJECT_NUMBER`, and `GOOGLE_TRIAL` with the word `yes`. The job writes them into the page. So nobody who copies your files gets them by accident.
+8. Try it on the real page before everybody else. With `trial: true` (or `GOOGLE_TRIAL` = `yes`) the doors to Google show only at your address with `#try` at the end, like `https://soba.example/#try`. Everyone else still sees the page without them. In Google’s settings it says “Testing”, so only the people on your list can sign in.
+9. All good? Open it for everyone: change “Testing” to “In production”, and take the trial away.
 
 ## Put it online 🌍
 
