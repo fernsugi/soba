@@ -16,6 +16,7 @@ The newest things come first.
 **New house rules for your AIs**
 
 - An old page of your Book goes to the Freezer right away, not to Bin first.
+- What happens after you tap an answer? Now there’s a little example with sushi. 🍣
 
 **For people who put Soba online themselves**
 
