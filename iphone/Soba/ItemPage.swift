@@ -367,7 +367,7 @@ struct ItemPage: View {
         }
         // Quiet for more than a day? Then the chat of your AI is maybe closed. A draft gets no button here, because it isn't sent yet.
         if let n = store.quietDays(item) {
-            Quiet(n == 1 ? say("Nothing has happened here since yesterday. Is your AI’s chat still open?") : say("Nothing has happened here for \(n) days. Is your AI’s chat still open?"))
+            Quiet(say("Nothing has happened here for \(Store.days(n)). Is your AI’s chat still open?"))
             if item.tab != .draft { small(say("Move to Bin"), "archivebox") { bin() } }
         }
     }

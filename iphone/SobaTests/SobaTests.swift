@@ -1046,9 +1046,9 @@ final class SobaTests: XCTestCase {
         func all(_ hours: Double) { store.times = store.times.mapValues { _ in now.addingTimeInterval(-hours * 3600) } }
         all(23.9); for i in out { XCTAssertNil(store.quietDays(i)); XCTAssertEqual(store.state(i), i.state) }
         all(24)
-        XCTAssertEqual(store.state(eggs), "Waiting for the team · since yesterday"); XCTAssertEqual(store.state(tea), "You replied · yesterday")
+        XCTAssertEqual(store.state(eggs), "Waiting for the team · 1 day"); XCTAssertEqual(store.state(tea), "You replied · 1 day")
         all(72)
-        XCTAssertEqual(store.state(eggs), "Waiting for the team · for 3 days"); XCTAssertEqual(store.state(tea), "You replied · 3 days ago"); XCTAssertEqual(store.state(milk), "The team is on it · for 3 days")
+        XCTAssertEqual(store.state(eggs), "Waiting for the team · 3 days"); XCTAssertEqual(store.state(tea), "You replied · 3 days"); XCTAssertEqual(store.state(milk), "The team is on it · 3 days")
         XCTAssertNil(store.quietDays(rice), "your turn"); XCTAssertEqual(store.state(rice), "Your answer is here")
         for t in store.data?[.task] ?? [] { XCTAssertNil(store.quietDays(t), "a task has its own status") }
         // Any change starts it again, and a card nobody has seen yet says nothing.
