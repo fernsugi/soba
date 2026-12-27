@@ -86,6 +86,7 @@ import SwiftUI
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-demo") {
             await openDemo()
+            if ProcessInfo.processInfo.arguments.contains("-quiet") { times = times.mapValues { _ in Date().addingTimeInterval(-3 * 86_400) }; updated = Date() } // To see how it looks after three quiet days.
             if ProcessInfo.processInfo.arguments.contains("-ring") { // To see how a note looks.
                 await Bell.shared.ask()
                 forgetSeen()

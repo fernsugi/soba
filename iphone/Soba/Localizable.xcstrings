@@ -36,6 +36,9 @@
       },
       "shouldTranslate" : false
     },
+    "%lld days ago" : {
+      "comment" : "After “You replied · ”. 2 or more. Short, it is a small line in a list."
+    },
     "%lld things for you" : {
       "comment" : "The big title on Home. It has one line only, so 26 letters or less."
     },
@@ -132,6 +135,12 @@
       "comment" : "A button. Next to “Go for it”, these words go into the sheet as the user’s reply."
     },
     "Not set" : {},
+    "Nothing has happened here for %lld days. Is your AI’s chat still open?" : {
+      "comment" : "The same, for 2 days or more."
+    },
+    "Nothing has happened here since yesterday. Is your AI’s chat still open?" : {
+      "comment" : "On the page of something the team has had for more than a day."
+    },
     "Nothing in Bin matches that." : {},
     "Nothing in your Book matches that." : {},
     "Nothing needs you" : {},
@@ -253,8 +262,17 @@
     "Your team knows 📨" : {},
     "Your team, your sheet,\none warm bowl." : {},
     "Your words: “%@”" : {},
+    "for %lld days" : {
+      "comment" : "After “Waiting for the team · ”. 2 or more. Short, it is a small line in a list."
+    },
+    "since yesterday" : {
+      "comment" : "After “Waiting for the team · ”. Short, it is a small line in a list."
+    },
     "to %@" : {
       "comment" : "In Hall: who a message is for. A name comes here."
+    },
+    "yesterday" : {
+      "comment" : "After “You replied · ”. Short, it is a small line in a list."
     }
   },
   "version" : "1.0"

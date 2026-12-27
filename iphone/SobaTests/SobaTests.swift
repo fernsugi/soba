@@ -1033,6 +1033,29 @@ final class SobaTests: XCTestCase {
         await demo.save("x", show: { $0.ask("Brand new") }) { _ = try await $0.ask("Brand new") }
         XCTAssertEqual(demo.withTeam.first?.cells[0], "Brand new"); XCTAssertEqual(Array(demo.withTeam.dropFirst().map(\.id)), before)
     }
+    /// Something the team has had for more than a day says so. Never when it's your turn, and never too much.
+    @MainActor func testQuietForMoreThanADay() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        for (col, words) in [(20, ["Buy eggs", "", ""]), (21, ["Buy tea", "Green or black?", "Green"]), (22, ["Buy milk", "⏳ On it", ""]), (23, ["Buy rice", "It's here.", ""])] {
+            for (i, w) in words.enumerated() where w.filled { await sheet.set("Out", 3 + i, col, w) }
+        }
+        await store.open(sheet)
+        let now = try XCTUnwrap(store.updated), out = try XCTUnwrap(store.data?[.out])
+        func card(_ s: String) throws -> Item { try XCTUnwrap(out.first { $0.cells[0] == s }) }
+        let eggs = try card("Buy eggs"), tea = try card("Buy tea"), milk = try card("Buy milk"), rice = try card("Buy rice")
+        func all(_ hours: Double) { store.times = store.times.mapValues { _ in now.addingTimeInterval(-hours * 3600) } }
+        all(23.9); for i in out { XCTAssertNil(store.quietDays(i)); XCTAssertEqual(store.state(i), i.state) }
+        all(24)
+        XCTAssertEqual(store.state(eggs), "Waiting for the team · since yesterday"); XCTAssertEqual(store.state(tea), "You replied · yesterday")
+        all(72)
+        XCTAssertEqual(store.state(eggs), "Waiting for the team · for 3 days"); XCTAssertEqual(store.state(tea), "You replied · 3 days ago"); XCTAssertEqual(store.state(milk), "The team is on it · for 3 days")
+        XCTAssertNil(store.quietDays(rice), "your turn"); XCTAssertEqual(store.state(rice), "Your answer is here")
+        for t in store.data?[.task] ?? [] { XCTAssertNil(store.quietDays(t), "a task has its own status") }
+        // Any change starts it again, and a card nobody has seen yet says nothing.
+        await sheet.set("Out", 4, 20, "⏳ Looking"); await store.refresh()
+        let fresh = try XCTUnwrap(store.data?[.out].first { $0.cells[0] == "Buy eggs" })
+        XCTAssertNil(store.quietDays(fresh)); store.times = [:]; XCTAssertNil(store.quietDays(tea))
+    }
     @MainActor func testANewSignInKeepsYourWords() async throws {
         let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
         await store.open(sheet)
