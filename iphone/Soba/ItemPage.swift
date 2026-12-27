@@ -202,7 +202,7 @@ struct ItemRow: View {
     var item: Item
     var body: some View {
         NavigationLink(value: ItemRoute(item: item)) {
-            RowLook(symbol: item.symbol, title: item.title, state: item.state, from: store.from(item), look: item.needsYou ? .gold : item.done ? .done : .calm)
+            RowLook(symbol: item.symbol, title: item.title, state: store.state(item), from: store.from(item), look: item.needsYou ? .gold : item.done ? .done : .calm)
         }.buttonStyle(RowPress())
     }
 }
@@ -364,6 +364,11 @@ struct ItemPage: View {
         }
         if item.tab == .task, item.cells[2] == "Done" {
             Button("Move to Bin") { bin() }.buttonStyle(SobaButton())
+        }
+        // Quiet for more than a day? Then the chat of your AI is maybe closed. A draft gets no button here, because it isn't sent yet.
+        if let n = store.quietDays(item) {
+            Quiet(say("Nothing has happened here for \(Store.days(n)). Is your AI’s chat still open?"))
+            if item.tab != .draft { small(say("Move to Bin"), "archivebox") { bin() } }
         }
     }
     /// The page closes at once. Undo waits on the page before.

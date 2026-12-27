@@ -63,6 +63,17 @@ extension Store {
             return x == y ? a.offset < b.offset : x > y
         }.map(\.element)
     }
+    /// Whole days without any change, for something the team has. Nothing in the first 24 hours, and never when it's your turn.
+    /// It counts from when this phone first saw the words, up to the last time the sheet answered. So it may say too little, but never too much.
+    func quietDays(_ item: Item) -> Int? {
+        guard item.tab != .task, !item.needsYou, let from = times[item.code], let now = updated else { return nil }
+        let n = Int(now.timeIntervalSince(from) / 86_400)
+        return n > 0 ? n : nil
+    }
+    /// “1 day” or “3 days”. The phone knows these words in every language.
+    static func days(_ n: Int) -> String { Duration.seconds(n * 86_400).formatted(.units(allowed: [.days], width: .wide)) }
+    /// The small line in a row, like “You replied · 3 days”.
+    func state(_ item: Item) -> String { quietDays(item).map { item.state + " · " + Self.days($0) } ?? item.state }
 }
 
 extension Store {
