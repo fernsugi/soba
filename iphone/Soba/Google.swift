@@ -58,7 +58,7 @@ struct GoogleSheets: Backend {
     }
     private static func words(_ code: Int) -> String {
         switch code {
-        case 401: say("Please sign in again.")
+        case 401: SobaError.again
         case 403: say("This Google account can’t open the Soba sheet.")
         case 404: say("The Soba sheet wasn’t found.")
         case 429: say("Google needs a short break. Try again in a minute.")
@@ -126,7 +126,7 @@ actor GoogleAuth {
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             let expired = (try? JSONDecoder().decode(Problem.self, from: data))?.error == "invalid_grant"
             if expired { Keychain.save(nil); access = nil }
-            throw SobaError(text: expired ? say("Please sign in again.") : say("Google sign-in isn’t answering. Please try again."), signedOut: expired)
+            throw SobaError(text: expired ? SobaError.again : say("Google sign-in isn’t answering. Please try again."), signedOut: expired)
         }
         let reply = try JSONDecoder().decode(Reply.self, from: data)
         if let scope = reply.scope, !scope.split(separator: " ").contains(Substring(Self.scope)) {

@@ -40,7 +40,7 @@ actor DemoSheet: Backend {
     /// A stopped task fails here too, just like a real web call.
     private func online() throws {
         if Task.isCancelled { throw URLError(.cancelled) }
-        if expired { throw SobaError(text: "Please sign in again.", signedOut: true) }
+        if expired { throw SobaError(text: SobaError.again, signedOut: true) }
         if failReads { throw URLError(.notConnectedToInternet) }
     }
     private func wrote() { if dropNext { dropNext = false; failReads = true } }
