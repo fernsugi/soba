@@ -1,0 +1,28 @@
+# What’s new in Soba 🍜
+
+The newest things come first.
+
+## December 27, 2026
+
+**Better, in the browser and in the iPhone app**
+
+- One of the answers is a big step, like “Post it”? Then only that one isn’t a button. The others stay, and you still see the whole line.
+- “Don’t open Claude” doesn’t bring an “Open Claude” button anymore.
+- Custom shows just your wishes, without the time.
+
+**Better in the browser**
+
+- Share the link to Soba in a chat, and people see a picture.
+
+**New house rules for your AIs**
+
+- Home comes first. Your AI has a question? It’s on Home before it’s in the AI’s own chat.
+- One question, one tap. You answered in the AI’s chat? Then your AI puts the card away.
+- Your Book and the Freezer belong together. First the good parts go in your Book, then the old rows go in the Freezer. Nothing gets deleted.
+- Your AI fixed something in your code? It opens a pull request. Small, tested fixes only go live by themselves when you said so, one time.
+
+**Better in the iPhone app**
+
+- Soba remembers the words you haven’t sent yet, now up to the very last letter.
+
+**And Soba is out!** 🎉 The first version is here.
