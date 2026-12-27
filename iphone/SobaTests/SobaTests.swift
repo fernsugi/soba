@@ -685,6 +685,12 @@ final class SobaTests: XCTestCase {
         XCTAssertEqual(draft.name, "Tofu"); XCTAssertEqual(draft.cells[2], "See you!\n— Mochi")
     }
 
+    func testEveryWishKeepsItsOwnTopping() {
+        let six = (2...7).map { Topping(row: $0).kind }
+        XCTAssertEqual(Set(six).count, 6, "neighbors never look alike")
+        XCTAssertEqual(Topping(row: 8).kind, six[0]); XCTAssertEqual(Topping(row: 3).kind, six[1], "the same row, the same topping")
+        XCTAssertEqual(Topping(row: 0).kind, .egg, "never a crash")
+    }
     func testCustomShowsYourWishesAndMayBeMissing() async throws {
         let (sheet, soba) = make()
         let two = try await soba.load().custom

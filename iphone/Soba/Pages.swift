@@ -216,9 +216,10 @@ struct RoomPage: View {
                             Text("Want Soba your way? Just ask on Home, like “Call me Captain” or “Short answers, please”.").foregroundStyle(Theme.soft).multilineTextAlignment(.center)
                         }.frame(maxWidth: .infinity).padding(.vertical, 36)
                     } else {
-                        // Only the wish, no time.
-                        Rows(list: Array(d.custom.reversed())) { w in
-                            Text(w.text).font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(16)
+                        // Only the wish, no time. Each one is a card of its own, with a small topping.
+                        ForEach(d.custom.reversed()) { w in
+                            Text(w.text).font(.headline).frame(minHeight: 44).besides(58) { Topping(row: w.row) }
+                                .padding(16).background(Theme.card, in: .rect(cornerRadius: 22))
                         }
                         Quiet(say("Your team does it your way. Want to change something? Just ask on Home."))
                     }
