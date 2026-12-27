@@ -58,30 +58,34 @@ struct WelcomeView: View {
     @Environment(Store.self) private var store
 
     var body: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            SmileBowl().frame(width: 190)
-            Text("Soba").font(.system(size: 44, weight: .bold, design: .rounded))
-            Text("Your team, your sheet,\none warm bowl.").font(.title3).multilineTextAlignment(.center).opacity(0.9)
-            Spacer()
-            if !store.problem.isEmpty {
-                Text(store.problem).multilineTextAlignment(.center).padding(12)
-                    .background(.black.opacity(0.25), in: .rect(cornerRadius: 12))
-            }
-            Button { Task { await store.signIn() } } label: {
-                Group { if store.signingIn { ProgressView().tint(Theme.goldInk) } else { Text("Sign in with Google") } }
-                    .frame(maxWidth: .infinity, minHeight: 32)
-            }
-            .buttonStyle(.borderedProminent).tint(Theme.gold).foregroundStyle(Color(hex: 0x3B2800)).fontWeight(.bold)
-            .disabled(!store.auth.ready || store.signingIn)
-            if !store.auth.ready {
-                Text("Google sign-in isn’t set up yet.").font(.subheadline).opacity(0.85)
-            }
-            Button("Try it with made-up data") { Task { await store.openDemo() } }
-                .frame(minHeight: 44).foregroundStyle(.white)
+        GeometryReader { g in
+            ScrollView { // With very big letters the words need more room than the screen has.
+                VStack(spacing: 18) {
+                    Spacer()
+                    SmileBowl().frame(width: 190)
+                    Text("Soba").font(.system(size: 44, weight: .bold, design: .rounded))
+                    Text("Your team, your sheet,\none warm bowl.").font(.title3).multilineTextAlignment(.center).opacity(0.9)
+                    Spacer()
+                    if !store.problem.isEmpty {
+                        Text(store.problem).multilineTextAlignment(.center).padding(12)
+                            .background(.black.opacity(0.25), in: .rect(cornerRadius: 12))
+                    }
+                    Button { Task { await store.signIn() } } label: {
+                        Group { if store.signingIn { ProgressView().tint(Theme.goldInk) } else { Text("Sign in with Google") } }
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                    }
+                    .buttonStyle(.borderedProminent).tint(Theme.gold).foregroundStyle(Color(hex: 0x3B2800)).fontWeight(.bold)
+                    .disabled(!store.auth.ready || store.signingIn)
+                    if !store.auth.ready {
+                        Text("Google sign-in isn’t set up yet.").font(.subheadline).opacity(0.85)
+                    }
+                    Button("Try it with made-up data") { Task { await store.openDemo() } }
+                        .frame(minHeight: 44).foregroundStyle(.white)
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, minHeight: g.size.height)
+            }.scrollBounceBehavior(.basedOnSize)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(.white)
         .background(Theme.home.ignoresSafeArea())
     }

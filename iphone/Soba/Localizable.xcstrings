@@ -90,6 +90,9 @@
     },
     "Google Sheets didn’t answer (%lld). Please try again." : {},
     "Google answered in a new way. Please check the sheet." : {},
+    "Google asks for a new sign-in now and then. That’s normal. Your sheet is safe." : {
+      "comment" : "On the first page, when Google’s yes has ended. Calm words, because nothing is broken."
+    },
     "Google needs a short break. Try again in a minute." : {},
     "Google sign-in couldn’t open. Please try again." : {},
     "Google sign-in didn’t finish. Please try again." : {},
@@ -148,7 +151,6 @@
     "Other" : {},
     "Plain noodles so far!" : {},
     "Please sign in again, so I can keep looking 🍜" : {},
-    "Please sign in again." : {},
     "Please sign in." : {},
     "Please tick the Google Sheets box when you sign in." : {},
     "Priority" : {},

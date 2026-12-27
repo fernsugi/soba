@@ -90,6 +90,8 @@ struct SobaError: LocalizedError, Equatable {
     var doubt: Doubt?
     var errorDescription: String? { text }
     static let changed = SobaError(text: say("Someone just updated this. Take another look, then try again."), changed: true)
+    /// Google’s yes ends sometimes, in Testing even every seven days. Nothing is broken then, so the words are calm.
+    static var again: String { say("Google asks for a new sign-in now and then. That’s normal. Your sheet is safe.") }
     static func unsure(signedOut: Bool = false) -> SobaError {
         SobaError(text: say("The connection dropped while saving. Check if it’s there before you do it again."), signedOut: signedOut, maybeSaved: true)
     }
