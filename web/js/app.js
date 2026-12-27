@@ -327,7 +327,7 @@ export function start(store, root) {
     if (name === 'help') return { name: say('How Soba works'), content: () => [rows(HELP.map(([title, text]) => h('article', { class: 'help', key: title }, h('h2', {}, title), h('p', {}, text)))),
       h('a', { class: 'plain wide', key: 'faq', href: 'https://github.com/fernsugi/soba/blob/main/docs/faq.md', target: '_blank', rel: 'noopener noreferrer' }, icon('open'), say('More questions?'))] };
     if (name === 'custom') return { name: say('Custom'), content: () => (store.data.custom.length ? [ // Your wishes on top of Soba, newest first. You only look: a helper writes them down.
-      rows(store.data.custom.toReversed().map((w) => h('article', { class: 'wish', key: w.row }, h('h2', {}, w.text), filled(w.time) && h('p', { class: 'time' }, when(w.time))))),
+      rows(store.data.custom.toReversed().map((w) => h('article', { class: 'wish', key: w.row }, h('h2', {}, w.text)))),
       quiet(say('Your team does it your way. Want to change something? Just ask on Home.')),
     ] : h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('Plain noodles so far!')), h('p', { class: 'soft' }, say('Want Soba your way? Just ask on Home, like “Call me Captain” or “Short answers, please”.')))) };
     const q = (finds.bin ?? '').trim(), n = shown.bin ?? 40, all = store.data?.bin ?? [], kinds = KINDS.filter((k) => all.some((b) => b.kind === k)), kind = kinds.includes(finds.kind) ? finds.kind : null;

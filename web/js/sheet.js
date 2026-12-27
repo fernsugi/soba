@@ -208,11 +208,12 @@ export class Item {
     const lines = this.cells[1].split('\n').map((l) => l.trim()).filter((l) => l && !l.match(PICK));
     return lines.slice(lines.slice(0, -1).findLastIndex((l) => l.startsWith('— ') && l.length < 25) + 1).join('\n');
   }
-  /** An app you're asked to open, in In or in the newest part of an answer. “Open Claude”, “open the Claude app” and “open our chat in Claude” count, a helper's signature doesn't. */
+  /** An app you're asked to open, in In or in the newest part of an answer. “Open Claude”, “open the Claude app” and “open our chat in Claude” count, a helper's signature doesn't.
+   *  Not after a no, like “Don't open Claude” or “You don't have to open Claude”. */
   get app() {
     if (!['In', 'Out'].includes(this.tab) || !this.needsYou) return null;
     const words = this.tab === 'In' ? this.cells.slice(0, 3).join('\n') : this.#newestPart;
-    const found = HELPERS.find(([name]) => new RegExp(`\\bopen (?:(?:the |your )?|[^.!?\\n]{1,60} in (?:the |your )?)${name}\\b`, 'i').test(words));
+    const found = HELPERS.find(([name]) => new RegExp(`(?<!\\b(?:don['’]t|do not|never|no need to|don['’]t (?:need|have) to|do not (?:need|have) to) )\\bopen (?:(?:the |your )?|[^.!?\\n]{1,60} in (?:the |your )?)${name}\\b`, 'i').test(words));
     return found ? { name: found[0], link: found[1] } : null;
   }
 
@@ -224,18 +225,24 @@ export class Item {
     if (line) line.over = this.#asked.slice(line.index + line[0].length).split('\n').some((l) => /^[⏳✅]/u.test(l.trim()));
     return line;
   }
-  get #choices() {
+  /** All the answers in that line. */
+  get #offered() {
     const { 1: rest, over } = this.#pick;
     if (over) return [];
     // With spaces around the slashes, a date like 1/9 stays in one piece.
     const list = rest.split(rest.includes(' / ') ? ' / ' : '/').map((x) => x.replace(/^[\s“”"*_`]+|[\s“”"*_`]+$/g, '')).filter(filled);
     const fine = list.length >= 2 && list.length <= 4 && list.every((x) => split(x).length < 23) && new Set(list.map((x) => x.toLowerCase())).size === list.length;
-    return fine && !list.some(big) ? list : [];
+    return fine ? list : [];
+  }
+  /** A big step like “Post it on X” is never a button. Two or more other answers still are, and then the whole line stays on the card, so nothing is hidden. */
+  get #choices() {
+    const safe = this.#offered.filter((x) => !big(x));
+    return safe.length > 1 ? safe : [];
   }
   /** How, or the answer in Out, without the line that your buttons say already. */
   get how() {
     const text = this.#asked, line = this.#pick;
-    if (!line || !this.quick.length) return text;
+    if (!line || !this.quick.length || this.quick.length < this.#offered.length) return text;
     return (text.slice(0, line.index) + text.slice(line.index + line[0].length)).replace(/\n{3,}/g, '\n\n').trim();
   }
   /** The one helper who wrote this question, draft or note, and the words without the sign. A draft's own words are never touched. */

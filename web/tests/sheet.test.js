@@ -249,6 +249,9 @@ test('the “Open” button only comes when it’s asked clearly', () => {
   same([out('Soba is open. Claude did it in one day.\n— Claude').app, out('All good now.\n— Claude\n\nPick one: yes / no').app], [null, null]);
   assert.equal(out('Open Claude, please.\n— Miso\n\nThank you, it works now!\n— Miso').app, null, 'an old step is over');
   assert.equal(out('All set.\n— Yuzu\n\nOpen Claude, please.\n— Miso').app?.name, 'Claude');
+  for (const no of ["Don't open our chat in Claude.", 'Don’t open Claude yet.', 'Please do not open the Claude app.', 'Never open Claude for this.', "You don't have to open Claude.", 'No need to open Claude.'])
+    same([app(no), out(no + pick).app], [undefined, null], no);
+  same([app("Don't open Codex. Open Claude, then tap Allow."), app('Not sure? Open Claude and look.')], ['Claude', 'Claude']);
 });
 test('every item is on Home once', async () => {
   const s = await make()[1].load();
@@ -298,6 +301,11 @@ test('an answer in Out can have one-tap replies too', () => {
   same([asks.quick, asks.how, asks.cardWords], [['yes, make it tiny', 'take the page out', 'leave it'], "I'd make it tiny.\n\n— Yuzu", "I'd make it tiny.\n\n— Yuzu"]);
   for (const words of ['Write “yes” or “no”.', 'Want me to go on?', 'Pick one: send / wait', '⏳ Working on it.\nPick one: yes / no']) same(out(words).quick, [], words);
   assert.equal(out('Pick one: send / wait').how, 'Pick one: send / wait');
+  // A big step like “Post it on X” is never a button. The other answers still are, and you see the whole line.
+  const film = 'Watch it here.\n— Tofu\n\nPick one: Love it / Post it on X / Change something';
+  for (const item of [out(film), inbox(film)]) same([item.quick, item.how], [['Love it', 'Change something'], film]);
+  same(inbox(film).signed(['Tofu']).cells[2], 'Watch it here.\n\nPick one: Love it / Post it on X / Change something');
+  same(out('Pick one: Send it / Delete it / Later').quick, [], 'one answer alone is no choice');
   same([out('Pick one: yes / no', 'yes').quick, out('Pick one: yes / no', 'yes').how], [[], 'Pick one: yes / no']);
 });
 test('who wrote it: only a name from Role counts, and nobody is ever guessed', () => {

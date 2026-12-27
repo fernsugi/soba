@@ -67,6 +67,7 @@ Your own Soba lives in your own Google Sheet. You need a Google account, and one
 | [`docs/house-rules.md`](docs/house-rules.md) | The rules every AI reads first. |
 | [`docs/faq.md`](docs/faq.md) | Ten short answers to your questions. |
 | [`docs/add-your-language.md`](docs/add-your-language.md) | How to bring Soba to your language. |
+| [`CHANGELOG.md`](CHANGELOG.md) | What’s new. |
 
 ## A little later 🌙
 
