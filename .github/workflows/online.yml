@@ -1,0 +1,28 @@
+# Puts the browser version online. It never starts by itself: someone who runs this project presses “Run workflow”.
+name: Put Soba online
+on: workflow_dispatch
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  online:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.done.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - name: Take only the files the page needs
+        run: |
+          mkdir site
+          cd web
+          cp -R index.html privacy.html style.css privacy.css config.js soba.webmanifest icon.svg icons js lang ../site/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: done
+        uses: actions/deploy-pages@v5

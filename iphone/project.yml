@@ -1,0 +1,51 @@
+name: Soba
+options:
+  deploymentTarget: { iOS: "18.0" }
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_EMIT_LOC_STRINGS: YES # New words are easy to find: see README, “Words”.
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+targets:
+  Soba:
+    type: application
+    platform: iOS
+    sources: [Soba]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID)
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Soba/Info.plist
+      properties:
+        CFBundleDisplayName: Soba
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: { UIColorName: Launch }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        GoogleClientID: $(GOOGLE_CLIENT_ID)
+        SheetID: $(SHEET_ID)
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).look"]
+  SobaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [SobaTests]
+    dependencies: [{ target: Soba }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Soba:
+    build: { targets: { Soba: all } }
+    test: { targets: [SobaTests] }

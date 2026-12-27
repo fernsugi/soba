@@ -1,0 +1,6 @@
+# Your own values. They stay on your computer.
+Config.xcconfig
+config.local.js
+
+.DS_Store
+node_modules/

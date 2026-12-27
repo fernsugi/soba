@@ -1,0 +1,401 @@
+// The rules of a Soba sheet. The same checks as in the iPhone app, plus a few that try to break it.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { blank, longLists } from '../js/blank.js';
+import { DemoSheet, sample } from '../js/demo.js';
+import { invite } from '../js/invite.js';
+import { a1, area, around, Binned, BOOK_WISH, has, hint, Item, KINDS, saysSend, short, Soba, SobaError, stamp, voices, when } from '../js/sheet.js';
+
+const same = assert.deepEqual;
+const make = () => { const sheet = new DemoSheet(); return [sheet, new Soba(sheet, () => new Date('2026-12-26T11:00:00Z'))]; };
+const changed = (work) => assert.rejects(work, (e) => e instanceof SobaError && e.changed === true);
+const inbox = (how, { what = 'Help?', said = '' } = {}) => new Item('In', 3, [what, '', how, said]);
+
+test('reads every tab', async () => {
+  const s = await make()[1].load();
+  same(s.items.In.map((i) => i.col), [3]);
+  assert.equal(s.items.Out.length, 2);
+  same(s.items.Task.map((i) => i.cells[2]), ['In progress', 'Done'], 'the headings are not items');
+  assert.equal(s.hall.length, 63);
+  assert.equal(s.hall[0].row, 4);
+  same(s.bros.map((b) => b.name), ['Mochi', 'Tofu', 'Pipi', 'Udon', 'Ramen', 'Miso', 'Nori']);
+  assert.equal(s.needs, 3);
+  same(s.custom.map((w) => [w.row, w.text]), [[2, 'Call me Captain ⚓️'], [3, 'Short answers, please']]);
+  same(s.book.map((p) => [p.row, p.chapter, p.title]), [[2, 'Party', 'The noodle party'], [3, 'Party', 'Who brings what'], [4, 'Good to know', 'Best soba near the station']]);
+  same([s.copy().custom, s.copy().book], [s.custom, s.book], 'also while something is being saved');
+});
+test('an older sheet without the newest tabs opens too, and Soba looks for them again after ten minutes', async () => {
+  for (const gone of [['Custom'], ['Book'], ['Custom', 'Book']]) {
+    let now = Date.parse('2026-12-26T11:00:00Z');
+    const sheet = new DemoSheet(), soba = new Soba(sheet, () => new Date(now)), asked = [], read = sheet.read.bind(sheet), taken = gone.map((t) => sheet.tabs[t]);
+    gone.forEach((t) => delete sheet.tabs[t]);
+    sheet.read = (areas) => { asked.push(gone.filter((t) => areas.some((a) => a.tab === t)).length); return read(areas); };
+    const s = await soba.load();
+    same([s.needs, s.custom.length, s.book.length], [3, gone.includes('Custom') ? 0 : 2, gone.includes('Book') ? 0 : 3], gone.join());
+    assert.equal(asked.at(-1), 0); asked.length = 0;
+    now += 60000; await soba.load(); same(asked, [0], 'it doesn’t ask again right away');
+    gone.forEach((t, i) => { sheet.tabs[t] = taken[i]; });
+    now += 600000; const later = await soba.load();
+    same([later.custom.length, later.book.length], [2, 3], 'the tabs are there now');
+  }
+});
+test('your Book: chapters in the order of the sheet, and the search looks everywhere in it', async () => {
+  const [sheet, soba] = make();
+  sheet.tabs.Book.push(['party', 'Music', 'Soft jazz'], ['', 'No chapter', 'Some words'], ['Lonely', '', ''], ['Food', '', '• Egg']);
+  const s = await soba.load(), list = (find) => s.chapters(find).map((c) => [c.name, ...c.pages.map((p) => p.title)]);
+  same(list(), [['Party', 'The noodle party', 'Who brings what', 'Music'], ['Good to know', 'Best soba near the station'], ['More', 'No chapter'], ['Food', 'Food']]);
+  same(list('JAZZ'), [['party', 'Music']]); same(list('good to'), [['Good to know', 'Best soba near the station']]); same(list('zzz'), []);
+  same(['• You picked Jan 9.\n• More', '\n\n1. First', '', '– **Bold**'].map(hint), ['You picked Jan 9.', '1. First', '', 'Bold']);
+});
+test('“Make my Book” is on its way until a helper is done', async () => {
+  const [sheet, soba] = make(), way = async () => (await soba.load()).bookOnItsWay;
+  assert.equal(await way(), false);
+  sheet.set('Out', 3, 5, BOOK_WISH); assert.equal(await way(), true);
+  sheet.set('Out', 4, 5, '⏳ On it! — Mochi'); assert.equal(await way(), true);
+  sheet.set('Out', 4, 5, 'Your Book is ready 📖 — Mochi'); assert.equal(await way(), false);
+});
+test('⏳ in the newest words means: not done yet, so there’s no “All done”', () => {
+  const going = (answer) => new Item('Out', 3, ['A demo wish', answer, '']).stillGoing;
+  same([going('⏳ On it! — Mochi'), going('I like it!\n\n⏳ Nothing is changed yet.\n— Mochi'), going('⏳ On it!\n— Mochi\n\nHere it is! 🎉\n— Pipi')], [true, true, false]);
+  same([going('Done! It took ⏳ a while.\n— Mochi'), going('Two ideas.\n⏳ I build it after your pick.\nPick one: A / B\n— Mochi'), going('')], [false, false, false], 'your pick comes first');
+  assert.equal(going('⏳ Half is ready.\nPick one: A / B\n— Mochi'), true);
+  const picked = 'Which one?\nPick one: A / B\n— Mochi\n\n';
+  same([going(`${picked}⏳ Got it: A!\n— Tofu`), going(`${picked}Got it: A!\n⏳ I build it now.\n— Tofu`), going(`${picked}A small fix: B is blue.\n— Tofu`)], [true, true, false], 'an older “Pick one” is over once the team works on it');
+  assert.equal(going('Which one?\nPick one: A / B\n⏳ Got it, I’m on it.\n— Mochi'), true, 'a ⏳ below the question means someone took your answer');
+  const after = new Item('Out', 3, ['Q?', `${picked}✅ Here is A!\n— Tofu`, '']);
+  same([after.needsYou, after.quick], [true, []], 'the old buttons don’t come back with the new answer');
+});
+test('a fresh sheet has every tab and label, and Soba can open it', async () => {
+  const { properties, sheets } = blank('Asia/Tokyo'), words = Object.fromEntries(sheets.map((s) => [s.properties.title, s.data[0].rowData.map((r) => r.values.map((v) => v.userEnteredValue?.stringValue ?? ''))]));
+  same([properties.timeZone, blank('UTC').properties.timeZone], ['Asia/Tokyo', undefined], 'Google doesn’t know “UTC”');
+  same(Object.keys(words), ['In', 'Out', 'Draft', 'Task', 'Hall', 'Role', 'Bin', 'Book', 'Custom', 'Freezer', 'Soba']);
+  same(sheets.filter((s) => s.properties.hidden).map((s) => s.properties.title), ['Freezer']);
+  const demo = sample();
+  for (const tab of ['In', 'Out', 'Draft', 'Task', 'Role']) same(words[tab].map((r) => r[1] ?? ''), demo[tab].map((r) => r[1] ?? ''), tab);
+  for (const tab of ['Bin', 'Book', 'Custom']) same(words[tab][0], demo[tab][0], tab);
+  assert.equal(words.Soba.findIndex((r) => r[1] === '🤖  For agents'), 21, 'the first line says: agents start at row 22');
+  const sheet = new DemoSheet(words), soba = new Soba(sheet), s = await soba.load();
+  same([s.needs, s.bros.length, s.hall.length, s.bin.length, s.custom.length, s.book.length, s.items.In.length, s.items.Task.length], [0, 0, 1, 1, 0, 1, 0, 0], 'one kind line in Hall, Bin and Book');
+  await soba.ask('Hello?'); assert.equal((await soba.load()).items.Out[0].title, 'Hello?');
+  const ids = sheets.map((s2) => s2.properties.sheetId); assert.equal(new Set(ids).size, 11);
+  for (const { repeatCell: { range } } of longLists().requests) assert.ok(ids.includes(range.sheetId));
+  assert.ok(sheets[3].conditionalFormats.every((r) => r.ranges[0].sheetId === sheets[3].properties.sheetId), 'the colors belong to Task');
+});
+test('the words that invite an AI carry your own link', () => {
+  const words = invite('https://example.com/my-soba');
+  assert.ok(words.includes('My Soba link: https://example.com/my-soba\n')); assert.ok(!/PASTE|\[link\]|undefined/.test(words));
+});
+test('an empty sheet is fine, and a missing tab says so', async () => {
+  const empty = Object.fromEntries(Object.keys(sample()).map((k) => [k, []]));
+  const s = await new Soba(new DemoSheet(empty)).load();
+  same([s.needs, s.hall.length, s.bros.length, s.bin.length, s.withTeam.length, s.openTasks.length], [0, 0, 0, 0, 0, 0]);
+  delete empty.Hall;
+  await assert.rejects(new Soba(new DemoSheet(empty)).load(), /Hall/);
+});
+test('Tasks shows only what’s left', async () => {
+  const [, soba] = make(), s = await soba.load();
+  same(s.openTasks.map((i) => i.title), ['Build the demo app']);
+  await soba.setTask(s.openTasks[0], { status: 'Done' });
+  const after = await soba.load();
+  same(after.openTasks, []);
+  assert.equal(after.items.Task.length, 2, 'but nothing is lost in the sheet');
+});
+test('stuck tasks come first, unknown words last', async () => {
+  const [sheet, soba] = make();
+  ['Waiting', 'To do', 'Something else', 'Stuck', '', 'In progress'].forEach((status, i) => { sheet.set('Task', 3, 5 + i, `Task ${status}`); sheet.set('Task', 5, 5 + i, status); });
+  same((await soba.load()).openTasks.map((i) => i.cells[2]), ['Stuck', 'In progress', 'In progress', 'To do', 'Waiting', 'Something else', '']);
+});
+test('a request goes in the first free column, and stays plain words', async () => {
+  const [sheet, soba] = make();
+  await soba.ask('  +1 for noodles  ');
+  same([sheet.get('Out', 3, 5), sheet.get('Out', 3, 3)], ['+1 for noodles', 'Give me two easy lunch ideas.']);
+  await assert.rejects(soba.ask('  '), /Write your request first/);
+  await assert.rejects(soba.ask('a'.repeat(20001)), /too long/);
+});
+test('a half-empty column is never used for a new request', async () => {
+  const [sheet, soba] = make();
+  sheet.set('Out', 4, 5, 'Only an answer, no request');
+  await soba.ask('Tea?');
+  assert.equal(sheet.get('Out', 3, 6), 'Tea?');
+});
+test('a reply stops when the sheet changed', async () => {
+  const [sheet, soba] = make(), item = (await soba.load()).items.In[0];
+  sheet.set('In', 3, 3, 'A new question');
+  await changed(soba.reply(item, 'A'));
+  assert.equal(sheet.get('In', 6, 3), '');
+});
+test('a new row above your reply: Soba stops, so your words never land in the wrong box', async () => {
+  const [sheet, soba] = make(), s = await soba.load(), moved = (work) => assert.rejects(work, /^SobaError: The rows in “(In|Out)” are different now|^Error: The rows in “(In|Out)” are different now/);
+  for (const tab of ['In', 'Out']) sheet.tabs[tab].splice(4, 0, ['', '🔗  Link']);
+  await moved(soba.reply(s.items.In[0], 'A')); await moved(soba.ask('Tea?')); await moved(soba.moveToBin(s.items.Out[0])); await moved(soba.load());
+  assert.equal(sheet.writes, 0);
+});
+test('a reply goes in the gold box', async () => {
+  const [sheet, soba] = make(), s = await soba.load();
+  await soba.reply(s.items.In[0], 'A'); await soba.reply(s.items.Out[0], 'thanks'); await soba.reply(s.items.Draft[0], 'send');
+  same([sheet.get('In', 6, 3), sheet.get('Out', 5, 3), sheet.get('Draft', 7, 3)], ['A', 'thanks', 'send']);
+  await assert.rejects(soba.reply(s.items.Task[0], 'x'));
+});
+test('Bin gets the whole item, then only that column is cleared', async () => {
+  const [sheet, soba] = make(), done = (await soba.load()).items.Task[1], row = sheet.tabs.Bin.length + 1;
+  await soba.moveToBin(done);
+  assert.equal(sheet.get('Bin', row, 2), 'Task | What?: Water the plants | Priority: Low | Status: Done | Until: (blank) | Agent’s note: (blank)');
+  assert.equal(sheet.get('Bin', row, 1), stamp(new Date('2026-12-26T11:00:00Z')));
+  same([3, 4, 5, 6, 7].map((r) => sheet.get('Task', r, 4)), ['', '', '', '', '']);
+  same([sheet.get('Task', 3, 3), sheet.get('Task', 3, 2)], ['Build the demo app', '💡  What?']);
+});
+test('nothing is cleared when the copy in Bin isn’t right', async () => {
+  const [sheet, soba] = make(), done = (await soba.load()).items.Task[1], write = sheet.write.bind(sheet);
+  sheet.write = async (spot, values) => write(spot, spot.tab === 'Bin' ? [[values[0][0], 'cut off']] : values);
+  await changed(soba.moveToBin(done));
+  assert.equal(sheet.get('Task', 3, 4), 'Water the plants');
+});
+test('nothing is written to Bin when the item changed', async () => {
+  const [sheet, soba] = make(), done = (await soba.load()).items.Task[1];
+  sheet.set('Task', 7, 4, 'Wait, one more thing');
+  await changed(soba.moveToBin(done));
+  assert.equal(sheet.writes, 0);
+});
+test('Bin reads everything back, word for word', async () => {
+  const soba = new Soba(new DemoSheet()), s = await soba.load();
+  for (const item of [s.items.Out[0], s.items.Draft[0], s.items.In[0], s.items.Task[1]]) {
+    await soba.moveToBin(item);
+    const back = (await soba.load()).bin.at(-1);
+    same([back.item.tab, back.item.cells, back.title], [item.tab, item.cells.map((c) => c.trim()), item.title]);
+  }
+});
+test('Bin understands small differences, and shows everything else as it is', () => {
+  const old = (text) => new Binned(2, '2026-12-26 19:49 JST', text);
+  same(old('Task | What: Vote on a name | Priority: (blank) | Status: Done | Until: (blank) | Note: All said yes. | Moved to Bin by Udon.').item.cells, ['Vote on a name', '', 'Done', '', 'All said yes. | Moved to Bin by Udon.']);
+  same(old("In | What?: Tea?\n | Why?: It's cold. | How?: Write yes | no | Your reply: (blank; you said yes in the chat)").item.cells, ['Tea?', "It's cold.", 'Write yes | no', '(blank; you said yes in the chat)']);
+  same(old("Out | Your request: Lunch? | Agent's answer: Soba. Why: it's good. | Your reply: ok").item.cells, ['Lunch?', "Soba. Why: it's good.", 'ok']);
+  same(old("In | 💡  What?: Tea? | 🌱  Why?: It's cold. | 🛠️  How?: Write yes. | 💛  Your reply: yes").item.cells, ['Tea?', "It's cold.", 'Write yes.', 'yes']);
+  const odd = old('Hall | Mochi to Everyone: good morning');
+  same([odd.item, odd.title, odd.kind, odd.label], [null, 'Mochi to Everyone: good morning', 'Other', '']);
+  const wish = old('Custom | Wish: No rhymes | You said: No more rhymes, please.');
+  same([wish.kind, wish.label], ['Other', 'Wish']);
+  same(['In', 'Out', 'Task', 'Draft'].map((t) => new Binned(2, '', { In: 'In | What?: a | Why?: b | How?: c | Your reply: d', Out: 'Out | Your request: a | Agent’s answer: b | Your reply: c', Task: 'Task | What?: a | Priority: b | Status: c | Until: d | Agent’s note: e', Draft: 'Draft | Where?: a | Who?: b | What?: c | Why?: d | Your reply: e' }[t]).kind), KINDS.slice(0, 4));
+  assert.equal(old('Old note').title, 'Old note');
+  assert.equal(old('Out | Your request: Half an item').item, null);
+  assert.equal(old('').title, '');
+  const lunch = old('Out | Your request: What should I eat? | Agent’s answer: Something warm.\nTry the Lunch set near the station. | Your reply: ok');
+  same([has(lunch.words, 'lunch'), has(lunch.words, 'your reply')], [true, false], 'search doesn’t find our own labels');
+  assert.equal(around(lunch.words, 'lunch'), '…warm. Try the Lunch set near the station. ok');
+  assert.equal(around(lunch.words, 'pizza'), null);
+  assert.equal(around(`Lunch first. ${'Then some more words. '.repeat(9)}`, 'lunch'), 'Lunch first. Then some more words. Then some more words. Then…');
+});
+test('in a fresh sheet a helper’s first row doesn’t look like a headline', () => {
+  // Google gives a new row the look of the row above it. So that one has to look like all the others.
+  const painted = longLists().requests.map((r) => r.repeatCell), fresh = Object.fromEntries(blank().sheets.map((s) => [s.properties.title, s]));
+  for (const tab of ['Hall', 'Bin', 'Book']) {
+    const { properties: { sheetId, gridProperties: { frozenRowCount } }, data: [{ rowData }] } = fresh[tab], last = rowData.at(-1).values;
+    assert.equal(rowData.length, frozenRowCount + 1, `${tab}: one line under the headline`);
+    last.forEach((v, x) => { if (v.userEnteredValue) same(v.userEnteredFormat, painted.find(({ range: r }) => r.sheetId === sheetId && x >= r.startColumnIndex && x < r.endColumnIndex).cell.userEnteredFormat, tab); });
+  }
+});
+test('a fresh Hall has only the columns it needs, and every color fits inside its tab', () => {
+  const size = new Map(blank().sheets.map((s) => [s.properties.sheetId, s.properties.gridProperties])), hall = blank().sheets.find((s) => s.properties.title === 'Hall').properties.sheetId;
+  assert.equal(size.get(hall).columnCount, 5, 'empty columns count for Google’s limit, too');
+  for (const { repeatCell: { range: r } } of longLists().requests) assert.ok(r.endRowIndex <= size.get(r.sheetId).rowCount && r.endColumnIndex <= size.get(r.sheetId).columnCount);
+});
+test('dates are short', () => {
+  const short = (t) => when(t, '2026-12-27');
+  same(['2026-12-27 00:26 JST', '2026-12-06 21:10 JST', '2025-12-26 21:10 JST', '2026-12-26', 'yesterday', '', '2026-13-26 10:00', '2026-12-27 09:05 GMT+1', '2026-12-26 09:05 UTC'].map(short),
+    ['00:26', 'Dec 6, 21:10', 'Dec 26 2025, 21:10', 'Dec 26', 'yesterday', '', '2026-13-26 10:00', '09:05', 'Dec 26, 09:05']);
+});
+test('the time is your own time', () => {
+  const moment = new Date('2026-12-26T11:00:00Z');
+  assert.equal(stamp(moment, 'Asia/Tokyo'), '2026-12-26 20:00 JST');
+  assert.equal(stamp(new Date('2026-12-26T15:00:00Z'), 'Asia/Tokyo'), '2026-12-27 00:00 JST', 'midnight is 00, not 24');
+  for (const zone of ['Asia/Tokyo', 'Europe/Paris', 'America/New_York', 'Asia/Kolkata', 'UTC']) assert.equal(when(stamp(moment, zone), stamp(moment, zone).slice(0, 10)).length, 5, stamp(moment, zone));
+});
+test('task choices', async () => {
+  const [sheet, soba] = make();
+  await soba.setTask((await soba.load()).items.Task[0], { status: 'Waiting' });
+  await soba.setTask((await soba.load()).items.Task[0], { priority: '' });
+  same([sheet.get('Task', 4, 3), sheet.get('Task', 5, 3)], ['', 'Waiting']);
+});
+test('you can change your reply, but not after “send”', async () => {
+  const [sheet, soba] = make();
+  await soba.reply((await soba.load()).items.In[0], 'A');
+  const old = (await soba.load()).items.In[0];
+  await soba.reply(old, 'B, please');
+  await changed(soba.reply(old, 'C'));
+  assert.equal(sheet.get('In', 6, 3), 'B, please');
+  await soba.reply((await soba.load()).items.Draft[0], 'send');
+  const sent = (await soba.load()).items.Draft[0];
+  assert.equal(sent.sending, true);
+  await assert.rejects(soba.reply(sent, 'wait'));
+  assert.equal(sheet.get('Draft', 7, 3), 'send');
+});
+test('you can change a request until it’s answered', async () => {
+  const [sheet, soba] = make(), out = (await soba.load()).items.Out;
+  await soba.rewrite(out[1], 'Find a quiet tea place.');
+  await assert.rejects(soba.rewrite(out[0], 'x'));
+  const fresh = (await soba.load()).items.Out[1];
+  sheet.set('Out', 4, 4, 'Try Kissa Blue!');
+  await changed(soba.rewrite(fresh, 'x'));
+  same([sheet.get('Out', 3, 3), sheet.get('Out', 3, 4)], ['Give me two easy lunch ideas.', 'Find a quiet tea place.']);
+});
+test('the “Open” button only comes when it’s asked clearly', () => {
+  const app = (how, said) => inbox(how, { said }).app?.name;
+  same([app('1. Open Claude Code, the Mochi chat, and tap Allow.'), app('Please open Codex and tap Allow'), app('open the ChatGPT app')], ['Claude', 'Codex', 'ChatGPT']);
+  same([app('Write 1, 2 or 3.\n— Claude, with the bros'), app('Open Soba on your iPhone'), app('Open Claude', 'ok')], [undefined, undefined, undefined]);
+  // The app to open and the answers stand next to each other, in In and in Out.
+  const pick = '\n— Miso\n\nPick one: Done / Later / Need help', out = (answer) => new Item('Out', 3, ['Hm?', answer, '']);
+  for (const [words, name] of [['Open Claude, then open our chat.', 'Claude'], ['2. Open our chat “Miso” in the Claude app. Your phone is fine.', 'Claude'], ['You can open the Claude app by yourself.', 'Claude'], ['Open our chat in ChatGPT, and type: hello', 'ChatGPT'], ['Open Codex', 'Codex']]) {
+    for (const item of [new Item('In', 3, ['May it go online?', '', words + pick, '']), out(words + pick)]) same([item.app?.name, item.quick], [name, ['Done', 'Later', 'Need help']]);
+  }
+  same([out('Soba is open. Claude did it in one day.\n— Claude').app, out('All good now.\n— Claude\n\nPick one: yes / no').app], [null, null]);
+  assert.equal(out('Open Claude, please.\n— Miso\n\nThank you, it works now!\n— Miso').app, null, 'an old step is over');
+  assert.equal(out('All set.\n— Yuzu\n\nOpen Claude, please.\n— Miso').app?.name, 'Claude');
+});
+test('every item is on Home once', async () => {
+  const s = await make()[1].load();
+  same(s.forYou.map((i) => i.tab), ['In', 'Draft', 'Out']);
+  assert.equal(s.forYou.length + s.withTeam.length, s.items.In.length + s.items.Draft.length + s.items.Out.length);
+});
+test('on Home you can only say “Send it” when you see all of it', () => {
+  const draft = (where, who, words = 'Hi! See you at 10.') => new Item('Draft', 3, [where, who, words, '', '']).readFirst;
+  const team = Array.from({ length: 14 }, (_, i) => `demo.friend${i}@example.com`).join(', ');
+  same([draft('Email', 'Demo Friend'), draft('Email', team), draft('', 'Demo Friend'), draft('Email', ''), draft(`Email. ${'From the second account. '.repeat(8)}`, 'Demo Friend'), draft('Email', 'Demo Friend', 'A long story. '.repeat(40))], [false, true, true, true, true, true]);
+  assert.equal(new Item('In', 3, ['Is this OK? '.repeat(20), '', 'Write “yes” or “no”.', '']).readFirst, true);
+  assert.equal(new Item('Out', 3, ['Please help. '.repeat(20), 'Done!', '']).readFirst, false, 'that’s your own request');
+});
+test('one-tap replies', () => {
+  const quick = (how) => inbox(how).quick;
+  for (const [how, want] of [
+    ['Write 1, 2 or 3 in the gold box. Something else? Write “more ideas”. Not now? Write “stop”.', ['1', '2', '3', 'more ideas']],
+    ['Type "yes" and I\'ll start. Tap “Sign in with Google”.', ['yes']],
+    ['Reply A or B', ['A', 'B']],
+    ['Tell me what you think.', []],
+    ["Please don't write “delete” yet. Look first.", []],
+    ['Write “yes” to keep it, or “no” to stop. Never write “delete”.', ['yes', 'no']],
+    ["I'll do the rest and show you.", ['Go for it', 'Not now']],
+    ['I can start tonight. Never write “delete”.\n👉 Pick one: yes / no / later', ['yes', 'no', 'later']],
+    ['Pick one: 1/9 / 1/16 / later', ['1/9', '1/16', 'later']],
+    ['Pick one: yes/no', ['yes', 'no']],
+    ['**Pick one:** “yes” / “no”', ['yes', 'no']],
+    ['Pick one: 1/9/1/16', []],
+    ['Pick one: send / wait', []],
+    ['Write “delete” or “keep”.', []],
+    ['Pick one: yes', []],
+    ['Pick one: yes / no, and please also tell me the whole story', []],
+    ['Pick one：はい / いいえ', ['はい', 'いいえ']],
+    ['First idea. Pick one: a / b', []],
+    ['Pick one: old / words\n\nPick one: new / ones', ['new', 'ones']],
+    ['Pick one: yes / no\r\n— Yuzu', ['yes', 'no']],
+  ]) same(quick(how), want, how);
+  same(inbox('', { what: 'Which color?' }).quick, []);
+  const how = 'The room is free on both days.\n\nPick one: 1/9 / 1/16\n\n— Yuzu';
+  assert.equal(inbox(how).how, 'The room is free on both days.\n\n— Yuzu', 'the buttons say it already');
+  assert.equal(inbox(how, { said: '1/9' }).how, how, 'after your answer all of it is there again');
+  assert.equal(inbox('Pick one: any day you like, or tell me more').how, 'Pick one: any day you like, or tell me more');
+});
+test('an answer in Out can have one-tap replies too', () => {
+  const out = (answer, said = '') => new Item('Out', 3, ['Hi', answer, said]);
+  const asks = out("I'd make it tiny.\n\nPick one: yes, make it tiny / take the page out / leave it\n— Yuzu");
+  same([asks.quick, asks.how, asks.cardWords], [['yes, make it tiny', 'take the page out', 'leave it'], "I'd make it tiny.\n\n— Yuzu", "I'd make it tiny.\n\n— Yuzu"]);
+  for (const words of ['Write “yes” or “no”.', 'Want me to go on?', 'Pick one: send / wait', '⏳ Working on it.\nPick one: yes / no']) same(out(words).quick, [], words);
+  assert.equal(out('Pick one: send / wait').how, 'Pick one: send / wait');
+  same([out('Pick one: yes / no', 'yes').quick, out('Pick one: yes / no', 'yes').how], [[], 'Pick one: yes / no']);
+});
+test('who wrote it: only a name from Role counts, and nobody is ever guessed', () => {
+  const team = ['Mochi', ' Nyx ', 'C++ (x)', ''], who = (text, names = team) => voices(text, names).map((v) => [v.name, v.text]);
+  same(who('Tea is ready.\n— Mochi'), [['Mochi', 'Tea is ready.']]);
+  same(who('Tea is ready.\n\n— mochi 🍜\n'), [['Mochi', 'Tea is ready.']], 'big or small letters, and an emoji');
+  same(who('First part.\n— Mochi\n\nNyx: me too — really.\n– Nyx'), [['Mochi', 'First part.'], ['Nyx', 'Nyx: me too — really.']]);
+  same(who('First part.\n— Mochi\nMore words without a name.'), [['Mochi', 'First part.'], [null, 'More words without a name.']]);
+  same(who('All good — Mochi'), [['Mochi', 'All good']], 'at the very end it may follow the last words');
+  for (const text of ['ok\n— Somebody', '“Be water.”\n— Bruce Lee', 'I asked — Mochi\nand more', 'x\n— Mochi and Nyx', 'x\n- Mochi', 'No sign here']) same(who(text), [[null, text]], text);
+  same(who('Which?\n— Nyx\nPick one: a / b'), [['Nyx', 'Which?\n\nPick one: a / b']]);
+  same(who('x\n— C++ (x)'), [['C++ (x)', 'x']], 'odd letters in a name are only letters');
+  same([who('x\n— Mochi', []), who('— Mochi'), who(' \n ')], [[[null, 'x\n— Mochi']], [], []]);
+});
+test('the sign goes away once the name shows, and a draft’s own words are never touched', () => {
+  const team = ['Mochi', 'Nyx'], ask = inbox('Look at both.\n👉 Pick one: Blue / Red\n— Mochi');
+  same(ask.signed(team), { name: 'Mochi', cells: ['Help?', '', 'Look at both.', ''] });
+  same(ask.quick, ['Blue', 'Red'], 'the buttons stay');
+  same(inbox('Look at both.', { what: 'Help? — Nyx' }).signed(team), { name: 'Nyx', cells: ['Help?', '', 'Look at both.', ''] });
+  same(inbox('Look. — Mochi', { what: 'Help? — Nyx' }).signed(team).name, null, 'two names: then we don’t know');
+  const draft = new Item('Draft', 3, ['Email', 'Miso', 'See you soon!\n— Mochi', 'You asked me. — Mochi', '']), one = draft.signed(team);
+  same([one.name, one.cells[2], one.cells[3]], ['Mochi', 'See you soon!\n— Mochi', 'You asked me.']);
+  same(new Item('Task', 3, ['Tea', '', 'To do', '', 'Bought it.\n— Nyx']).signed(team).cells[4], 'Bought it.');
+  same(new Item('Out', 3, ['Hi — Nyx', 'x\n— Mochi', '']).signed(team).name, null, 'your own request is always yours');
+});
+test('a big step is never a button, also in other languages', () => {
+  const quick = (first) => new Item('Out', 3, ['A?', `Hi!\nPick one: ${first} / no`, '']).quick;
+  const never = ['Send it', 'Sent', 'Resend', 'Sharing', 'Delete all', 'Order now', 'Post it', 'Pay ¥500', 'ＳＥＮＤ',
+    '送信する', '送って', '共有', '削除する', '支払う', '買う', '設定を変える', '发送', '删除', '付款', '购买', '보내기', '삭제', '결제하기',
+    'Enviar', 'Envíalo', 'Compartir', 'Publicar', 'Borrar todo', 'Eliminar', 'Pagar', 'Compartilhar', 'Apagar', 'Excluir', 'Invia', 'Condividi', 'Cancella', 'Paga ora',
+    'Envoyer', 'Partager', 'Supprimer', 'Payer', 'Acheter', 'Senden', 'Abschicken', 'Löschen', 'Bezahlen', 'Teilen', 'Versturen', 'Verwijder', 'Betaal',
+    'Kirim', 'Hapus', 'Bayar', 'Gönder', 'Sil', 'Satın al', 'Gửi', 'Xóa', 'Ipadala', 'Отправить', 'Удалить', 'Оплатить', 'ส่ง', 'ลบ', 'भेजें', 'हटाएं', 'إرسال', 'حذف'];
+  const fine = ['yes', 'later', 'Cold soba', 'I like it', 'はい', 'あとで', '買い物', '公園', '好', '以后再说', 'Sí', 'Oui', 'Ja', 'Später', 'Pagoda', 'Mandarin', 'Exclusive', 'Compromise', 'Borrow it', 'Public garden',
+    'Sender A', 'Poster', 'Post office', 'Paper', 'Payday', 'Teil 1', 'Silk', 'Envelope', 'Paglia', 'Order of days', 'One transfer', 'Компас', 'Border', 'Compote', 'Kopi', 'Machen wir'];
+  same([never.filter((w) => quick(w).length), fine.filter((w) => !quick(w).length)], [[], []]);
+});
+test('long words get short', () => {
+  assert.equal(short('Hello', 10, 2), null);
+  assert.equal(short('word '.repeat(40), 22, 5), 'word word word word…');
+  assert.notEqual(short('a long enough line here\n'.repeat(9), 500, 5), null);
+  assert.equal(short('👩‍👩‍👧'.repeat(60), 10, 3), `${'👩‍👩‍👧'.repeat(10)}…`, 'a family stays together');
+  assert.equal(short('', 10, 2), null);
+});
+test('a lost answer says “look first”', async () => {
+  for (const work of [(s, i) => s.setTask(i, { status: 'Waiting' }), (s) => s.ask('Noodles?'), (s, i) => s.moveToBin(i)]) {
+    const [sheet, soba] = make(), done = (await soba.load()).items.Task[1];
+    sheet.dropNext = true;
+    await assert.rejects(work(soba, done), (e) => e.maybeSaved && /Check if it’s there/.test(e.message));
+  }
+  const [sheet, soba] = make();
+  sheet.trouble = () => { throw new SobaError('No connection right now. Please try again.'); };
+  await assert.rejects(soba.ask('Noodles?'), (e) => !e.maybeSaved, 'nothing left the browser');
+});
+test('trying again after a lost answer never saves it twice', async () => {
+  const [sheet, soba] = make(), done = (await soba.load()).items.Task[1], rows = sheet.tabs.Bin.length, lose = async (work) => { sheet.dropNext = true; await assert.rejects(work(), (e) => e.maybeSaved); sheet.trouble = null; };
+  await lose(() => soba.moveToBin(done));
+  assert.equal(sheet.get('Task', 3, 4), 'Water the plants', 'it’s still in Task');
+  await soba.moveToBin(done);
+  same([sheet.tabs.Bin.length - rows, sheet.get('Task', 3, 4)], [1, ''], 'one copy, and now it’s cleared');
+  await lose(() => soba.ask('Noodles?'));
+  await soba.ask('Noodles?');
+  assert.equal(sheet.tabs.Out[2].filter((w) => w === 'Noodles?').length, 1);
+  await soba.ask('Noodles?');
+  assert.equal(sheet.tabs.Out[2].filter((w) => w === 'Noodles?').length, 2, 'asking for the same thing again on purpose still works');
+});
+test('two finished things with the same words both get their own row in Bin', async () => {
+  const [sheet, soba] = make(), rows = sheet.tabs.Bin.length;
+  for (const col of [5, 6]) { sheet.set('Task', 3, col, 'Buy milk'); sheet.set('Task', 5, col, 'Done'); }
+  for (const item of (await soba.load()).items.Task.filter((i) => i.cells[0] === 'Buy milk')) await soba.moveToBin(item);
+  assert.equal(sheet.tabs.Bin.length - rows, 2);
+});
+test('typing “send” in a draft’s box is the same as the button, so never without a name', async () => {
+  for (const words of ['send', 'Send!', ' SEND it ', 'Yes, send it', 'ok send', 'please send it now', 'send 📨', '“send”']) assert.ok(saysSend(words), words);
+  for (const words of ['Send it to Mia instead', 'don’t send', 'Don’t send it yet', 'sender', 'send it but shorter', 'No, wait', '']) assert.ok(!saysSend(words), words);
+  const [sheet, soba] = make();
+  sheet.set('Draft', 4, 3, '');
+  const [d] = (await soba.load()).items.Draft;
+  await assert.rejects(soba.reply(d, 'Send it!'), /no name on this draft/);
+  same([sheet.get('Draft', 7, 3), sheet.writes], ['', 0]);
+  await soba.reply(d, 'Send it to Mia');
+  assert.equal(sheet.get('Draft', 7, 3), 'Send it to Mia', 'a change is fine');
+});
+test('the team’s ⏳ isn’t counted', async () => {
+  const [sheet, soba] = make();
+  sheet.set('Out', 4, 3, '⏳ I read your reply. Still cooking!');
+  const s = await soba.load();
+  same([s.needs, s.items.Out[0].stillGoing, s.items.Out[0].state], [2, true, 'The team is on it']);
+});
+test('places in the sheet, there and back', () => {
+  assert.equal(a1({ tab: 'In', row: 3, col: 27, rows: 4, cols: 1 }), "'In'!AA3:AA6");
+  same([702, 703].map((col) => a1({ tab: 'x', row: 1, col, rows: 1, cols: 1 })), ["'x'!ZZ1:ZZ1", "'x'!AAA1:AAA1"]);
+  assert.equal(a1({ tab: "It's" }), "'It''s'");
+  same(area('Hall!B48:E48'), { tab: 'Hall', row: 48, col: 2, rows: 1, cols: 4 });
+  same(area("'In'!AA3"), { tab: 'In', row: 3, col: 27, rows: 1, cols: 1 });
+  assert.equal(area('nonsense'), null);
+});
+test('a wish in Custom is one short line, also when an older sheet has your full words next to it', async () => {
+  const sheet = new DemoSheet(), soba = new Soba(sheet), { custom } = await soba.load();
+  same(custom.map((w) => w.text), ['Call me Captain ⚓️', 'Short answers, please']);
+  sheet.set('Custom', 2, 3, 'Please call me Captain from now on.'); same((await soba.load()).custom, custom);
+});

@@ -1,0 +1,10 @@
+# Your own values. Never share this file.
+Config.xcconfig
+
+# Made again by XcodeGen
+Soba.xcodeproj/
+Soba/Info.plist
+
+DerivedData/
+xcuserdata/
+.DS_Store

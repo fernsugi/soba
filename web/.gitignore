@@ -1,0 +1,5 @@
+# Your own Google values, for trying Soba at home. They stay on your computer.
+config.local.js
+
+.DS_Store
+node_modules/

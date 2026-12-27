@@ -1,0 +1,1142 @@
+import SwiftUI
+import XCTest
+@testable import Soba
+
+final class SobaTests: XCTestCase {
+    private func make() -> (DemoSheet, Soba) {
+        let sheet = DemoSheet()
+        return (sheet, Soba(backend: sheet, clock: { Date(timeIntervalSince1970: 1_798_282_800) }))
+    }
+    private func changed(_ work: () async throws -> Void) async {
+        do { try await work(); XCTFail("should have stopped") }
+        catch { XCTAssertEqual((error as? SobaError)?.changed, true, "\(error)") }
+    }
+
+    func testLoadReadsEveryTab() async throws {
+        let s = try await make().1.load()
+        XCTAssertEqual(s[.inbox].map(\.col), [3])
+        XCTAssertEqual(s[.out].count, 2)
+        XCTAssertEqual(s[.task].map { $0.cells[2] }, ["In progress", "Done"], "the B2:C2 headings are not items")
+        XCTAssertEqual(s.hall.count, 63)
+        XCTAssertEqual(s.hall.first?.row, 4)
+        XCTAssertEqual(s.bros.map(\.name), ["Mochi", "Tofu", "Pipi", "Udon", "Ramen", "Miso", "Nori"])
+        XCTAssertEqual(s.needs, 3)
+    }
+
+    @MainActor func testARequestThatGotWrittenOverComesBackAsANote() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        let ok = await store.save("Your request: Buy eggs", show: { $0.ask("Buy eggs") }) { try await $0.ask("Buy eggs"); store.watch("Buy eggs") }
+        XCTAssertTrue(ok)
+        await store.refresh()
+        XCTAssertNil(store.notice, "it is there, so all is fine")
+        await sheet.set("Out", 3, 5, "Buy milk") // The other phone picked the same column, a moment later.
+        let box = UUID(); store.typing(true, by: box); await store.refresh()
+        XCTAssertNil(store.notice, "never while you type")
+        store.typing(false, by: box); await store.refresh()
+        XCTAssertTrue(store.notice?.contains("Buy eggs") == true)
+        store.seen(); await store.refresh()
+        XCTAssertNil(store.notice, "it tells you once")
+    }
+    @MainActor func testARequestInBinOrWithNewWordsIsNotLost() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        await store.save("Your request: Buy eggs", show: { $0.ask("Buy eggs") }) { try await $0.ask("Buy eggs"); store.watch("Buy eggs") }
+        await store.refresh()
+        let it = try XCTUnwrap(store.data?[.out].first { $0.cells[0] == "Buy eggs" })
+        await store.save("Your request: Buy ten eggs", show: { $0.change(it) { $0.cells[0] = "Buy ten eggs" } }) { try await $0.rewrite(it, "Buy ten eggs"); store.watch("Buy ten eggs", instead: it.cells[0]) }
+        await store.refresh()
+        XCTAssertNil(store.notice, "you changed it yourself")
+        try await Soba(backend: sheet).moveToBin(try XCTUnwrap(store.data?[.out].first { $0.cells[0] == "Buy ten eggs" }))
+        await store.refresh()
+        XCTAssertNil(store.notice, "a bro was quick and moved it to Bin")
+    }
+
+    // MARK: found in a review
+
+    /// 1. Typing “send” is the Send button: only with a name, and with time to undo.
+    @MainActor func testTypingSendIsTheSendButton() async throws {
+        for yes in ["send", " Send it! ", "ok, send", "Please send this now 📨"] { XCTAssertTrue(Soba.saysSend(yes), yes) }
+        for no in ["Send it, but shorter", "don't send it", "send?", "it", "Resend", "Send it to Ann"] { XCTAssertFalse(Soba.saysSend(no), no) }
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await sheet.set("Draft", 4, 3, "")
+        await store.open(sheet)
+        let bare = try XCTUnwrap(store.data?[.draft].first); XCTAssertFalse(bare.canSend)
+        let before = await sheet.writes
+        let ok = await store.answer(bare, "Send"); XCTAssertFalse(ok, "no name, so your word comes back")
+        store.sendDraft(bare)
+        XCTAssertEqual(store.toast?.text, Soba.noName); XCTAssertEqual(store.toast?.undo, false)
+        do { try await Soba(backend: sheet).reply(bare, "send"); XCTFail("never without a name") } catch { XCTAssertEqual((error as? SobaError)?.text, Soba.noName) }
+        try await Soba(backend: sheet).reply(bare, "Who is it for?")
+        await sheet.set("Draft", 7, 3, ""); await sheet.set("Draft", 4, 3, "Ann"); await store.refresh()
+        let good = try XCTUnwrap(store.data?[.draft].first)
+        let sent = await store.answer(good, "Send it"); XCTAssertTrue(sent)
+        XCTAssertEqual(store.toast?.undo, true, "you can still stop it")
+        store.undo(); await store.refresh()
+        let after = await sheet.writes; XCTAssertEqual(after, before + 1, "only the question about the name was written")
+    }
+    /// 2. Two phones, one gold box: the words that lost come back as a note.
+    @MainActor func testAReplyThatGotWrittenOverComesBackAsANote() async throws {
+        let sheet = DemoSheet(), one = Store(info: [:], memory: Self.memory()), two = Store(info: [:], memory: Self.memory())
+        await one.open(sheet); await two.open(sheet)
+        let it = try XCTUnwrap(one.data?[.inbox].first)
+        async let a = one.answer(it, "Blue bowl"), b = two.answer(it, "Red bowl")
+        let ok = await [a, b]
+        await one.refresh(); await two.refresh()
+        let box = try await Soba(backend: sheet).load()[.inbox][0].said
+        XCTAssertTrue(["Blue bowl", "Red bowl"].contains(box))
+        XCTAssertTrue(box == "Blue bowl" || !ok[0] || one.notice?.contains("Your reply: Blue bowl") == true)
+        XCTAssertTrue(box == "Red bowl" || !ok[1] || two.notice?.contains("Your reply: Red bowl") == true)
+        // The sure case: the other phone writes a moment later.
+        one.seen(); await sheet.set("In", 6, 3, ""); await one.refresh()
+        let blank = try XCTUnwrap(one.data?[.inbox].first)
+        let saved = await one.answer(blank, "Blue bowl"); XCTAssertTrue(saved); XCTAssertNil(one.notice)
+        await sheet.set("In", 6, 3, "Red bowl"); await one.refresh()
+        XCTAssertTrue(one.notice?.contains("Your reply: Blue bowl") == true)
+        // A bro read it and cleared the box: that's fine.
+        one.seen(); await sheet.set("In", 6, 3, ""); await one.refresh()
+        let again = try XCTUnwrap(one.data?[.inbox].first)
+        await one.answer(again, "Green bowl"); await sheet.set("In", 6, 3, ""); await one.refresh()
+        XCTAssertNil(one.notice)
+    }
+    /// 3. A new draft in the same column is a new draft, and changed words need a second look.
+    func testANewDraftInTheSamePlaceIsAnotherOne() {
+        func draft(_ to: String, _ body: String, _ said: String = "") -> Item { Item(tab: .draft, col: 3, cells: ["Email", to, body, "", said]) }
+        XCTAssertNotEqual(draft("Ann", "Hi").id, draft("Ben", "Hi").id)
+        XCTAssertEqual(draft("Ann", "Hi").id, draft("Ann", "Hello").id); XCTAssertNotEqual(draft("Ann", "Hi").version, draft("Ann", "Hello").version)
+        XCTAssertEqual(draft("Ann", "Hi").version, draft("Ann", "Hi", "shorter").version, "your own words change nothing")
+    }
+    /// 4. The first words failed while you typed the next ones.
+    @MainActor func testWordsThatFailWhileYouTypeGetANote() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        store.giveBack("Buy eggs "); store.giveBack("Buy eggs"); store.giveBack("Buy milk")
+        XCTAssertEqual(store.notice?.components(separatedBy: "Buy eggs").count, 2, "only once"); XCTAssertTrue(store.notice?.contains("Buy milk") == true)
+        store.seen(); XCTAssertNil(store.notice)
+    }
+    /// The made-up data never shows your real lost words, and never forgets them.
+    @MainActor func testTheNoteWaitsForYourOwnSheet() async throws {
+        let memory = Self.memory(); memory.set("Your request: Buy eggs", forKey: "unsent")
+        let store = Store(info: [:], memory: memory)
+        await store.openDemo(); XCTAssertNil(store.notice)
+        await store.save("Your request: Play", show: { $0.ask("Play") }) { try await $0.ask("Play") }
+        store.seen()
+        XCTAssertEqual(memory.string(forKey: "unsent"), "Your request: Buy eggs")
+        await store.leave(); await store.open(DemoSheet())
+        XCTAssertTrue(store.notice?.contains("Buy eggs") == true)
+        store.seen(); XCTAssertNil(memory.string(forKey: "unsent"))
+    }
+    /// The note waits until the sheet is really open. The wrong account never sees it.
+    @MainActor func testTheNoteWaitsUntilTheSheetIsOpen() async throws {
+        let memory = Self.memory(), sheet = DemoSheet(); memory.set("Your request: Buy eggs", forKey: "unsent")
+        let store = Store(info: [:], memory: memory)
+        await sheet.offline(true); await store.open(sheet); XCTAssertNil(store.notice)
+        await sheet.offline(false); await store.refresh(); XCTAssertTrue(store.notice?.contains("Buy eggs") == true)
+    }
+    /// An open edit and a newer reply from somewhere else: you have to look first.
+    func testAnOpenEditSeesANewerReply() {
+        func item(_ said: String) -> Item { Item(tab: .inbox, col: 3, cells: ["Which?", "", "", said]) }
+        XCTAssertNotEqual(item("Blue").fullVersion, item("Red").fullVersion); XCTAssertEqual(item("Blue").version, item("Red").version)
+    }
+    /// 5. The net drops after the copy. The second try finds it, and doesn't add one more.
+    func testASecondTryAddsNoSecondCopy() async throws {
+        let (sheet, soba) = make()
+        let it = try await soba.load()[.out][0], before = try await soba.load().bin.count
+        await sheet.dropAfterNextWrite()
+        do { try await soba.moveToBin(it); XCTFail("the net was gone") } catch {}
+        await sheet.offline(false)
+        try await soba.moveToBin(it)
+        let s = try await soba.load()
+        XCTAssertEqual(s.bin.count, before + 1); XCTAssertFalse(s[.out].contains { $0.id == it.id })
+    }
+    /// 6. No false alarm, and no missed one.
+    @MainActor func testOnlyRealLossesGiveANote() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        func ask(_ w: String) async { await store.save("Your request: \(w)", show: { $0.ask(w) }) { try await $0.ask(w); store.watch(w) } }
+        await ask("Two lines\r\nfrom a computer"); await store.refresh()
+        XCTAssertNil(store.notice, "another kind of line break is no loss")
+        await ask("wish"); await store.refresh(); XCTAssertNil(store.notice)
+        let col = try XCTUnwrap(store.data?[.out].first { $0.cells[0] == "wish" }).col
+        await sheet.set("Out", 3, col, "Other words"); await store.refresh()
+        XCTAssertTrue(store.notice?.contains("Your request: wish") == true, "“Demo wish 20” in Bin is another one")
+    }
+    /// Someone changes the item between our look and our write. “send” or “yes” must not stay under words you haven't read.
+    func testWordsComeOutAgainWhenTheItemChangesInThatMoment() async throws {
+        let (sheet, soba) = make()
+        func cell(_ tab: String, _ row: Int) async -> String { (await sheet.tabs[tab] ?? []).at(row, 3) }
+        let draft = try await soba.load()[.draft][0]
+        await sheet.beforeNextWrite { $0.set("Draft", 5, 3, "Another text") }
+        await changed { try await soba.reply(draft, "send") }
+        var now = await cell("Draft", 7); XCTAssertEqual(now, "", "no “send” under a new text")
+        now = await cell("Draft", 5); XCTAssertEqual(now, "Another text", "the bro's words stay")
+        // An edited reply goes back to what was there.
+        try await soba.reply(try await soba.load()[.inbox][0], "Blue bowl")
+        let asked = try await soba.load()[.inbox][0]
+        await sheet.beforeNextWrite { $0.set("In", 4, 3, "Another why") }
+        await changed { try await soba.reply(asked, "Red bowl") }
+        now = await cell("In", 6); XCTAssertEqual(now, "", "an old reply never goes under new words")
+        // Tidied away in that moment: the column stays empty.
+        try await soba.reply(try await soba.load()[.inbox][0], "Blue bowl")
+        let again = try await soba.load()[.inbox][0]
+        await sheet.beforeNextWrite { s in for r in 3...6 { s.set("In", r, 3, "") } }
+        await changed { try await soba.reply(again, "Red bowl") }
+        let left = try await soba.load()[.inbox]; XCTAssertEqual(left, [])
+        // The same for a task.
+        let task = try await soba.load()[.task][0]
+        await sheet.beforeNextWrite { $0.set("Task", 3, 3, "Another task") }
+        await changed { try await soba.setTask(task, status: "Done") }
+        now = await cell("Task", 5); XCTAssertEqual(now, task.cells[2])
+        try await soba.setTask(try await soba.load()[.task][0], status: "Waiting", priority: "Low")
+        let both = try await soba.load()[.task][0]; XCTAssertEqual([both.cells[2], both.cells[1]], ["Waiting", "Low"])
+    }
+    /// A bro tidies faster than you answer.
+    @MainActor func testAReplyNeverVanishesWhenABroIsFaster() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        let it = try XCTUnwrap(store.data?[.inbox].first)
+        func tidy() async { for r in 3...6 { await sheet.set("In", r, 3, "") } }
+        func back(_ said: String = "") async { for (i, c) in (it.cells.dropLast() + [said]).enumerated() { await sheet.set("In", 3 + i, 3, c) } }
+        func bin(_ said: String) async throws { _ = try await sheet.append(under: Area(tab: "Bin", row: 2, col: 1, rows: 1, cols: 2), ["2026-12-27 15:00 JST", "In | " + zip(Tab.inbox.fields, it.cells.dropLast() + [said]).map { "\($0): \($1)" }.joined(separator: " | ")]) }
+        // 1. Gone before your words got there.
+        await tidy()
+        let ok = await store.answer(it, "Blue bowl"); XCTAssertFalse(ok)
+        store.putBack("Blue bowl", it.id, it.version); XCTAssertNil(store.words[it.id], "that box is gone")
+        XCTAssertTrue(store.notice?.contains("Blue bowl") == true); store.seen()
+        // 2. Saved, then tidied with an old copy that has no reply in it.
+        await back(); await store.refresh()
+        let saved = await store.answer(it, "Red bowl"); XCTAssertTrue(saved); XCTAssertNil(store.notice)
+        await tidy(); try await bin("(blank)"); await store.refresh()
+        XCTAssertTrue(store.notice?.contains("Your reply: Red bowl") == true); store.seen()
+        // 3. The copy has your reply: all good.
+        await back(); await store.refresh(); await store.answer(it, "Green bowl")
+        await tidy(); try await bin("Green bowl"); await store.refresh(); XCTAssertNil(store.notice)
+        // 4. A bro read it, cleared the box, and tidied later: all good.
+        await back(); await store.refresh(); await store.answer(it, "Gold bowl")
+        await sheet.set("In", 6, 3, ""); await store.refresh(); await tidy(); await store.refresh(); XCTAssertNil(store.notice)
+    }
+    /// Someone adds a row above “Your reply”. Then nothing is written, and the app says why.
+    func testAMovedRowStopsEveryWrite() async throws {
+        let (sheet, soba) = make()
+        let it = try await soba.load()[.inbox][0], out = try await soba.load()[.out][0]
+        for tab in ["In", "Out"] { await sheet.addRow(tab, 4) }
+        let before = await sheet.writes
+        for work in [{ try await soba.reply(it, "Blue bowl") }, { try await soba.ask("Buy eggs") }, { try await soba.moveToBin(out) }, { _ = try await soba.load() }] as [() async throws -> Void] {
+            do { try await work(); XCTFail("should stop") } catch { XCTAssertTrue((error as? SobaError)?.text.contains("put the rows back") == true, "\(error)") }
+        }
+        let after = await sheet.writes; XCTAssertEqual(after, before)
+    }
+    /// Bad net: your words are back when the save fails, not after one more slow reading.
+    @MainActor func testWordsComeBackAtOnce() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        let it = try XCTUnwrap(store.data?[.inbox].first)
+        await sheet.offline(true); await sheet.slowDown(.seconds(1))
+        let start = ContinuousClock.now
+        let ok = await store.answer(it, "Blue bowl"); XCTAssertFalse(ok)
+        XCTAssertLessThan(ContinuousClock.now - start, .milliseconds(1700))
+    }
+    /// Half a reply, and then a bro writes a new question in that place.
+    @MainActor func testHalfWordsNeverGetStuck() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        let it = try XCTUnwrap(store.data?[.inbox].first)
+        store.putBack("I think the blue", it.id, it.version); store.putBack("Buy", "ask", "")
+        await store.refresh(); XCTAssertNil(store.notice); XCTAssertEqual(store.words[it.id], "I think the blue")
+        await sheet.set("In", 3, 3, "Which evening?"); await store.refresh()
+        XCTAssertTrue(store.notice?.contains("I think the blue") == true)
+        XCTAssertNil(store.words[it.id]); XCTAssertEqual(store.words["ask"], "Buy")
+        // An open edit of a request that got its answer, and of a reply that went to Bin.
+        store.seen(); store.putBack("Two quiet cafés", "edit-request-Out-9-Old", ""); store.putBack("The red one", "edit-reply-In-9-Old", "x")
+        XCTAssertTrue(store.notice?.contains("Two quiet cafés") == true); XCTAssertTrue(store.notice?.contains("The red one") == true)
+        // You tapped a button instead: then no note.
+        store.seen()
+        let new = try XCTUnwrap(store.data?[.inbox].first)
+        store.putBack("Maybe", new.id, new.version); store.undoTime = .milliseconds(20); store.quick(new, "Friday")
+        try await Task.sleep(for: .milliseconds(400)); await store.refresh()
+        XCTAssertNil(store.notice); XCTAssertNil(store.words[new.id])
+    }
+    /// Signing out clears everything, also when Google ends the visit during the last save.
+    @MainActor func testSigningOutClearsEverythingEvenThen() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        store.putBack("Half a wish", "ask", "")
+        store.quick(try XCTUnwrap(store.data?[.inbox].first), "Blue bowl")
+        await sheet.signOut(); await store.leave()
+        XCTAssertEqual(store.phase, .welcome); XCTAssertTrue(store.words.isEmpty); XCTAssertTrue(store.versions.isEmpty)
+        XCTAssertTrue(store.notice?.contains("Blue bowl") == true, "you still hear about the one that didn't work")
+    }
+    /// The worst moment: the draft changes, “send” lands under it, and the connection drops before we can look.
+    @MainActor func testSendComesOutAgainWhenTheNetIsBack() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory()); store.undoTime = .milliseconds(20)
+        await store.open(sheet)
+        await sheet.beforeNextWrite { $0.set("Draft", 5, 3, "Another text") }; await sheet.dropAfterNextWrite()
+        store.sendDraft(try XCTUnwrap(store.data?[.draft].first)); try await Task.sleep(for: .milliseconds(300))
+        var box = (await sheet.tabs["Draft"] ?? []).at(7, 3); XCTAssertEqual(box, "send", "nobody can reach it now")
+        await sheet.offline(false); await store.refresh()
+        box = (await sheet.tabs["Draft"] ?? []).at(7, 3); XCTAssertEqual(box, ""); XCTAssertEqual(store.data?[.draft].first?.said, "")
+        // You read the new one and send it: that one stays.
+        store.sendDraft(try XCTUnwrap(store.data?[.draft].first)); try await Task.sleep(for: .milliseconds(300)); await store.refresh()
+        box = (await sheet.tabs["Draft"] ?? []).at(7, 3); XCTAssertEqual(box, "send")
+    }
+    /// Two taps in the same moment: the first one keeps its Undo time.
+    @MainActor func testASecondTapNeverEndsTheUndoTime() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory()); await store.open(sheet)
+        let draft = try XCTUnwrap(store.data?[.draft].first), ask = try XCTUnwrap(store.data?[.inbox].first), before = await sheet.writes
+        store.sendDraft(draft); store.sendDraft(draft); try await Task.sleep(for: .milliseconds(100)); store.undo()
+        store.quick(ask, "Blue bowl"); store.quick(ask, "Red bowl"); store.undo()
+        store.finish(ask); store.finish(ask); try await Task.sleep(for: .milliseconds(100)); store.undo()
+        let after = await sheet.writes; XCTAssertEqual(after, before); XCTAssertEqual(store.data?[.draft].first?.said, "")
+    }
+    /// An old draft to the same friend in Bin doesn't hide a lost “send”.
+    @MainActor func testAnOldCopyInBinHidesNothing() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory()); store.undoTime = .milliseconds(20)
+        await store.open(sheet)
+        XCTAssertTrue(store.data?.bin.contains { $0.item?.tab == .draft && $0.item?.said == "send" } == true, "there is an old one")
+        store.sendDraft(try XCTUnwrap(store.data?[.draft].first)); try await Task.sleep(for: .milliseconds(300)); XCTAssertNil(store.notice)
+        for r in 3...7 { await sheet.set("Draft", r, 3, "") }
+        await store.refresh(); XCTAssertTrue(store.notice?.contains("Your reply: send") == true)
+    }
+    /// The browser version moves old rows to the Freezer in the very second you move something to Bin.
+    @MainActor func testRowsThatMoveUpLoseNothing() async throws {
+        for late in [false, true] { // Just before the copy lands, or right after it.
+            let sheet = DemoSheet(), soba = Soba(backend: sheet)
+            await sheet.fill("Bin", 2...1200) { ["2026-12-01 10:00 JST", "Old thing \($0)"] }
+            let ask = try await soba.load()[.inbox][0]
+            if !late { await sheet.beforeNextWrite { $0.moveUp("Bin", 2...701) } }
+            if late { try await soba.moveToBin(ask); await sheet.moveUp("Bin", 2...701) } else {
+                do { try await soba.moveToBin(ask); XCTFail("not sure where it landed, so the app stops") } catch { XCTAssertEqual((error as? SobaError)?.changed, true) }
+                let still = try await soba.load()[.inbox]; XCTAssertEqual(still.first, ask, "not sure, so it stays")
+                try await soba.moveToBin(ask)
+            }
+            let s = try await soba.load(), copies = s.bin.filter { $0.item?.cells == ask.cells }
+            XCTAssertEqual(copies.count, 1); XCTAssertEqual(s.bin.count, 500); XCTAssertFalse(s[.inbox].contains(ask))
+        }
+        // While the app is open: the same things need you, the newest rows stay, and no note comes up.
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory()); store.undoTime = .milliseconds(20)
+        await sheet.fill("Hall", 4...1300) { ["", "2026-12-01 10:00 JST", "Pipi", "Everyone", "Message \($0)"] }
+        await sheet.fill("Bin", 2...1200) { ["2026-12-01 10:00 JST", "Old thing \($0)"] }
+        await store.open(sheet)
+        store.quick(try XCTUnwrap(store.data?[.inbox].first), "Blue bowl"); try await Task.sleep(for: .milliseconds(300))
+        let needs = store.data?.needs
+        await sheet.moveUp("Hall", 4...803); await sheet.moveUp("Bin", 2...701); await store.refresh()
+        XCTAssertEqual(store.data?.needs, needs); XCTAssertNil(store.notice); XCTAssertTrue(store.problem.isEmpty)
+        XCTAssertEqual(store.data?.hall.count, 497); XCTAssertTrue(store.data?.hall.contains { $0.text == "Message 1300" } == true)
+        XCTAssertEqual(store.data?.bin.count, 499)
+        let kept = (await sheet.tabs["In"] ?? []).at(6, 3); XCTAssertEqual(kept, "Blue bowl")
+    }
+    /// A very long Hall and Bin: we read only the newest rows, and nothing gets lost.
+    @MainActor func testAVeryLongHallAndBinStaySmall() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        store.onlyNewest = true
+        await sheet.fill("Hall", 4...50_000) { ["", "2026-12-27 10:00 JST", "Mochi", "Everyone", "Message \($0)"] }
+        await sheet.fill("Bin", 2...3_000) { ["2026-12-27 10:00 JST", "Out | Your request: Wish \($0) | Agent’s answer: Ok | Your reply: (blank)"] }
+        await store.open(sheet)
+        XCTAssertEqual(store.data?.hall.last?.text, "Message 50000"); XCTAssertEqual(store.data?.hall.last?.row, 50_000)
+        XCTAssertEqual(store.data?.bin.last?.row, 3_000); XCTAssertEqual(store.data?.older, ["Hall", "Bin"])
+        let most = await sheet.mostRows; XCTAssertLessThan(most, 700)
+        await store.refresh(); XCTAssertEqual(store.data?.hall.count, 200); XCTAssertEqual(store.data?.bin.count, 200)
+        // New ones come in below, and “Show older” brings more.
+        for i in 1...3 { _ = try await sheet.append(under: Area(tab: "Hall", row: 50_000, col: 2, rows: 1, cols: 4), ["2026-12-27 11:00 JST", "Tofu", "Everyone", "New \(i)"]) }
+        await store.refresh(); XCTAssertEqual(store.data?.hall.last?.text, "New 3")
+        await store.older("Hall"); XCTAssertEqual(store.data?.hall.count, 400); XCTAssertEqual(store.data?.bin.count, 200)
+        // Move to Bin lands right below the newest one.
+        try await Soba(backend: sheet).moveToBin(try XCTUnwrap(store.data?[.out].last))
+        await store.refresh(); XCTAssertEqual(store.data?.bin.last?.row, 3_001)
+        // The bros put the old rows in the Freezer. The app finds the end again.
+        await sheet.fill("Bin", 2...3_001) { _ in ["", ""] }
+        await store.refresh(); XCTAssertEqual(store.data?.bin, []); XCTAssertEqual(store.data?.older, ["Hall"]); XCTAssertEqual(store.problem, "")
+        // Someone deletes old rows of Hall for good.
+        await sheet.cut("Hall", to: 1_200)
+        await store.refresh(); XCTAssertEqual(store.data?.hall.last?.text, "Message 1200"); XCTAssertEqual(store.problem, "")
+        await store.refresh(); XCTAssertEqual(store.data?.hall.count, 400)
+    }
+    /// 7. Newer words can end an older question.
+    func testANewerLineEndsAnOlderQuestion() {
+        func out(_ answer: String) -> Item { Item(tab: .out, col: 3, cells: ["Hi", answer, ""]) }
+        let ask = "Which one?\n— Yuzu\n\nPick one: small / big"
+        XCTAssertEqual(out(ask).quick, ["small", "big"])
+        let going = out(ask + "\n\n⏳ Got it: small! I build it now.\n— Tofu")
+        XCTAssertTrue(going.stillGoing); XCTAssertFalse(going.needsYou); XCTAssertEqual(going.quick, [])
+        let done = out(ask + "\n— Yuzu\n\n✅ Small it is. Done!\n— Tofu")
+        XCTAssertTrue(done.needsYou); XCTAssertEqual(done.quick, [], "so you see “All done”")
+        XCTAssertEqual(out("⏳ Small first.\n— Yuzu\n\nSmall is ready. And now?\nPick one: bigger / stop\n— Yuzu").quick, ["bigger", "stop"])
+        XCTAssertEqual(Item(tab: .inbox, col: 3, cells: ["Tea?", "", "Pick one: yes / no\n✅ Got it.", ""]).quick, [])
+    }
+
+    func testTasksShowOnlyWhatIsLeft() async throws {
+        let (_, soba) = make()
+        let s = try await soba.load()
+        XCTAssertEqual(s.openTasks.map(\.title), ["Build the demo app"], "done ones are not in the list")
+        try await soba.setTask(s.openTasks[0], status: "Done")
+        let after = try await soba.load()
+        XCTAssertEqual(after.openTasks, [])
+        XCTAssertEqual(after[.task].count, 2, "but nothing is lost in the sheet")
+    }
+
+    func testAskUsesFirstFreeColumnAndKeepsWordsPlain() async throws {
+        let (sheet, soba) = make()
+        try await soba.ask("  +1 for noodles  ")
+        let out = await sheet.tabs["Out"]!
+        XCTAssertEqual(out.at(3, 5), "+1 for noodles")
+        XCTAssertEqual(out.at(3, 3), "Give me two easy lunch ideas.")
+        do { try await soba.ask("  "); XCTFail() } catch {}
+    }
+
+    func testReplyStopsWhenTheSheetChanged() async throws {
+        let (sheet, soba) = make()
+        let item = try await soba.load()[.inbox][0]
+        await sheet.set("In", 3, 3, "A new question")
+        await changed { try await soba.reply(item, "A") }
+        let said = await sheet.tabs["In"]!.at(6, 3)
+        XCTAssertEqual(said, "")
+    }
+
+    func testReplyGoesInTheGoldBox() async throws {
+        let (sheet, soba) = make()
+        let s = try await soba.load()
+        try await soba.reply(s[.inbox][0], "A")
+        try await soba.reply(s[.out][0], "thanks")
+        try await soba.reply(s[.draft][0], "send")
+        let t = await sheet.tabs
+        XCTAssertEqual([t["In"]!.at(6, 3), t["Out"]!.at(5, 3), t["Draft"]!.at(7, 3)], ["A", "thanks", "send"])
+        do { try await soba.reply(s[.task][0], "x"); XCTFail() } catch {}
+    }
+
+    func testBinSavesTheWholeItemThenClearsOnlyThatColumn() async throws {
+        let (sheet, soba) = make()
+        let done = try await soba.load()[.task][1], new = await sheet.tabs["Bin"]!.count + 1
+        try await soba.moveToBin(done)
+        let t = await sheet.tabs
+        XCTAssertEqual(t["Bin"]!.at(new, 2), "Task | What?: Water the plants | Priority: Low | Status: Done | Until: (blank) | Agent’s note: (blank)")
+        XCTAssertEqual(t["Bin"]!.at(new, 1), Soba.stamp(ISO8601DateFormatter().date(from: "2026-12-26T11:00:00Z")!))
+        XCTAssertEqual((3...7).map { t["Task"]!.at($0, 4) }, ["", "", "", "", ""])
+        XCTAssertEqual(t["Task"]!.at(3, 3), "Build the demo app")
+        XCTAssertEqual(t["Task"]!.at(3, 2), "💡  What?")
+    }
+
+    func testBinShowsATitleAndFindsWordsInside() async throws {
+        func old(_ t: String) -> Binned { Binned(row: 2, when: "2026-12-26 19:49 JST", text: t) }
+        // What the app saves can be read back, word for word.
+        let sheet = DemoSheet(), soba = Soba(backend: sheet)
+        for item in [try await soba.load()[.out][0], try await soba.load()[.draft][0], try await soba.load()[.inbox][0], try await soba.load()[.task][1]] {
+            try await soba.moveToBin(item)
+            let back = try await soba.load().bin.last
+            XCTAssertEqual(back?.item?.tab, item.tab)
+            XCTAssertEqual(back?.item?.cells, item.cells.map(\.trimmed))
+            XCTAssertEqual(back?.title, item.title)
+        }
+        // The bros write it a little differently, and long words can hold a line like ours.
+        let task = old("Task | What: Vote on a name | Priority: (blank) | Status: Done | Until: (blank) | Note: All said yes. | Moved to Bin by Udon.")
+        XCTAssertEqual(task.item?.cells, ["Vote on a name", "", "Done", "", "All said yes. | Moved to Bin by Udon."], "nothing gets lost")
+        XCTAssertEqual(old("In | What?: Tea?\n | Why?: It's cold. | How?: Write yes | no | Your reply: (blank; you said yes in the chat)").item?.cells, ["Tea?", "It's cold.", "Write yes | no", "(blank; you said yes in the chat)"])
+        XCTAssertEqual(old("Out | Your request: Lunch? | Agent's answer: Soba. Why: it's good. | Your reply: ok").item?.cells, ["Lunch?", "Soba. Why: it's good.", "ok"])
+        XCTAssertEqual(old("In | 💡  What?: Tea? | 🌱  Why?: It's cold. | 🛠️  How?: Write yes. | 💛  Your reply: yes").item?.cells, ["Tea?", "It's cold.", "Write yes.", "yes"], "labels with their emoji")
+        // Saved in another way: you still see every word.
+        let odd = old("Hall | Mochi to Everyone: good morning")
+        XCTAssertNil(odd.item)
+        XCTAssertEqual(odd.title, "Mochi to Everyone: good morning")
+        XCTAssertEqual(old("Old note").title, "Old note")
+        XCTAssertNil(old("Out | Your request: Half an item").item)
+        // Search looks inside, but not at our own labels.
+        let lunch = old("Out | Your request: What should I eat? | Agent’s answer: Something warm.\nTry the Lunch set near the station. | Your reply: ok")
+        XCTAssertTrue(lunch.words.has("lunch"))
+        XCTAssertFalse(lunch.words.has("your reply"))
+        XCTAssertEqual(lunch.words.around("lunch"), "…warm. Try the Lunch set near the station. ok")
+        XCTAssertNil(lunch.words.around("pizza"))
+        XCTAssertEqual("Lunch first. \(String(repeating: "Then some more words. ", count: 9))".around("lunch"), "Lunch first. Then some more words. Then some more words. Then…")
+    }
+
+    func testDatesAreShort() {
+        let short = { Soba.short($0, today: "2026-12-27") }
+        XCTAssertEqual(short("2026-12-27 00:26 JST"), "00:26")
+        XCTAssertEqual(short("2026-12-06 21:10 JST"), "Dec 6, 21:10")
+        XCTAssertEqual(short("2025-12-26 21:10 JST"), "Dec 26 2025, 21:10")
+        XCTAssertEqual(short("2026-12-26"), "Dec 26")
+        XCTAssertEqual(short("yesterday"), "yesterday")
+        XCTAssertEqual(short(""), "")
+    }
+
+    func testBinWritesNothingWhenTheItemChanged() async throws {
+        let (sheet, soba) = make()
+        let done = try await soba.load()[.task][1]
+        await sheet.set("Task", 7, 4, "Wait, one more thing")
+        await changed { try await soba.moveToBin(done) }
+        let writes = await sheet.writes
+        XCTAssertEqual(writes, 0)
+    }
+
+    func testTaskChoices() async throws {
+        let (sheet, soba) = make()
+        try await soba.setTask(try await soba.load()[.task][0], status: "Waiting")
+        try await soba.setTask(try await soba.load()[.task][0], priority: "")
+        let t = await sheet.tabs
+        XCTAssertEqual([t["Task"]!.at(4, 3), t["Task"]!.at(5, 3)], ["", "Waiting"])
+    }
+
+    func testYouCanChangeYourReplyButNotAfterSend() async throws {
+        let (sheet, soba) = make()
+        try await soba.reply(try await soba.load()[.inbox][0], "A")
+        let old = try await soba.load()[.inbox][0]
+        try await soba.reply(old, "B, please")
+        await changed { try await soba.reply(old, "C") }
+        var t = await sheet.tabs
+        XCTAssertEqual(t["In"]!.at(6, 3), "B, please")
+        try await soba.reply(try await soba.load()[.draft][0], "send")
+        let sent = try await soba.load()[.draft][0]
+        XCTAssertTrue(sent.sending)
+        do { try await soba.reply(sent, "wait"); XCTFail() } catch {}
+        t = await sheet.tabs
+        XCTAssertEqual(t["Draft"]!.at(7, 3), "send")
+    }
+
+    func testYouCanChangeARequestUntilItIsAnswered() async throws {
+        let (sheet, soba) = make()
+        let out = try await soba.load()[.out]
+        try await soba.rewrite(out[1], "Find a quiet tea place.")
+        do { try await soba.rewrite(out[0], "x"); XCTFail() } catch {}
+        let fresh = try await soba.load()[.out][1]
+        await sheet.set("Out", 4, 4, "Try Kissa Blue!")
+        await changed { try await soba.rewrite(fresh, "x") }
+        let t = await sheet.tabs
+        XCTAssertEqual([t["Out"]!.at(3, 3), t["Out"]!.at(3, 4)], ["Give me two easy lunch ideas.", "Find a quiet tea place."])
+    }
+
+    func testOpenButtonOnlyWhenAskedClearly() {
+        func app(_ how: String, said: String = "") -> HelperApp? { Item(tab: .inbox, col: 3, cells: ["Help?", "", how, said]).app }
+        XCTAssertEqual(app("1. Open Claude Code, the Mochi chat, and tap Allow."), .claude)
+        XCTAssertEqual(app("Please open Codex and tap Allow"), .codex)
+        XCTAssertEqual(app("open the ChatGPT app"), .chatgpt)
+        XCTAssertNil(app("Write 1, 2 or 3.\n— Claude, with the bros"))
+        XCTAssertNil(app("Open Soba on your iPhone"))
+        XCTAssertNil(app("Open Claude", said: "ok"))
+        XCTAssertTrue(HelperApp.allCases.allSatisfy { $0.link.scheme == "https" })
+    }
+
+    func testEveryItemIsOnHomeOnce() async throws {
+        let (_, soba) = make()
+        let s = try await soba.load()
+        XCTAssertEqual(s.forYou.map(\.tab), [.inbox, .draft, .out])
+        XCTAssertEqual(s.forYou.count + s.withTeam.count, s[.inbox].count + s[.draft].count + s[.out].count)
+    }
+
+    @MainActor func testUpdatesWaitWhileYouTypeOrTalk() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        await sheet.slowDown(.milliseconds(200))
+        let refresh = Task { await store.refresh() }
+        try await Task.sleep(for: .milliseconds(50))
+        let box = UUID(); store.typing(true, by: box) // starts talking while an update is on its way
+        await sheet.set("Out", 4, 4, "Try Kissa Blue!")
+        let before = store.data
+        await refresh.value
+        XCTAssertEqual(store.data, before, "nothing changes under your voice")
+        await store.quietRefresh()
+        await store.cameBack()
+        XCTAssertEqual(store.data, before)
+        store.typing(false, by: box)
+        XCTAssertEqual(store.data?[.out][1].cells[1], "Try Kissa Blue!")
+    }
+
+    @MainActor func testTwoQuickOnesAreBothSavedInOrder() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        store.undoTime = .seconds(60)
+        await store.open(sheet)
+        await sheet.slowDown(.milliseconds(30))
+        let question = store.data!.forYou[0], answer = store.data!.forYou[2]
+        store.quick(question, "Ok")
+        store.finish(answer) // no waiting in between
+        XCTAssertEqual(store.data?.forYou.map(\.tab), [.draft])
+        let ok = await store.save("Your request: Tea?", show: { $0.ask("Tea?") }) { try await $0.ask("Tea?") }
+        XCTAssertTrue(ok)
+        let t = await sheet.tabs
+        XCTAssertEqual(t["In"]!.at(6, 3), "Ok")
+        XCTAssertEqual(t["Out"]!.at(3, 3), "Tea?", "the free spot is used after the move to Bin")
+        XCTAssertEqual(t["Bin"]!.count, DemoSheet.sample["Bin"]!.count + 1)
+        XCTAssertFalse(store.saving)
+    }
+
+    @MainActor func testAFailedOneComesBack() async throws {
+        let memory = Self.memory(), sheet = DemoSheet(), store = Store(info: [:], memory: memory)
+        store.undoTime = .milliseconds(50)
+        await store.open(sheet)
+        await sheet.offline(true)
+        let answer = store.data!.forYou[2]
+        store.finish(answer)
+        XCTAssertFalse(store.data!.forYou.contains(answer))
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertTrue(store.data!.forYou.contains(answer), "back, with all its words")
+        XCTAssertNotNil(store.toast)
+        XCTAssertFalse(store.saving)
+        XCTAssertNil(memory.string(forKey: "unsent"))
+    }
+
+    @MainActor func testASavedOneStaysEvenIfTheNextReadingFails() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        let q = store.data!.forYou[0]
+        let ok = await store.save("Reply", show: { $0.said(q, "A") }) { soba in
+            try await soba.reply(q, "A")
+            await sheet.offline(true)
+        }
+        XCTAssertTrue(ok)
+        XCTAssertEqual(store.data?[.inbox][0].said, "A")
+    }
+
+    /// On Home you can only say "Send it" when you see where it goes, every name, and all the words.
+    func testReadFirst() {
+        func draft(_ place: String, _ who: String, _ words: String = "Hi! See you at 10.") -> Bool { Item(tab: .draft, col: 3, cells: [place, who, words, "", ""]).readFirst }
+        let team = (1...14).map { "demo.friend\($0)@example.com" }.joined(separator: ", ")
+        XCTAssertFalse(draft("Email", "Demo Friend"))
+        XCTAssertTrue(draft("Email", team), "you can't see all the names on the card")
+        XCTAssertTrue(draft("", "Demo Friend"), "where does it go?")
+        XCTAssertTrue(draft("Email", ""), "who gets it?")
+        XCTAssertTrue(draft("Email. " + String(repeating: "From the second account. ", count: 8), "Demo Friend"))
+        XCTAssertTrue(draft("Email", "Demo Friend", String(repeating: "A long story. ", count: 40)))
+        XCTAssertTrue(Item(tab: .inbox, col: 3, cells: [String(repeating: "Is this OK? ", count: 20), "", "Write “yes” or “no”.", ""]).readFirst)
+        XCTAssertFalse(Item(tab: .out, col: 3, cells: [String(repeating: "Please help. ", count: 20), "Done!", ""]).readFirst, "that's your own request")
+    }
+    func testOneTapReplies() {
+        func quick(_ how: String) -> [String] { Item(tab: .inbox, col: 3, cells: ["Help?", "", how, ""]).quick }
+        XCTAssertEqual(quick("Write 1, 2 or 3 in the gold box. Something else? Write “more ideas”. Not now? Write “stop”."), ["1", "2", "3", "more ideas"])
+        XCTAssertEqual(quick("Type \"yes\" and I'll start. Tap “Sign in with Google”."), ["yes"])
+        XCTAssertEqual(quick("Reply A or B"), ["A", "B"])
+        XCTAssertEqual(quick("Tell me what you think."), [], "that needs your own words")
+        XCTAssertEqual(quick("Please don't write “delete” yet. Look first."), [], "a warning is no button")
+        XCTAssertEqual(quick("Write “yes” to keep it, or “no” to stop. Never write “delete”."), ["yes", "no"])
+        XCTAssertEqual(quick("I'll do the rest and show you."), ["Go for it", "Not now"], "never two buttons that both mean yes")
+        XCTAssertEqual(quick("I can start tonight. Never write “delete”.\n👉 Pick one: yes / no / later"), ["yes", "no", "later"])
+        XCTAssertEqual(quick("Pick one: 1/9 / 1/16 / later"), ["1/9", "1/16", "later"], "a date keeps its slash")
+        XCTAssertEqual(quick("Pick one: yes/no"), ["yes", "no"])
+        XCTAssertEqual(quick("**Pick one:** “yes” / “no”"), ["yes", "no"], "no stars or quote marks on a button")
+        XCTAssertEqual(quick("Pick one: 1/9/1/16"), [], "the same word twice: better no buttons than wrong ones")
+        XCTAssertEqual(quick("Pick one: send / wait"), [], "for a big step you type the word yourself")
+        XCTAssertEqual(quick("Write “delete” or “keep”."), [])
+        XCTAssertEqual(quick("Pick one: yes"), [], "one answer is no choice")
+        XCTAssertEqual(quick("Pick one: yes / no, and please also tell me the whole story"), [], "too long for a button")
+        XCTAssertEqual(Item(tab: .inbox, col: 3, cells: ["Which color?", "", "", ""]).quick, [])
+        // The buttons say it already, so the card doesn't say it twice. After your answer, all of How is there again.
+        let how = "The room is free on both days.\n\nPick one: 1/9 / 1/16\n\n— Yuzu"
+        XCTAssertEqual(Item(tab: .inbox, col: 3, cells: ["Which day?", "", how, ""]).how, "The room is free on both days.\n\n— Yuzu")
+        XCTAssertEqual(Item(tab: .inbox, col: 3, cells: ["Which day?", "", how, "1/9"]).how, how)
+        XCTAssertEqual(Item(tab: .inbox, col: 3, cells: ["Which day?", "", "Pick one: any day you like, or tell me more", ""]).how, "Pick one: any day you like, or tell me more")
+        XCTAssertEqual(Item(tab: .out, col: 3, cells: ["Hi", "Yes", ""]).quick, [])
+    }
+
+    /// An answer that asks you something shows those answers, not only “All done”.
+    func testAnswersInOutHaveOneTapRepliesToo() {
+        func out(_ answer: String, _ said: String = "") -> Item { Item(tab: .out, col: 3, cells: ["Hi", answer, said]) }
+        let asks = out("I'd make it tiny.\n\nPick one: yes, make it tiny / take the page out / leave it\n— Yuzu")
+        XCTAssertEqual(asks.quick, ["yes, make it tiny", "take the page out", "leave it"])
+        XCTAssertEqual(asks.how, "I'd make it tiny.\n\n— Yuzu")
+        XCTAssertEqual(asks.cardWords, asks.how, "the buttons say it already")
+        XCTAssertEqual(out("Write “yes” or “no”.").quick, [], "only a clear Pick one counts here")
+        XCTAssertEqual(out("Want me to go on?").quick, [], "never a guess")
+        XCTAssertEqual(out("Pick one: send / wait").quick, [], "for a big step you type the word yourself")
+        XCTAssertEqual(out("Pick one: send / wait").how, "Pick one: send / wait", "no buttons, so you still see it")
+        XCTAssertEqual(out("⏳ Working on it.\nPick one: yes / no").quick, [], "the team is still on it")
+        let after = out("Pick one: yes / no", "yes")
+        XCTAssertEqual(after.quick, [])
+        XCTAssertEqual(after.how, "Pick one: yes / no", "after your answer you see all of it")
+    }
+    /// “All done” never shows while something is still open. It once did, under “⏳ Nothing is changed yet.”
+    func testNotDoneYetNeverSaysAllDone() {
+        func out(_ answer: String, _ said: String = "") -> Item { Item(tab: .out, col: 3, cells: ["Hi", answer, said]) }
+        let open = out("I like it! My vote: yes.\n\n⏳ Nothing is changed yet. I'm asking the others.\n— Yuzu")
+        XCTAssertTrue(open.stillGoing); XCTAssertFalse(open.needsYou)
+        XCTAssertTrue(out("⏳ Cooking.").needsYou == false); XCTAssertTrue(out("⏳ Pick one: yes / no").stillGoing)
+        XCTAssertTrue(out("It's ready! 🍜\n— Yuzu").needsYou); XCTAssertTrue(out("Tap the ⏳ to wait.").needsYou, "only in front of a line")
+        XCTAssertTrue(out("⏳ Cooking.\n— Yuzu\n\nIt's ready! 🍜\n— Yuzu").needsYou, "the newest words count")
+        XCTAssertTrue(out("It's ready!\n— Yuzu\n\n⏳ One more fix.\n— Mochi").stillGoing)
+        let asks = out("Two ways.\n⏳ Not built yet.\nPick one: small / big"); XCTAssertEqual(asks.quick, ["small", "big"], "a question stays yours")
+    }
+    /// The last line “— Name” says who wrote it. Only a bro's name counts.
+    func testSignsSayWhoWroteIt() {
+        let bros = ["Mochi", "Tofu", "Pipi", "Sen"]
+        func v(_ t: String) -> [Voice] { t.voices(bros) }
+        XCTAssertEqual(v("Try soba!\n— Pipi"), [Voice(name: "Pipi", text: "Try soba!")])
+        XCTAssertEqual(v("Try soba!\n\n– mochi 🍡\n"), [Voice(name: "Mochi", text: "Try soba!")], "an emoji, a short dash or small letters are fine")
+        XCTAssertEqual(v("Try soba! — Tofu"), [Voice(name: "Tofu", text: "Try soba!")], "at the very end it may follow the words")
+        XCTAssertEqual(v("Tea.\n— Pipi\n\nOr coffee?\n— Tofu"), [Voice(name: "Pipi", text: "Tea."), Voice(name: "Tofu", text: "Or coffee?")], "two bros, two parts")
+        XCTAssertEqual(v("Tea.\n— Pipi\n\nCoffee."), [Voice(name: "Pipi", text: "Tea."), Voice(text: "Coffee.")], "no sign, no guess")
+        XCTAssertEqual(v("Yes!\n— Sen\n\nPick one: tea / coffee"), [Voice(name: "Sen", text: "Yes!\n\nPick one: tea / coffee")], "the choices belong to the bro above")
+        // These are no signs.
+        for t in ["Tea.", "Be yourself.\n— Oscar Wilde", "I'll ask — Tofu\nknows it.", "Ask one:\n- Mochi\n- Tofu", "Tea.\n— Sensei", "Tea.\n— Mochi and Tofu"] { XCTAssertEqual(v(t), [Voice(text: t)], t) }
+        XCTAssertEqual("Tea.\n— Pipi".voices([]), [Voice(text: "Tea.\n— Pipi")])
+        XCTAssertEqual(v(" \n"), [])
+        XCTAssertEqual(v("— Pipi"), [], "a sign alone says nothing")
+        // Not one word gets lost.
+        let long = "One\n\n  Two — three\n— Pipi\nFour"
+        XCTAssertEqual(v(long).map(\.text), ["One\n\n  Two — three", "Four"])
+    }
+    func testAQuestionShowsWhoAsks() {
+        let bros = ["Mochi", "Tofu"]
+        let ask = Item(tab: .inbox, col: 3, cells: ["Tea?", "It's cold.", "Pick one: yes / no\n— Mochi", ""]).signed(bros)
+        XCTAssertEqual(ask.name, "Mochi"); XCTAssertEqual(ask.cells[2], "", "the buttons say the rest")
+        XCTAssertNil(Item(tab: .inbox, col: 3, cells: ["Tea?", "It's cold. — Tofu", "Say yes. — Mochi", ""]).signed(bros).name, "two names: no guess")
+        // The words you send stay exactly as they are.
+        let draft = Item(tab: .draft, col: 3, cells: ["Email", "Ann", "See you!\n— Mochi", "You asked.\n— Tofu", ""]).signed(bros)
+        XCTAssertEqual(draft.name, "Tofu"); XCTAssertEqual(draft.cells[2], "See you!\n— Mochi")
+    }
+
+    func testCustomShowsYourWishesAndMayBeMissing() async throws {
+        let (sheet, soba) = make()
+        let two = try await soba.load().custom
+        XCTAssertEqual(two.map(\.text).last, "Short answers, please"); XCTAssertEqual(two.count, 2)
+        await sheet.set("Custom", 5, 1, "2026-12-27 10:00 JST")
+        let same = try await soba.load().custom
+        XCTAssertEqual(same.count, 2, "a time without a wish is nothing")
+        // An older sheet still has your full words in column C. The wish is the one short line.
+        await sheet.set("Custom", 2, 3, "Please call me Captain from now on.")
+        let long = try await soba.load().custom
+        XCTAssertEqual(long, two)
+        // An older sheet has no Custom. Everything else still opens.
+        var old = DemoSheet.sample; old["Custom"] = nil
+        let s = try await Soba(backend: DemoSheet(old)).load()
+        XCTAssertEqual(s.custom, []); XCTAssertEqual(s.needs, 3); XCTAssertFalse(s.bin.isEmpty)
+        old["Hall"] = nil
+        do { _ = try await Soba(backend: DemoSheet(old)).load(); XCTFail("Hall must be there") } catch {}
+    }
+    func testBookHasChaptersAndMayBeMissing() async throws {
+        let (sheet, soba) = make()
+        var s = try await soba.load()
+        XCTAssertEqual(s.chapters().map(\.name), ["Party", "Good to know"]); XCTAssertEqual(s.chapters()[0].pages.count, 2)
+        XCTAssertEqual(s.chapters("POT").flatMap(\.pages).map(\.title), ["The noodle party"]); XCTAssertEqual(s.chapters("zzz"), [])
+        XCTAssertEqual(s.book[0].hint, "You picked Jan 9."); XCTAssertEqual(Leaf(row: 2, chapter: "", title: "", text: "\n", from: "").hint, "")
+        // A later row of the same chapter lands in it, and half-empty rows never look broken.
+        await sheet.set("Book", 5, 1, "party "); await sheet.set("Book", 5, 2, "Music")
+        await sheet.set("Book", 6, 3, "Just words"); await sheet.set("Book", 7, 1, "Only a chapter")
+        s = try await soba.load()
+        XCTAssertEqual(s.chapters().map(\.name), ["Party", "Good to know", "More"]); XCTAssertEqual(s.chapters()[0].pages.map(\.title).last, "Music")
+        XCTAssertEqual(s.chapters()[2].pages.map(\.title), ["A page"])
+        // Each new tab can be missing alone.
+        for gone in [["Book"], ["Custom"], ["Book", "Custom"]] {
+            var old = DemoSheet.sample; for t in gone { old[t] = nil }
+            let s = try await Soba(backend: DemoSheet(old)).load()
+            XCTAssertEqual(s.book.isEmpty, gone.contains("Book")); XCTAssertEqual(s.custom.isEmpty, gone.contains("Custom")); XCTAssertEqual(s.needs, 3); XCTAssertFalse(s.bin.isEmpty)
+        }
+    }
+    func testMakeMyBookOnlyAsksAndLeavesBinAlone() async throws {
+        let (sheet, soba) = make()
+        let before = await sheet.tabs["Bin"]
+        var s = try await soba.load(); XCTAssertFalse(s.bookOnItsWay)
+        try await soba.ask(Soba.bookWish)
+        s = try await soba.load(); XCTAssertTrue(s.bookOnItsWay)
+        let after = await sheet.tabs["Bin"]; XCTAssertEqual(before, after)
+        let col = try XCTUnwrap(s[.out].first { $0.cells[0] == Soba.bookWish }).col
+        await sheet.set("Out", 4, col, "⏳ I'm on it! — Mochi"); s = try await soba.load(); XCTAssertTrue(s.bookOnItsWay)
+        await sheet.set("Out", 4, col, "Your Book is ready! — Mochi"); s = try await soba.load(); XCTAssertFalse(s.bookOnItsWay)
+        // The browser version, or an older app, may ask with a few more words.
+        await sheet.set("Out", 3, col, "Please make my Book 📖 Write the good parts of Bin in it, then move the old things to the Freezer."); await sheet.set("Out", 4, col, "")
+        s = try await soba.load(); XCTAssertTrue(s.bookOnItsWay)
+    }
+    func testBinButtonsCoverEverything() {
+        func kind(_ t: String) -> Binned.Kind { Binned(row: 2, when: "", text: t).kind }
+        XCTAssertEqual(kind("In | What?: Tea? | Why?: Cold. | How?: Yes or no. | Your reply: yes"), .question)
+        XCTAssertEqual(kind("Out | Your request: Tea | Agent’s answer: Here! | Your reply: ok"), .request)
+        XCTAssertEqual(kind("Task | What?: Tea | Priority: Low | Status: Done | Until: (blank) | Agent’s note: (blank)"), .task)
+        XCTAssertEqual(kind("Draft | Where?: Email | Who?: Ann | What?: Hi | Why?: You asked. | Your reply: send"), .draft)
+        XCTAssertEqual(kind("Hall | Mochi: hi"), .other)
+        XCTAssertEqual(kind("Custom | Wish: Call me Captain"), .other)
+    }
+
+    /// A note rings once for something new, and never says what it is.
+    @MainActor func testANoteOnlyForSomethingNew() async throws {
+        let memory = Self.memory(), sheet = DemoSheet(), store = Store(info: [:], memory: memory)
+        let first = await store.look(sheet), again = await store.look(sheet)
+        XCTAssertEqual(first, "3 things for you 🍜"); XCTAssertNil(again, "no second note for the same things")
+        await sheet.set("Out", 4, 4, "⏳ Looking.")
+        let cooking = await store.look(sheet)
+        XCTAssertNil(cooking, "the team is still on it")
+        await sheet.set("Out", 4, 4, "The Blue Door is quiet.")
+        let answer = await store.look(sheet)
+        XCTAssertEqual(answer, "4 things for you 🍜")
+        await sheet.set("Out", 4, 4, "The Blue Door is very quiet.")
+        let edited = await store.look(sheet)
+        XCTAssertNil(edited, "a small fix doesn't ring")
+        await sheet.set("Out", 5, 4, "And with tea?")
+        _ = await store.look(sheet)
+        await sheet.set("Out", 5, 4, "")
+        let next = await store.look(sheet)
+        XCTAssertEqual(next, "4 things for you 🍜", "a new answer after your reply rings again")
+        await sheet.offline(true)
+        let off = await store.look(sheet)
+        XCTAssertNil(off)
+        let kept = memory.stringArray(forKey: "known") ?? []
+        XCTAssertEqual(kept.count, 4); XCTAssertTrue(kept.allSatisfy { $0.count == 64 }, "codes, never your words")
+        let writes = await sheet.writes
+        XCTAssertEqual(writes, 0, "it only looks")
+    }
+
+    func testABigStepIsNeverAButtonInOtherLanguagesToo() {
+        func quick(_ word: String) -> [String] { Item(tab: .out, col: 3, cells: ["Hi", "Pick one: \(word) / Later", ""]).quick }
+        for word in ["Send it", "Sent", "re-send", "Erase all", "Buying", "ｄｅｌｅｔｅ", "送信する", "削除", "払って", "分享", "删除", "보내기", "Envíalo", "Compartir", "Supprimer", "Löschen", "Hapus", "Gönder", "Xoá", "Отправить", "ส่งเลย", "हटाओ", "احذف"] { XCTAssertEqual(quick(word), [], word) }
+        for word in ["Yes", "Good plan", "Hide them", "Empty it right away", "Cold soba", "Sunday", "Payday", "Blue Door", "はい", "あとで", "Company picnic"] { XCTAssertEqual(quick(word), [word, "Later"], word) }
+    }
+    func testHelpIsShortAndHasNoSheetWords() {
+        XCTAssertEqual(Help.all.count, 6)
+        for h in Help.all {
+            XCTAssertLessThan(h.text.count, 80)
+            for word in ["row", "column", "cell", "spreadsheet"] { XCTAssertFalse(h.text.lowercased().split { !$0.isLetter }.contains(Substring(word))) }
+        }
+    }
+
+    func testShortWords() {
+        XCTAssertNil("Hello".short(10, lines: 2))
+        let long = String(repeating: "word ", count: 40)
+        XCTAssertEqual(long.short(22, lines: 5), "word word word word…")
+        XCTAssertNotNil(String(repeating: "a long enough line here\n", count: 9).short(500, lines: 5))
+    }
+
+    @MainActor func testSavingWorksDuringARefresh() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        await sheet.slowDown(.milliseconds(100))
+        let refresh = Task { await store.refresh() }
+        try await Task.sleep(for: .milliseconds(30))
+        let ok = await store.save("Sent") { try await $0.ask("Noodles?") }
+        await refresh.value
+        XCTAssertTrue(ok)
+        XCTAssertEqual(store.data?[.out].last?.cells[0], "Noodles?", "an older reading never wins")
+    }
+    @MainActor func testASlowReadingDoesNotBlockTheNextPage() async throws {
+        let slow = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(slow)
+        await slow.slowDown(.milliseconds(400))
+        let old = Task { await store.refresh() }
+        try await Task.sleep(for: .milliseconds(50))
+        await store.leave()
+        await store.openDemo()
+        XCTAssertNotNil(store.data, "the next page is there right away")
+        await old.value
+        XCTAssertNotNil(store.data, "the late answer changes nothing")
+    }
+
+    func testStampUsesTheRightTimeZone() {
+        let moment = ISO8601DateFormatter().date(from: "2026-12-26T11:00:00Z")!
+        func stamp(_ zone: String) -> String { Soba.stamp(moment, zone: TimeZone(identifier: zone)!) }
+        XCTAssertEqual(stamp("Asia/Tokyo"), "2026-12-26 20:00 JST")
+        XCTAssertTrue(stamp("Europe/Paris").hasPrefix("2026-12-26 12:00 "))
+        XCTAssertEqual(make().1.stamp(), Soba.stamp(moment), "the phone's own zone")
+        for z in ["JST", "UTC", "GMT+1", "GMT+5:30", "PST"] { XCTAssertEqual("2026-12-26 20:00 \(z)".withoutZone, "2026-12-26 20:00", z) }
+        XCTAssertEqual("2026-12-26".withoutZone, "2026-12-26")
+    }
+
+    func testNoCopyOfYourSheetStaysInTheFiles() {
+        XCTAssertEqual(URLCache.shared.diskCapacity, 0)
+        XCTAssertEqual(URLCache.shared.memoryCapacity, 0)
+    }
+    func testAreasAndEscaping() {
+        XCTAssertEqual(Area(tab: "In", row: 3, col: 27, rows: 4, cols: 1).a1, "'In'!AA3:AA6")
+        XCTAssertEqual(Area.letters(702), "ZZ")
+        XCTAssertEqual(Area.letters(703), "AAA")
+        XCTAssertEqual(GoogleSheets.escape("'In'!A1 +ü"), "%27In%27%21A1%20%2B%C3%BC")
+    }
+
+    func testSignInHelpers() {
+        // The worked example from RFC 7636.
+        XCTAssertEqual(GoogleAuth.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+        let auth = GoogleAuth(clientID: "123-abc.apps.googleusercontent.com")
+        XCTAssertTrue(auth.ready)
+        XCTAssertEqual(auth.scheme, "com.googleusercontent.apps.123-abc")
+        XCTAssertFalse(GoogleAuth(clientID: "").ready)
+        XCTAssertNotEqual(GoogleAuth.random(48), GoogleAuth.random(48))
+    }
+
+    @MainActor func testUndoWritesNothing() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:])
+        store.undoTime = .milliseconds(150)
+        await store.open(sheet)
+        let done = store.data![.task][1]
+        store.soon("Moving", done: "Saved", show: { $0.remove(done) }) { try await $0.moveToBin(done) }
+        XCTAssertEqual(store.data?[.task].count, 1, "it goes away at once")
+        store.undo()
+        XCTAssertEqual(store.data?[.task].count, 2, "and comes back")
+        try await Task.sleep(for: .milliseconds(400))
+        var writes = await sheet.writes
+        XCTAssertEqual(writes, 0)
+        XCTAssertFalse(store.saving)
+        store.soon("Moving", done: "Saved", show: { $0.remove(done) }) { try await $0.moveToBin(done) }
+        try await Task.sleep(for: .milliseconds(600))
+        writes = await sheet.writes
+        XCTAssertEqual(writes, 1)
+        XCTAssertEqual(store.data?[.task].count, 1)
+    }
+
+    @MainActor func testLeavingTheAppSavesRightAway() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        store.undoTime = .seconds(60)
+        await store.open(sheet)
+        let draft = store.data![.draft][0]
+        store.soon("Sending", done: "Sent") { try await $0.reply(draft, "send") }
+        await store.wentAway()
+        let said = await sheet.tabs["Draft"]!.at(7, 3)
+        XCTAssertEqual(said, "send")
+        XCTAssertFalse(store.saving)
+        XCTAssertNil(store.notice)
+    }
+
+    @MainActor func testAKilledAppTellsYouNextTime() async throws {
+        let memory = Self.memory(), sheet = DemoSheet()
+        let first = Store(info: [:], memory: memory)
+        first.undoTime = .seconds(60)
+        await first.open(sheet)
+        let draft = first.data![.draft][0]
+        first.soon("Sending to Demo Friend", done: "Sent") { try await $0.reply(draft, "send") }
+        let next = Store(info: [:], memory: memory)
+        await next.open(sheet)
+        XCTAssertTrue(next.notice?.contains("Sending to Demo Friend") == true)
+        first.undo()
+    }
+
+    @MainActor func testWaitingItOutSaves() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        store.undoTime = .milliseconds(100)
+        await store.open(sheet)
+        let draft = store.data![.draft][0]
+        store.soon("Sending", done: "Sent") { try await $0.reply(draft, "send") }
+        XCTAssertEqual(store.toast?.undo, true)
+        try await Task.sleep(for: .milliseconds(500))
+        let said = await sheet.tabs["Draft"]!.at(7, 3)
+        XCTAssertEqual(said, "send")
+        XCTAssertEqual(store.toast?.text, "Sent")
+        XCTAssertNil(store.notice)
+    }
+
+    @MainActor func testUndoGoesAwayWhenSavingStarts() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        store.undoTime = .seconds(60)
+        await store.open(sheet)
+        let draft = store.data![.draft][0]
+        var seen: Store.Toast?
+        store.soon("Sending", done: "Sent") { soba in
+            seen = await MainActor.run { store.toast }
+            try await soba.reply(draft, "send")
+        }
+        await store.wentAway()
+        XCTAssertNil(seen)
+    }
+
+    @MainActor func testAFailedSaveWhileAwayIsNotForgotten() async throws {
+        let memory = Self.memory(), sheet = DemoSheet(), store = Store(info: [:], memory: memory)
+        store.undoTime = .seconds(60)
+        await store.open(sheet)
+        let draft = store.data![.draft][0]
+        await sheet.offline(true)
+        store.soon("Sending to Demo Friend", done: "Sent") { try await $0.reply(draft, "send") }
+        await store.wentAway()
+        XCTAssertTrue(store.notice?.contains("Sending to Demo Friend") == true)
+        let next = Store(info: [:], memory: memory)
+        await next.open(DemoSheet())
+        XCTAssertNotNil(next.notice, "still there if the phone stops the app")
+        next.seen()
+        let later = Store(info: [:], memory: memory)
+        await later.open(DemoSheet())
+        XCTAssertNil(later.notice)
+    }
+
+    /// The app to open and the answers stand next to each other, in In and in Out.
+    func testOpenAppAndAnswersTogether() {
+        func out(_ answer: String) -> Item { Item(tab: .out, col: 3, cells: ["Hm?", answer, ""]) }
+        func ask(_ how: String) -> Item { Item(tab: .inbox, col: 3, cells: ["May it go online?", "", how, ""]) }
+        let pick = "\n— Tofu\n\nPick one: Done / Later / Need help"
+        for (words, app) in [("Open Claude, then open our chat.", HelperApp.claude), ("2. Open our chat “Tofu” in the Claude app. Your phone is fine.", .claude), ("You can open the Claude app by yourself.", .claude),
+                             ("Open our chat in ChatGPT, and type: hello", .chatgpt), ("Open Codex", .codex)] {
+            for item in [ask(words + pick), out(words + pick)] { XCTAssertEqual(item.app, app, words); XCTAssertEqual(item.quick, ["Done", "Later", "Need help"], words) }
+        }
+        XCTAssertNil(out("Soba is open. Claude did it in one day.\n— Claude").app)
+        XCTAssertNil(out("All good now.\n— Claude" + "\n\nPick one: yes / no").app)
+        XCTAssertNil(out("Open Claude, please.\n— Tofu\n\nThank you, it works now!\n— Tofu").app, "an old step is over")
+        XCTAssertEqual(out("All set.\n— Pipi\n\nOpen Claude, please.\n— Tofu").app, .claude)
+    }
+    /// A page can go away before the phone says that its box is closed. The next box must not suffer from it.
+    @MainActor func testEveryBoxSpeaksForItself() async {
+        let store = Store(info: [:], memory: Self.memory()); await store.openDemo()
+        let home = UUID(), reply = UUID()
+        store.typing(true, by: home); store.typing(true, by: reply)
+        store.typing(false, by: home); XCTAssertTrue(store.typing, "the reply box is still open")
+        store.typing(false, by: reply); XCTAssertFalse(store.typing)
+        store.typing(true, by: reply); store.stopTyping(); XCTAssertFalse(store.typing)
+    }
+    /// Whatever the app thinks about the keyboard, a finger on Home always lands in the part that scrolls. (It got stuck on Dec 27)
+    @MainActor func testHomeAlwaysScrolls() async throws {
+        let store = Store(info: [:], memory: Self.memory()); await store.openDemo()
+        let window = UIWindow(windowScene: UIApplication.shared.connectedScenes.first as! UIWindowScene)
+        window.rootViewController = UIHostingController(rootView: MainView().environment(store).fontDesign(.rounded)); window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .seconds(1))
+        func lands() -> Bool {
+            var v = window.hitTest(CGPoint(x: window.bounds.midX, y: window.bounds.height * 0.4), with: nil)
+            while let x = v { if let s = x as? UIScrollView, s.bounds.height > 300, !(x is UITextView) { return true }; v = x.superview }
+            return false
+        }
+        func box(_ v: UIView) -> UIView? { v is UITextView || v is UITextField ? v : v.subviews.lazy.compactMap(box).first }
+        XCTAssertTrue(lands())
+        store.typing(true, by: UUID()); try await Task.sleep(for: .milliseconds(300)) // A box that never said it closed.
+        XCTAssertTrue(lands(), "stuck"); store.stopTyping()
+        XCTAssertTrue(try XCTUnwrap(box(window)).becomeFirstResponder()); try await Task.sleep(for: .milliseconds(600))
+        XCTAssertTrue(store.typing); XCTAssertTrue(lands(), "stuck while typing")
+        Store.hideKeyboard(); try await Task.sleep(for: .milliseconds(600))
+        XCTAssertFalse(store.typing); XCTAssertTrue(lands())
+    }
+    /// Home works like ping-pong: a ready answer is on top, also when older parts of it have a ⏳.
+    func testAReadyAnswerIsOnTop() {
+        func out(_ answer: String, _ said: String = "") -> Item { Item(tab: .out, col: 3, cells: ["Hall?", answer, said]) }
+        let old = "⏳ The plan so far:\n1. Look\n— Pipi\n\n⏳ News! All votes are in.\n— Tofu\n\n"
+        let ready = out(old + "🏓 You're right! We put a ⏳ in front of our answers.\n— Pipi")
+        XCTAssertTrue(ready.needsYou); XCTAssertTrue(ready.quick.isEmpty, "so the button is “All done”")
+        let pick = out(old + "🏓 You're right!\n— Pipi\n\nPick one: Got it / Change something")
+        XCTAssertTrue(pick.needsYou); XCTAssertEqual(pick.quick, ["Got it", "Change something"])
+        for waiting in [out(""), out(old), out("Done", "One more thing")] { XCTAssertFalse(waiting.needsYou); XCTAssertEqual(waiting.symbol, "clock.fill", "no check mark while it's with the team") }
+    }
+    @MainActor func testWithTheTeamShowsTheNewestFirst() async throws {
+        let memory = Self.memory(), store = Store(info: [:], memory: memory), start = Date()
+        func card(_ col: Int, _ words: String, _ answer: String = "") -> Item { Item(tab: .out, col: col, cells: [words, answer, ""]) }
+        func see(_ list: [Item], _ minutes: Double) -> [String] {
+            var s = Snapshot(); s.items[.out] = list
+            store.noteTimes(s, now: start.addingTimeInterval(minutes * 60))
+            return s.withTeam.map { ($0, store.times[$0.code] ?? .distantFuture) }.sorted { $0.1 > $1.1 }.map(\.0.cells[0])
+        }
+        XCTAssertEqual(Set(see([card(3, "A"), card(5, "B")], 0)), ["A", "B"])
+        XCTAssertEqual(see([card(3, "A"), card(4, "New in a free place"), card(5, "B")], 1).first, "New in a free place")
+        XCTAssertEqual(see([card(3, "A", "⏳ On it"), card(4, "New in a free place"), card(5, "B")], 2).first, "A", "a change counts, too")
+        let kept = try XCTUnwrap(memory.dictionary(forKey: Store.since) as? [String: Date])
+        XCTAssertEqual(kept.count, 3, "old ones go away"); XCTAssertFalse("\(kept)".contains("free place"), "only codes, never your words")
+        store.forgetSeen(); XCTAssertNil(memory.dictionary(forKey: Store.since))
+        // The same with a whole sheet: a friend answers an old card with ⏳, and it comes first.
+        let sheet = DemoSheet(), real = Store(info: [:], memory: Self.memory())
+        for (col, words) in [(20, "Old one"), (21, "Other one")] { await sheet.set("Out", 3, col, words) }
+        await real.open(sheet); try await Task.sleep(for: .milliseconds(5))
+        XCTAssertEqual(real.withTeam.first?.cells[0], "Other one")
+        await sheet.set("Out", 4, 20, "⏳ On it"); await real.refresh()
+        XCTAssertEqual(real.withTeam.first?.cells[0], "Old one")
+        // On Home: what you just sent is on top at once, and stays there.
+        let demo = Store(info: [:], memory: Self.memory()); demo.undoTime = .milliseconds(20)
+        await demo.openDemo(); let before = demo.withTeam.map(\.id)
+        await demo.save("x", show: { $0.ask("Brand new") }) { _ = try await $0.ask("Brand new") }
+        XCTAssertEqual(demo.withTeam.first?.cells[0], "Brand new"); XCTAssertEqual(Array(demo.withTeam.dropFirst().map(\.id)), before)
+    }
+    @MainActor func testANewSignInKeepsYourWords() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        store.words["ask"] = "Noodles?"
+        await sheet.signOut()
+        await store.refresh()
+        XCTAssertEqual(store.phase, .welcome)
+        XCTAssertEqual(store.words["ask"], "Noodles?")
+        await store.openDemo()
+        XCTAssertNil(store.words["ask"])
+        await store.leave()
+        XCTAssertEqual(store.words["ask"], "Noodles?")
+    }
+
+    func testALostAnswerSaysLookFirst() async throws {
+        for step in 0...2 {
+            let (sheet, soba) = make()
+            let done = try await soba.load()[.task][1]
+            await sheet.dropAfterNextWrite()
+            do {
+                switch step {
+                case 0: try await soba.setTask(done, status: "Waiting")
+                case 1: try await soba.ask("Noodles?")
+                default: try await soba.moveToBin(done)
+                }
+                XCTFail("should say the connection dropped")
+            } catch { XCTAssertEqual((error as? SobaError)?.text, SobaError.unsure().text); XCTAssertEqual((error as? SobaError)?.maybeSaved, true) }
+        }
+        let (sheet, soba) = make()
+        await sheet.offline(true)
+        do { try await soba.ask("Noodles?"); XCTFail() } catch { XCTAssertTrue(error is URLError, "nothing left the phone") }
+    }
+
+    @MainActor func testOKDuringARefreshForgetsTheNote() async throws {
+        let memory = Self.memory(), sheet = DemoSheet(), store = Store(info: [:], memory: memory)
+        memory.set("Sending", forKey: "unsent")
+        await store.open(sheet)
+        XCTAssertNotNil(store.notice)
+        await sheet.slowDown(.milliseconds(300))
+        let refresh = Task { await store.refresh() }
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(store.refreshing)
+        store.seen()
+        await refresh.value
+        XCTAssertNil(memory.string(forKey: "unsent"))
+    }
+
+    private static func memory() -> UserDefaults { UserDefaults(suiteName: "soba-test-\(UUID().uuidString)")! }
+
+    func testBrosOnItIsNotCounted() async throws {
+        let (sheet, soba) = make()
+        await sheet.set("Out", 4, 3, "⏳ I read your reply. Still cooking!")
+        let s = try await soba.load()
+        XCTAssertEqual(s.needs, 2)
+        XCTAssertTrue(s[.out][0].stillGoing)
+    }
+
+    func testReadsAreasBack() {
+        XCTAssertEqual(Area(a1: "Hall!B48:E48"), Area(tab: "Hall", row: 48, col: 2, rows: 1, cols: 4))
+        XCTAssertEqual(Area(a1: "'In'!AA3"), Area(tab: "In", row: 3, col: 27, rows: 1, cols: 1))
+        XCTAssertNil(Area(a1: "nonsense"))
+    }
+
+    @MainActor func testOfflineKeepsTheLastViewAndWords() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:])
+        await store.open(sheet)
+        await sheet.offline(true)
+        store.words["ask"] = "Noodles?"
+        let ok = await store.save("Sent") { try await $0.ask("Noodles?") }
+        XCTAssertFalse(ok)
+        XCTAssertEqual(store.words["ask"], "Noodles?")
+        XCTAssertNotNil(store.data)
+        try await Task.sleep(for: .milliseconds(100)) // Your words don't wait for this reading.
+        XCTAssertFalse(store.problem.isEmpty)
+    }
+}
+
+/// The words of the app and the words of the sheet are two different things. A new language may only change the first ones.
+final class WordTests: XCTestCase {
+    /// What the bros and the browser version look for. If one of these changes, they can't find it any more.
+    func testTheSheetKeepsItsOwnWords() async throws {
+        XCTAssertEqual(Tab.allCases.map(\.rawValue), ["In", "Out", "Draft", "Task"])
+        XCTAssertEqual(Tab.inbox.fields, ["What?", "Why?", "How?", "Your reply"])
+        XCTAssertEqual(Tab.out.fields, ["Your request", "Agent’s answer", "Your reply"])
+        XCTAssertEqual(Tab.draft.fields, ["Where?", "Who?", "What?", "Why?", "Your reply"])
+        XCTAssertEqual(Tab.task.fields, ["What?", "Priority", "Status", "Until", "Agent’s note"])
+        XCTAssertEqual(Soba.statuses, ["To do", "In progress", "Waiting", "Stuck", "Done"]); XCTAssertEqual(Soba.priorities, ["High", "Medium", "Low"])
+        XCTAssertTrue(Soba.bookWish.hasPrefix("Please make my Book 📖"))
+        let sheet = DemoSheet(), soba = Soba(backend: sheet)
+        try await soba.setTask(try await soba.load()[.task][1], status: "Waiting")
+        try await soba.moveToBin(try await soba.load()[.task][1])
+        let bin = await sheet.tabs["Bin"] ?? []
+        XCTAssertTrue(bin.contains { $0.count > 1 && $0[1].hasPrefix("Task | What?: ") && $0[1].contains(" | Status: Waiting | Until: ") })
+    }
+    /// For everyone who adds a language: a lost or changed %@ would show wrong words, or stop the app.
+    /// It looks inside the finished app, so it needs no other folder on your Mac.
+    func testEveryLanguageKeepsThePlaceholders() throws {
+        /// What stands in each place. “%2$@” says its place itself, “%@” takes the next one.
+        func places(_ text: String) -> [Int: String] {
+            var next = 0
+            return text.matches(of: /%(?:(\d+)\$)?(@|lld)/).reduce(into: [:]) { all, m in
+                next += 1
+                all[m.1.flatMap { Int($0) } ?? next] = String(m.2)
+            }
+        }
+        XCTAssertEqual(places("%2$lld. %1$@"), places("%@ %lld")); XCTAssertNotEqual(places("%lld %@"), places("%@ %lld")); XCTAssertNotEqual(places("Hi"), places("Hi %@"))
+        for language in Bundle.main.localizations {
+            guard let file = Bundle.main.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: language),
+                  let list = NSDictionary(contentsOf: file) as? [String: String] else { continue }
+            for (english, words) in list {
+                XCTAssertEqual(places(words), places(english), "\(language): “\(words)” needs the same placeholders as “\(english)”")
+                if english.hasPrefix("Jan Feb") { XCTAssertEqual(words.split(separator: " ").count, 12, "\(language): twelve months, with one space in between") }
+            }
+        }
+    }
+    /// A word that isn't known stays as it is, and the twelve months are really twelve.
+    func testShownWords() {
+        XCTAssertEqual((Soba.statuses + Soba.priorities).map(Soba.shown), Soba.statuses + Soba.priorities)
+        XCTAssertEqual(Soba.shown("Sleeping"), "Sleeping")
+        XCTAssertEqual(Soba.short("2026-12-26 21:10 JST", today: "2026-12-27"), "Dec 26, 21:10")
+        XCTAssertEqual(Soba.short("2025-01-03 09:05 JST", today: "2026-12-27"), "Jan 3 2025, 09:05")
+        XCTAssertEqual(Soba.short("2026-12-27 00:26 JST", today: "2026-12-27"), "00:26")
+    }
+}

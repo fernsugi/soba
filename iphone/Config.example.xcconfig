@@ -1,0 +1,13 @@
+// Copy this file, name the copy Config.xcconfig, and put in your own values. The copy stays on your Mac.
+
+// 1. A name for your app that nobody else uses. Use the same name when you make the Google client ID.
+APP_ID = com.example.soba
+
+// 2. Your Google client ID, type iOS. It ends in .apps.googleusercontent.com. It is a public name, not a password.
+GOOGLE_CLIENT_ID =
+
+// 3. Your own Soba sheet: the long part of its link, between /d/ and /edit.
+SHEET_ID =
+
+// 4. Your Apple team ID, for a real iPhone. The pretend iPhone on your Mac works without it.
+DEVELOPMENT_TEAM =

@@ -1,0 +1,591 @@
+// What a Soba sheet looks like, and how to read and write it safely.
+// The same rules as in the iPhone app. No page code in here, so it can be tested on its own.
+
+import { count, language, say } from './words.js';
+
+/** The four tabs with one item per column, and the labels of their boxes from row 3 down. */
+export const FIELDS = {
+  In: ['What?', 'Why?', 'How?', 'Your reply'],
+  Out: ['Your request', 'Agent’s answer', 'Your reply'],
+  Draft: ['Where?', 'Who?', 'What?', 'Why?', 'Your reply'],
+  Task: ['What?', 'Priority', 'Status', 'Until', 'Agent’s note'],
+};
+export const PRIORITIES = ['High', 'Medium', 'Low'];
+export const STATUSES = ['To do', 'In progress', 'Waiting', 'Stuck', 'Done'];
+/** In the sheet these words are always English, or Soba can't find things. On the page they may be in your language. */
+const SHOWN = { High: say('High'), Medium: say('Medium'), Low: say('Low'), 'To do': say('To do'), 'In progress': say('In progress'), Waiting: say('Waiting'), Stuck: say('Stuck'), Done: say('Done') };
+export const shown = (word) => (Object.hasOwn(SHOWN, word) ? SHOWN[word] : word);
+/** What “Make my Book” writes in Out for you. Your AIs know these words, so they stay in English. The end may change one day, so only the start counts. */
+export const BOOK_WISH = 'Please make my Book 📖 Write the good parts of Hall and Bin in it.';
+const BOOK_START = 'Please make my Book 📖';
+/** Hall and Bin get longer every day. With more than FULL rows Soba offers to put the older ones in the Freezer. The newest ones STAY. */
+export const FULL = 1000, STAY = 500;
+/** Google gets at most this many rows in one step. */
+const STEP = 5000;
+/** Where the words start, which columns they fill, and what goes where: from this column, so many of them, to that column in the Freezer. */
+const LONG = { Hall: { first: 4, col: 2, cols: 4, moves: [[2, 1, 1], [5, 1, 2], [3, 2, 5]] }, Bin: { first: 2, col: 1, cols: 2, moves: [[1, 2, 1]] } };
+const FREEZER = ['When', 'What', 'Frozen', 'Old place', 'From', 'To'];
+/** Every step leaves a mark in the file with the next number, and Google takes each number only once. So two phones at the same moment never move twice. */
+const MARK = 527100000;
+const TABS = Object.keys(FIELDS);
+const FIRST = 3; // Items start in column C, and in row 3.
+
+// MARK: small helpers for words
+
+export const filled = (s) => !!s && s.trim() !== '';
+const letters = new Intl.Segmenter();
+/** The letters you see. An emoji counts as one. */
+export const split = (s) => Array.from(letters.segment(s), (x) => x.segment);
+/** A short number for some words. So a place or a person can be remembered without the words themselves. */
+export const number = (words) => { let n = 5381; for (const c of words) n = (Math.imul(n, 33) ^ c.codePointAt(0)) >>> 0; return n.toString(36); };
+export const has = (s, words) => s.toLocaleLowerCase().includes(words.toLocaleLowerCase());
+
+/** The first part of a long text, or null when it's short enough already. */
+export function short(text, size, lines) {
+  if (text.length <= size && text.split('\n').length <= lines) return null;
+  const all = split(text);
+  let cut = 0, n = 0;
+  while (cut < all.length && cut < size && n < lines) { if (/[\r\n]/.test(all[cut])) n += 1; cut += 1; }
+  if (split(all.slice(cut).join('').trim()).length <= 40) return null;
+  const head = all.slice(0, cut);
+  const gap = n < lines ? head.findLastIndex((c) => c === ' ' || c === '\n') : -1;
+  return head.slice(0, gap < 0 ? cut : gap).join('').trim() + '…';
+}
+
+/** The words around the first match, on one line. */
+export function around(text, words) {
+  const at = text.toLocaleLowerCase().indexOf(words.toLocaleLowerCase());
+  if (at < 0) return null;
+  let from = Math.max(0, at - 24), to = Math.min(text.length, at + words.length + 60);
+  // Cut between words, never inside one.
+  if (from > 0) { const gap = text.slice(from, at).search(/\s/); if (gap >= 0) from += gap + 1; }
+  if (to < text.length) { const gap = text.slice(at + words.length, to).search(/\s\S*$/); if (gap >= 0) to = at + words.length + gap; }
+  return (from > 0 ? '…' : '') + text.slice(from, to).split(/\s+/).filter(Boolean).join(' ') + (to < text.length ? '…' : '');
+}
+
+/** In your own time zone: “2026-12-27 09:30 JST”, or “2026-12-27 01:30 GMT+1”. */
+export function stamp(date = new Date(), zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
+  const get = (options) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, ...options }).formatToParts(date).map((p) => [p.type, p.value]));
+  const d = get({ year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return `${d.year}-${d.month}-${d.day} ${d.hour}:${d.minute} ${zone === 'Asia/Tokyo' ? 'JST' : get({ timeZoneName: 'short' }).timeZoneName ?? 'UTC'}`;
+}
+/** “2026-12-27 00:26 JST” becomes “00:26” today, or “Dec 26, 21:10” before that. */
+export function when(text, today = stamp().slice(0, 10)) {
+  const t = text.trim().replace(/^(\d{4}-\d\d-\d\d(?: \d\d?:\d\d)?) (?:[A-Z]{2,5}|(?:GMT|UTC)[+-]\d{1,2}(?::\d\d)?)$/, '$1');
+  if (t.startsWith(today)) return t.slice(today.length).trim();
+  const m = /^(\d{4})-(\d\d)-(\d\d)(?: (.+))?$/.exec(t), month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m?.[2]) - 1];
+  if (!month) return t;
+  if (language !== 'en') return new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', ...(m[1] !== today.slice(0, 4) && { year: 'numeric' }) }).format(new Date(m[1], m[2] - 1, m[3])) + (m[4] ? `, ${m[4]}` : '');
+  return `${month} ${Number(m[3])}${m[1] === today.slice(0, 4) ? '' : ` ${m[1]}`}${m[4] ? `, ${m[4]}` : ''}`;
+}
+
+/** The first line of a page in your Book, without its dot. */
+export const hint = (text) => (text.split('\n').find(filled) ?? '').replace(/^[•\-–*\s]+|[•\-–*\s]+$/g, '');
+
+// MARK: places in the sheet
+
+const column = (n) => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
+/** {tab, row, col, rows, cols} the way the sheet writes it: 'Out'!C3:C5. Without rows it's the whole tab. */
+export function a1({ tab, row = 1, col = 1, rows, cols }) {
+  const name = `'${tab.replaceAll("'", "''")}'`;
+  return rows ? `${name}!${column(col)}${row}:${column(col + cols - 1)}${row + rows - 1}` : name;
+}
+/** “Hall!B48:E48” back into numbers. */
+export function area(text) {
+  const m = /^(.+)!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(text);
+  if (!m) return null;
+  const number = (s) => [...s].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
+  const row = Number(m[3]), col = number(m[2]);
+  return { tab: m[1].replace(/^'|'$/g, '').replaceAll("''", "'"), row, col, rows: Number(m[5] ?? row) - row + 1, cols: number(m[4] ?? m[2]) - col + 1 };
+}
+const at = (grid, row, col) => String(grid[row - 1]?.[col - 1] ?? '');
+const width = (grid) => grid.reduce((n, row) => Math.max(n, row.length), 0);
+
+/** Something you should know, in kind words. The marks say what kind of trouble it is. */
+export class SobaError extends Error {
+  constructor(text, marks = {}) { super(text); Object.assign(this, marks); }
+}
+const changed = () => new SobaError(say('Someone just updated this. Take another look, then try again.'), { changed: true });
+const unsure = (marks) => new SobaError(say('The connection dropped while saving. Check if it’s there before you do it again.'), { ...marks, maybeSaved: true });
+
+// MARK: what's in the sheet
+
+/** A line like “👉 Pick one: yes / no / later”. */
+const PICK = /^[^\p{L}\p{N}_\r\n]*pick one[^\p{L}\p{N}_\r\n]*[:：](.*)$/gimu;
+/**
+ * An answer button never says send, share, publish, delete, pay or buy, also not in other big languages. For a big step you type the word yourself.
+ * No list has every language. What keeps you safe is the house rule: a tap here is a choice, and big steps need your yes in the AI's own chat.
+ */
+const BIG = new RegExp([
+  // English, then Japanese, Chinese and Korean.
+  String.raw`\b(?:(?:re-?)?(?:send|sent|share|publish|delete|erase|wipe|pay|buy|purchase|submit)(?:s|d|ed)?|(?:re-?)?(?:send|shar|publish|delet|eras|wip|pay|buy|purchas|submitt)ing|(?:post|order) (?:it|this|now))\b`,
+  '送信|送る|送って|送付|共有|シェア|公開|投稿|削除|消去|消す|消して|支払|払う|払って|購入|買う|買って|設定を',
+  '发送|發送|寄出|寄给|分享|共享|公开|发布|發布|删除|刪除|删掉|支付|付款|购买|購買|转账|轉帳',
+  '보내|전송|공유|게시|공개|삭제|결제|지불|송금|구매',
+  // Whole words in Spanish, Portuguese, Italian, French, German, Dutch, Indonesian, Turkish, Vietnamese and Filipino.
+  String.raw`(?<!\p{L})(?:${[
+    'env[ií](?:a|o|e|ar|al[oa]|en|ado)', 'm[aá]nd(?:a|ar|are|al[oa]|e)', 'invi(?:a|o|are|al[oa])', 'compart(?:e|ir|a|o)', 'compartilh(?:a|e|ar)', 'partilh(?:a|e|ar)', 'condivid(?:i|ere|o)',
+    'publi(?:ca|car|que|co|er|ez|e|é)', 'pubblic(?:a|are|o)', 'b[oó]rr(?:a|ar|al[oa]|e)', 'elim[ií]n(?:a|ar|are|al[oa]|e)', 'apag(?:a|ar|ue)', 'exclu(?:i|ir|a)', 'cancell(?:a|are)',
+    'pag(?:a|ar|are|o|ue|al[oa])', 'compr(?:a|ar|are|o|e|al[oa])', 'envo(?:ie|yer|yez)', 'partag(?:e|er|ez)', 'supprim(?:e|er|ez)', 'efface[rz]?', 'pa(?:ie|ye|yer|yez)', 'ach(?:ète|eter|etez)',
+    '(?:ab|ver)?(?:senden?|schicken?)', 'teilen?', 'veröffentlichen?', 'löschen?', '(?:be)?zahlen?', 'kaufen?', 'verst(?:uur|uren)', 'verzend(?:en)?', 'de(?:el|len)', 'publice(?:er|ren)', 'verwijder(?:en)?', 'beta(?:al|len)', 'ko(?:op|pen)',
+    'kirim(?:kan)?', 'bagikan', 'hapus', 'bayar', 'beli', 'terbitkan', 'gönder', 'paylaş', 'sil', 'öde', 'satın al', 'yayınla', 'gửi', 'chia sẻ', 'x[oó][aá]', 'thanh toán', 'mua', 'đăng', 'ipadala', 'ibahagi', 'burahin', 'bayaran', 'bilhin',
+  ].join('|')})(?!\p{L})`,
+  // Russian, Thai, Hindi and Arabic.
+  'отправ|пошл|поделит|опублик|удал|сотри|оплат|заплат|купи|ส่ง|แชร์|ลบ|จ่าย|ซื้อ|เผยแพร่|भेज|साझा|हटा|मिटा|भुगतान|खरीद|ارسل|أرسل|إرسال|شارك|مشاركة|احذف|حذف|ادفع|دفع|شراء|اشتر|انشر|نشر',
+].join('|'), 'iu');
+const big = (words) => BIG.test(words.normalize('NFKC'));
+
+/**
+ * Who wrote what: splits words at their signs, like a last line “— Mochi”. Only the name of a helper in Role counts, so a quote keeps its “— Somebody”.
+ * No name means we don't know who it was, and then Soba never guesses. A name is a label, not a proof: nothing is ever allowed because of it.
+ */
+export function voices(text, names) {
+  const known = names.map((n) => n.trim()).filter(filled), lines = text.split('\n'), last = lines.findLastIndex(filled);
+  if (!known.length || !/[—–]/.test(text)) return filled(text) ? [{ name: null, text: text.trim() }] : [];
+  const sign = new RegExp(`(?:^|\\s)[—–]\\s*(${known.map((n) => n.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')).join('|')})[^\\p{L}\\p{N}]*$`, 'iu');
+  const list = [];
+  let part = [];
+  const close = (name) => {
+    const words = part.join('\n').trim();
+    part = [];
+    if (!words) return;
+    // “Pick one: …” under a sign still belongs to that helper.
+    if (!name && list.length && !words.includes('\n') && words.match(PICK)) list.at(-1).text += `\n\n${words}`;
+    else list.push({ name, text: words });
+  };
+  for (const [i, line] of lines.entries()) {
+    const m = sign.exec(line), before = line.slice(0, m?.index);
+    // In the middle a sign needs its own line. At the very end it may follow the last words.
+    const signed = m && (i === last || !filled(before));
+    part.push(signed ? before : line);
+    if (signed) close(known.find((n) => n.toLowerCase() === m[1].toLowerCase()) ?? m[1]);
+  }
+  close(null);
+  return list;
+}
+/** Words that only mean “send it”. In a draft's box they are the same as the button: never without a name, and with time to undo. */
+export const saysSend = (words) => /^[^\p{L}\p{N}]*(?:(?:yes|ok|okay|please|just|now)[^\p{L}\p{N}]+)*send(?: (?:it|this))?(?:[^\p{L}\p{N}]+(?:now|please|thanks|thank you))*[^\p{L}\p{N}]*$/iu.test(words);
+export const NO_NAME = say('There’s no name on this draft yet, so it can’t be sent.');
+/** Plain web links: they open the app when it's there, and the website when it isn't. */
+const HELPERS = [['Claude', 'https://claude.ai/code/'], ['Codex', 'https://chatgpt.com/codex/open-app'], ['ChatGPT', 'https://chatgpt.com/']];
+
+/** One column in In, Out, Draft or Task. */
+export class Item {
+  constructor(tab, col, cells) { this.tab = tab; this.col = col; this.cells = cells; }
+  get id() { return `${this.tab}-${this.col}-${this.cells[0]}`; }
+  get said() { return this.cells.at(-1); }
+  /** A number for all its words but your reply. Another number means someone changed it, so you look again before a tap counts. */
+  get look() { return number(this.cells.slice(0, this.tab === 'Task' ? 1 : -1).join('\n')); }
+  /** The name of the box where your half-typed words for it wait: its place and a number, so no words from the sheet get into the browser's memory.
+   *  For a draft it's this very letter: where, who and what. Another letter in the same place starts with an empty box.
+   *  A change of your reply belongs to that one reply. Did someone write a newer one there? Then it's another box, so your change never lands on top of it. */
+  box(start = '', cells = this.tab === 'Draft' ? 3 : 1) { return `${start}${this.tab}-${this.col}-${number(this.cells.slice(0, cells).join('\n'))}${start === 'edit-reply-' ? `-${number(this.said)}` : ''}`; }
+  /** The boxes you can type in right now. */
+  get boxes() {
+    if (this.tab === 'Task') return [];
+    if (this.tab === 'Out' && !this.answered) return [this.box('edit-request-')];
+    return [this.box(filled(this.said) ? 'edit-reply-' : '')];
+  }
+  /** ⏳ in front of any line means: not done yet, the team is still on it. Only the newest words count, the ones after the last “— Name”.
+   *  Do they also ask you something with “Pick one”? Then it's your turn, unless ⏳ comes first. An older “Pick one” above doesn't count. */
+  get stillGoing() {
+    if (this.tab !== 'Out' || !this.cells[1].includes('⏳')) return false;
+    const lines = this.cells[1].split('\n').map((l) => l.trim()).filter(Boolean), start = lines.slice(0, -1).findLastIndex((l) => l.startsWith('— ') && l.length < 25) + 1;
+    const newest = lines.slice(start), ask = this.#pick;
+    return newest[0].startsWith('⏳') || ((!ask || ask.over) && newest.some((l) => l.startsWith('⏳')));
+  }
+  get answered() { return this.tab === 'Out' && filled(this.cells[1]); }
+  get done() { return this.tab === 'Task' && this.cells[2] === 'Done'; }
+  /** Waiting for you, not for the team. */
+  get needsYou() {
+    if (this.tab === 'Task' || filled(this.said)) return false;
+    return this.tab === 'In' ? filled(this.cells[0]) : this.tab === 'Draft' ? filled(this.cells[2]) : this.answered && !this.stillGoing;
+  }
+  /** The team may be sending it already, so “send” can't be changed afterwards. */
+  get sending() { return this.tab === 'Draft' && this.said.trim().toLowerCase() === 'send'; }
+  /** The words after the last “— Name” but one. A “Pick one” line belongs to the helper above it. */
+  get #newestPart() {
+    const lines = this.cells[1].split('\n').map((l) => l.trim()).filter((l) => l && !l.match(PICK));
+    return lines.slice(lines.slice(0, -1).findLastIndex((l) => l.startsWith('— ') && l.length < 25) + 1).join('\n');
+  }
+  /** An app you're asked to open, in In or in the newest part of an answer. “Open Claude”, “open the Claude app” and “open our chat in Claude” count, a helper's signature doesn't. */
+  get app() {
+    if (!['In', 'Out'].includes(this.tab) || !this.needsYou) return null;
+    const words = this.tab === 'In' ? this.cells.slice(0, 3).join('\n') : this.#newestPart;
+    const found = HELPERS.find(([name]) => new RegExp(`\\bopen (?:(?:the |your )?|[^.!?\\n]{1,60} in (?:the |your )?)${name}\\b`, 'i').test(words));
+    return found ? { name: found[0], link: found[1] } : null;
+  }
+
+  /** Where a helper asks: How in In, the answer itself in Out. */
+  get #asked() { return this.tab === 'Out' ? this.cells[1] : this.cells[2]; }
+  /** The line there that sets your one-tap answers: “Pick one: yes / no / later”. ⏳ or ✅ in front of a line below it means: a helper took your answer already, so that question is over. */
+  get #pick() {
+    const line = [...this.#asked.matchAll(PICK)].at(-1);
+    if (line) line.over = this.#asked.slice(line.index + line[0].length).split('\n').some((l) => /^[⏳✅]/u.test(l.trim()));
+    return line;
+  }
+  get #choices() {
+    const { 1: rest, over } = this.#pick;
+    if (over) return [];
+    // With spaces around the slashes, a date like 1/9 stays in one piece.
+    const list = rest.split(rest.includes(' / ') ? ' / ' : '/').map((x) => x.replace(/^[\s“”"*_`]+|[\s“”"*_`]+$/g, '')).filter(filled);
+    const fine = list.length >= 2 && list.length <= 4 && list.every((x) => split(x).length < 23) && new Set(list.map((x) => x.toLowerCase())).size === list.length;
+    return fine && !list.some(big) ? list : [];
+  }
+  /** How, or the answer in Out, without the line that your buttons say already. */
+  get how() {
+    const text = this.#asked, line = this.#pick;
+    if (!line || !this.quick.length) return text;
+    return (text.slice(0, line.index) + text.slice(line.index + line[0].length)).replace(/\n{3,}/g, '\n\n').trim();
+  }
+  /** The one helper who wrote this question, draft or note, and the words without the sign. A draft's own words are never touched. */
+  signed(names) {
+    const cells = [...this.cells], found = new Set(), nobody = { name: null, cells: this.cells };
+    for (const i of { In: [0, 1, 2], Draft: [3], Task: [4] }[this.tab] ?? []) {
+      const list = voices(cells[i], names);
+      if (list.length > 1) return nobody;
+      if (!list[0]?.name) continue;
+      found.add(list[0].name);
+      cells[i] = i === 2 ? voices(this.how, names)[0]?.text ?? '' : list[0].text; // Without the line that the buttons say.
+    }
+    return found.size === 1 ? { name: [...found][0], cells } : nobody;
+  }
+  /**
+   * Answers you can give with one tap. A helper can set them with a line: “Pick one: yes / no / later”.
+   * Without that line, in In only: Write “yes” or “later”, or Write 1, 2 or 3.
+   */
+  get quick() {
+    if ((this.tab !== 'In' && this.tab !== 'Out') || !this.needsYou) return [];
+    if (this.#pick) return this.#choices;
+    if (this.tab === 'Out') return [];
+    // “Don't write “delete” yet” is a warning, so “delete” is no answer to tap.
+    const how = this.cells[2].replace(/\b(?:\w+n[’']t|cannot|not|never|no need to)(?: (?:just|ever|only|need to|have to))? (?:write|type|reply|say)(?: with)? (?:[“"][^”"\n]*[”"]|\w{1,2}\b)(?:(?:,|,? (?:or|and)) (?:[“"][^”"\n]*[”"]|\w{1,2}\b))*/gi, '');
+    const plain = /\b(?:write|type|reply|say)(?: with)? ((?:\w{1,2}, )*\w{1,2},? or \w{1,2})\b/i.exec(how);
+    const list = plain ? plain[1].replace(/,? or /g, ',').split(',').map((x) => x.trim()) : [];
+    // Every quoted answer in that sentence counts, so “yes” never stands alone without its “no”.
+    for (const part of how.matchAll(/\b(?:write|type|reply|say)(?: with)? ([“"][^.\n!?]*)/gi)) list.push(...Array.from(part[1].matchAll(/[“"]([^”"\n]{1,22})[”"]/g), (m) => m[1]));
+    const seen = new Set(), own = list.filter((x) => filled(x) && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
+    if (own.length) return own.some(big) ? [] : own.slice(0, 4);
+    // “Ok” is no answer to “Reply with a name”, so then you write your own.
+    const asks = /\b(write|type|reply|say|tell|pick|choose|which)\b/i.test(this.cells[2]) || /^[^\p{L}\p{N}_]*(which|what|when|where|who|how)\b/iu.test(this.cells[0]);
+    return asks ? [] : [say('Go for it'), say('Not now')];
+  }
+
+  get title() {
+    const t = this.tab === 'Draft' ? (filled(this.cells[1]) ? say('To {name}', { name: this.cells[1] }) : this.cells[2]) : this.cells[0];
+    return filled(t) ? t.trim() : say('(no words yet)');
+  }
+  get state() {
+    if (this.tab === 'In') return this.needsYou ? say('A question for you') : say('You replied');
+    if (this.tab === 'Draft') return this.needsYou ? say('A draft to check') : this.sending ? say('You said send') : filled(this.said) ? say('You asked for changes') : say('Being written');
+    if (this.tab === 'Out') return filled(this.said) ? say('You replied') : this.stillGoing ? say('The team is on it') : this.answered ? say('Your answer is here') : say('Waiting for the team');
+    return filled(this.cells[2]) ? shown(this.cells[2]) : say('No status');
+  }
+  /** What the card on Home shows under the title. */
+  get cardWords() { return (this.tab === 'In' ? [this.cells[1], this.how] : this.tab === 'Out' ? [this.how] : [this.cells[2]]).filter(filled).join('\n\n'); }
+  /** The card can't show everything you'd say yes to, so you read the page first. A draft counts where it goes and every name too. */
+  get readFirst() {
+    const long = (s) => short(s, 110, 3) !== null;
+    if (short(this.cardWords, 240, 7) !== null) return true;
+    if (this.tab === 'In') return long(this.title);
+    return this.tab === 'Draft' && (!filled(this.cells[0]) || !filled(this.cells[1]) || long(this.cells[0]) || long(this.title));
+  }
+}
+
+/** The small buttons on top of Bin, one for each tab, and one for the rest. */
+const TABS_IN_BIN = ['In', 'Out', 'Task', 'Draft'];
+export const KINDS = [say('Questions'), say('Requests'), say('Tasks'), say('Drafts'), say('Other')];
+/** One finished row in Bin. */
+export class Binned {
+  constructor(row, time, text) { this.row = row; this.time = time; this.text = text; this.item = Binned.#read(text); }
+  /** The saved words as an item again. Null when a helper saved them in another way: then you see them just as they are. */
+  static #read(text) {
+    const cut = text.indexOf(' | '), tab = text.slice(0, Math.max(cut, 0)).trim();
+    if (!TABS.includes(tab)) return null;
+    const skip = '[^\\p{L}|]*'; // Some helpers copy the label with its emoji.
+    // Some wrote “What:” or “Note:”, so the small differences don't matter.
+    const labels = FIELDS[tab].map((f) => `${f.endsWith('note') ? '(?:Agent[’\']s )?note' : f.replace('?', '').replaceAll('’', "[’']")}\\??:[ \\t]*`);
+    let rest = text.slice(cut + 3);
+    const cells = [];
+    for (const [i, label] of labels.entries()) {
+      const m = new RegExp((i ? '\\s\\|\\s' : '^') + skip + label, 'iu').exec(rest);
+      if (!m) return null;
+      if (i) cells.push(rest.slice(0, m.index));
+      rest = rest.slice(m.index + m[0].length);
+    }
+    return new Item(tab, 0, [...cells, rest].map((c) => (c.trim() === '(blank)' ? '' : c.trim())));
+  }
+  get kind() { return KINDS[TABS_IN_BIN.indexOf(this.item?.tab)] ?? KINDS.at(-1); }
+  get label() { return { In: say('Question'), Out: say('Request'), Draft: say('Draft'), Task: say('Task') }[this.item?.tab] ?? (this.text.startsWith('Custom |') ? say('Wish') : ''); }
+  get title() {
+    return this.item?.title ?? (this.text.replaceAll(' | ', '\n').split('\n').find((l) => l.trim().includes(' ')) ?? this.text).trim();
+  }
+  /** All the words inside, without our own labels. So “reply” doesn't find every single row. */
+  get words() { return this.item ? this.item.cells.filter(filled).join('\n') : this.text; }
+}
+
+/** Everything the page shows. */
+export class Snapshot {
+  items = { In: [], Out: [], Draft: [], Task: [] };
+  hall = [];
+  bros = [];
+  bin = [];
+  /** Your own wishes on top of Soba. A helper writes them down, and all of them follow them. */
+  custom = [];
+  /** Your little library: short pages in chapters. The helpers write them from Bin, you read. */
+  book = [];
+  /** The pages under their chapters, in the order of the sheet. */
+  chapters(find = '') {
+    const q = find.trim(), all = [];
+    for (const page of this.book) {
+      if (q && ![page.chapter, page.title, page.text].some((t) => has(t, q))) continue;
+      const c = all.find((x) => x.name.toLowerCase() === page.chapter.toLowerCase());
+      if (c) c.pages.push(page); else all.push({ name: page.chapter, pages: [page] });
+    }
+    return all;
+  }
+  /** You asked for your Book, and a helper is on it or will be soon. */
+  get bookOnItsWay() { return this.items.Out.some((i) => i.cells[0].startsWith(BOOK_START) && (!i.answered || i.stillGoing)); }
+  get names() { return this.bros.map((b) => b.name); }
+  /** Your turn: questions, then drafts, then answers. */
+  get forYou() { return ['In', 'Draft', 'Out'].flatMap((t) => this.items[t]).filter((i) => i.needsYou); }
+  /** What's stuck comes first. Finished tasks rest in Bin, so they're not in this list. */
+  get openTasks() {
+    const order = ['Stuck', 'In progress', 'To do', 'Waiting'], spot = (i) => (order.indexOf(i.cells[2]) + 5) % 5;
+    return this.items.Task.filter((i) => !i.done).sort((a, b) => spot(a) - spot(b));
+  }
+  /** Everything else you asked for or replied to. The store puts the newest change first. */
+  get withTeam() { return ['Out', 'Draft', 'In'].flatMap((t) => this.items[t].toReversed()).filter((i) => !i.needsYou); }
+  get needs() { return this.forYou.length; }
+  copy() {
+    const s = new Snapshot();
+    for (const t of TABS) s.items[t] = this.items[t].map((i) => new Item(i.tab, i.col, [...i.cells]));
+    return Object.assign(s, { hall: this.hall, bros: this.bros, bin: this.bin, custom: this.custom, book: this.book });
+  }
+
+  // How a change looks before the sheet has it. Doing it twice is harmless.
+  change(item, edit) { const i = this.items[item.tab].find((x) => x.id === item.id); if (i) edit(i); }
+  said(item, words) { this.change(item, (i) => { i.cells[i.cells.length - 1] = words; }); }
+  remove(item) { this.items[item.tab] = this.items[item.tab].filter((i) => i.id !== item.id); }
+  ask(text) {
+    const used = new Set(this.items.Out.map((i) => i.col));
+    let col = FIRST;
+    while (used.has(col)) col += 1;
+    this.items.Out = [...this.items.Out, new Item('Out', col, [text, '', ''])].sort((a, b) => a.col - b.col);
+  }
+}
+
+// MARK: every Soba action
+
+/**
+ * Each write reads the boxes first and stops if someone changed them.
+ * `backend` is where the boxes live: Google Sheets, or made-up data. It can read(areas), write(area, values),
+ * clear(area) and append(area, row). Words are stored just as typed, so “=1+1” never becomes a formula.
+ * For the Freezer it also tells about() the tabs, and can do many things in one step with change(requests).
+ */
+export class Soba {
+  /** An older sheet may not have the newest tabs yet. Then everything else still opens. After ten minutes it looks for them again. */
+  #newest = ['Custom', 'Book'];
+  #missing = 0;
+  /** What was on its way when the connection dropped. Did it land after all? Then a second try doesn't save it twice. */
+  #tried = new Map();
+  constructor(backend, clock = () => new Date()) { this.backend = backend; this.clock = clock; }
+
+  async load() {
+    const names = [...TABS, 'Hall', 'Role', 'Bin'], read = (tabs) => this.backend.read(tabs.map((tab) => ({ tab })));
+    if (this.#missing && this.clock() - this.#missing > 600000) { this.#newest = ['Custom', 'Book']; this.#missing = 0; }
+    let grids;
+    while (!grids) {
+      try { grids = await read([...names, ...this.#newest]); }
+      catch (e) { if (!this.#newest.includes(e.noTab)) throw e; this.#newest = this.#newest.filter((t) => t !== e.noTab); this.#missing = this.clock().getTime(); }
+    }
+    if (grids.length !== names.length + this.#newest.length) throw new SobaError(say('The sheet looks different today. Please try again.'));
+    const extra = (tab) => (this.#newest.includes(tab) ? grids[names.length + this.#newest.indexOf(tab)] : []);
+    const s = new Snapshot(), [hall, role, bin] = grids.slice(TABS.length), custom = extra('Custom'), book = extra('Book');
+    TABS.forEach((tab, i) => {
+      inPlace(tab, grids[i].map((_, y) => at(grids[i], y + 1, 2)).slice(FIRST - 1));
+      for (let col = FIRST; col <= width(grids[i]); col += 1) {
+        const cells = FIELDS[tab].map((_, n) => at(grids[i], 3 + n, col));
+        if (cells.some(filled)) s.items[tab].push(new Item(tab, col, cells));
+      }
+    });
+    hall.forEach((_, i) => {
+      const [time, from, to, text] = [2, 3, 4, 5].map((c) => at(hall, i + 1, c));
+      if (i > 2 && [time, from, to, text].some(filled)) s.hall.push({ row: i + 1, time, from, to, text });
+    });
+    for (let c = FIRST; c <= width(role); c += 1) if (filled(at(role, 2, c))) s.bros.push({ name: at(role, 2, c), role: at(role, 3, c), now: at(role, 4, c) });
+    bin.forEach((_, i) => { if (i > 0 && (filled(at(bin, i + 1, 1)) || filled(at(bin, i + 1, 2)))) s.bin.push(new Binned(i + 1, at(bin, i + 1, 1), at(bin, i + 1, 2))); });
+    custom.forEach((_, i) => { if (i > 0 && filled(at(custom, i + 1, 2))) s.custom.push({ row: i + 1, time: at(custom, i + 1, 1), text: at(custom, i + 1, 2) }); });
+    book.forEach((_, i) => {
+      const [chapter, title, text, from] = [1, 2, 3, 4].map((c) => at(book, i + 1, c).trim());
+      if (i > 0 && (title || text)) s.book.push({ row: i + 1, chapter: chapter || say('More'), title: title || chapter || say('A page'), text, from });
+    });
+    return s;
+  }
+
+  async ask(text) {
+    text = need(text, say('Write your request first.'));
+    const [grid] = await this.backend.read([{ tab: 'Out' }]);
+    inPlace('Out', grid.map((_, y) => at(grid, y + 1, 2)).slice(FIRST - 1));
+    let col = FIRST;
+    while (FIELDS.Out.some((_, n) => filled(at(grid, 3 + n, col)))) {
+      if (this.#tried.has(text) && at(grid, 3, col) === text) { this.#tried.delete(text); return text; }
+      col += 1;
+    }
+    this.#tried.set(text, true);
+    await this.#put({ tab: 'Out', row: 3, col }, text);
+    this.#tried.delete(text);
+    return text;
+  }
+  /** Writes your reply, or changes the one that's there. */
+  async reply(item, text) {
+    text = need(text, say('Write your reply first.'));
+    if (item.tab === 'Task') throw new SobaError(say('You can’t reply there.'));
+    if (item.sending) throw new SobaError(say('The team may be sending it already.'));
+    if (item.tab === 'Draft' && saysSend(text) && !filled(item.cells[1])) throw new SobaError(NO_NAME);
+    await this.#same(item);
+    await this.#put({ tab: item.tab, row: 2 + FIELDS[item.tab].length, col: item.col }, text);
+  }
+  /** Your own request can change until the team has answered it. */
+  async rewrite(item, text) {
+    text = need(text, say('Write your request first.'));
+    if (item.tab !== 'Out' || item.answered) throw new SobaError(say('The team has answered this already. Send a reply instead.'));
+    await this.#same(item);
+    await this.#put({ tab: 'Out', row: 3, col: item.col }, text);
+  }
+  async setTask(item, { status, priority }) {
+    await this.#same(item);
+    if (status !== undefined) await this.#put({ tab: 'Task', row: 5, col: item.col }, status);
+    if (priority !== undefined) await this.#put({ tab: 'Task', row: 4, col: item.col }, priority);
+  }
+  /** Save a copy, check the copy, and only then clear the column. */
+  async moveToBin(item) {
+    await this.#same(item);
+    const copy = [item.tab, ...FIELDS[item.tab].map((f, i) => `${f}: ${filled(item.cells[i]) ? item.cells[i] : '(blank)'}`)].join(' | ');
+    const key = `${item.col} ${copy}`, before = this.#tried.get(key), row = before ?? [stamp(this.clock()), copy];
+    this.#tried.set(key, row);
+    await this.#add('Bin', 1, 2, row, !!before);
+    await afterSaving(async () => {
+      await this.#same(item);
+      await this.backend.clear(boxes(item));
+    });
+    this.#tried.delete(key);
+  }
+
+  /**
+   * Puts the older rows of Hall or Bin in the Freezer, a hidden tab in the same sheet. Gives how many went there.
+   * Google does a step completely or not at all. So no row is ever lost or there twice, and what a helper writes at that moment stays where it is.
+   */
+  async freeze(tab) {
+    let moved = 0;
+    for (let limit = FULL, left = 5; ;) {
+      const step = await this.#oldRows(tab, limit);
+      if (!step) return moved;
+      try { await this.backend.change(step.changes); }
+      catch (e) {
+        if (e.taken && left > 1) { left -= 1; continue; } // Another phone was faster. So look again at what's left to do.
+        if (e.odd) throw new SobaError(moved ? say('Google stopped in the middle. {n} old ones are in the Freezer, and the others are still here. Nothing got lost.', { n: count(moved) }) : say('Google didn’t want to move them. Everything is still where it was.'));
+        if (!e.maybeSaved) throw e;
+        // The answer got lost on its way. The mark says if Google did it.
+        const { marks } = await this.backend.about().catch(() => { throw unsure(); });
+        if (!marks.some((m) => m.id === step.id && m.value === step.mine)) throw unsure();
+      }
+      moved += step.count;
+      if (step.last) return moved; // What came in since then stays.
+      limit = STAY;
+    }
+  }
+  /** Everything Google needs for one step, or null when there's nothing to do. It reads the marks first, then the rows. Did someone move rows in between? Then our number is taken, and nothing happens. */
+  async #oldRows(tab, limit) {
+    const { first, col, cols, moves } = LONG[tab], { tabs, marks } = await this.backend.about(), here = tabs[tab], freezer = tabs.Freezer;
+    if (!here || !freezer) throw new SobaError(say('Your sheet has no Freezer tab, so nothing moved.'));
+    const [grid, [head = []], rules = []] = await this.backend.read([{ tab }, { tab: 'Freezer', row: 1, col: 1, rows: 1, cols: Math.min(freezer.cols, FREEZER.length) }, ...(tabs.Soba ? [{ tab: 'Soba' }] : [])]);
+    if (FREEZER.some((name, i) => (i < 4 || filled(head[i])) && !has(head[i] ?? '', name))) throw new SobaError(say('The Freezer tab looks different than Soba knows it, so nothing moved.'));
+    // House rules from before the Freezer let a helper clear old rows by their number. If rows move in between, it clears the wrong ones.
+    if (!rules.some((_, y) => has(at(rules, y + 1, 2), 'Freezer'))) throw new SobaError(say('The house rules in your Soba tab don’t know the Freezer yet, so nothing moved.'));
+    if (!has(at(grid, first - 1, col), 'When')) throw new SobaError(say('The top of {tab} looks different than Soba knows it, so nothing moved.', { tab }));
+    const inside = (x) => x >= col - 1 && x < col - 1 + cols, full = grid.flatMap((r, y) => (y + 1 >= first && r.some((v, x) => inside(x) && filled(v)) ? [y + 1] : []));
+    if (full.length <= limit) return null;
+    const rows = Math.min(full.at(-STAY) - first, STEP), end = first + rows;
+    const beside = grid.slice(first - 1, end - 1).findIndex((r) => r.some((v, x) => !inside(x) && filled(v)));
+    if (beside >= 0) throw new SobaError(say('There are words next to row {row} in {tab}. Nothing moved, so they don’t get lost. Put them in another place, then try again.', { row: first + beside, tab }));
+    // Did a helper fill an empty row between old ones? Then a new message sits up there. It's new when it's later than the middle of the rows that stay. A date after tomorrow is a slip of the pen.
+    const day = (y) => /^\d{4}-\d\d-\d\d/.exec(at(grid, y, col))?.[0] ?? '', stay = full.filter((y) => y >= end).map(day).filter(Boolean).sort(), middle = stay[stay.length >> 1], tomorrow = stamp(new Date(+this.clock() + 864e5)).slice(0, 10);
+    const fresh = full.find((y) => y < end && day(y) > middle && day(y) <= tomorrow);
+    if (fresh) throw new SobaError(say('Row {row} in {tab} is still new. Nothing moved, so you don’t miss it. Try again in a few days.', { row: fresh, tab }));
+
+    const id = Math.max(MARK, ...marks.map((m) => m.id).filter((n) => n > MARK && n < MARK + 1000000)) + 1, mine = `${tab} ${first}-${end - 1} ${Math.random().toString(36).slice(2)}`;
+    const spot = (sheetId, row, column) => ({ sheetId, rowIndex: row - 1, columnIndex: column - 1 }), lines = (sheetId, from, to) => ({ sheetId, dimension: 'ROWS', startIndex: from - 1, endIndex: to - 1 });
+    const part = (sheetId, from, to, column, n) => ({ sheetId, startRowIndex: from - 1, endRowIndex: to - 1, startColumnIndex: column - 1, endColumnIndex: column - 1 + n });
+    const box = (words) => ({ userEnteredValue: { stringValue: words } }), fields = 'userEnteredValue';
+    return { id, mine, last: rows < STEP, count: full.filter((y) => y < end).length, changes: [
+      { createDeveloperMetadata: { developerMetadata: { metadataId: id, metadataKey: 'soba.freezer', metadataValue: mine, location: { spreadsheet: true }, visibility: 'DOCUMENT' } } },
+      // An older Freezer has no columns yet for who wrote to whom.
+      ...(tab === 'Hall' && !(filled(head[4]) && filled(head[5])) ? [
+        ...(freezer.cols < FREEZER.length ? [{ appendDimension: { sheetId: freezer.id, dimension: 'COLUMNS', length: FREEZER.length - freezer.cols } }] : []),
+        { copyPaste: { source: part(freezer.id, 1, 2, 4, 1), destination: part(freezer.id, 1, 2, 5, 2), pasteType: 'PASTE_FORMAT' } },
+        { updateCells: { start: spot(freezer.id, 1, 5), rows: [{ values: [box('👋  From'), box('💌  To')] }], fields } }] : []),
+      // The newest move is always on top.
+      { insertDimension: { range: lines(freezer.id, 2, 2 + rows), inheritFromBefore: false } },
+      ...moves.map(([from, n, to]) => ({ cutPaste: { source: part(here.id, first, end, from, n), destination: spot(freezer.id, 2, to), pasteType: 'PASTE_NORMAL' } })),
+      { repeatCell: { range: part(freezer.id, 2, 2 + rows, 3, 1), cell: box(stamp(this.clock())), fields } },
+      { updateCells: { start: spot(freezer.id, 2, 4), rows: Array.from({ length: rows }, (_, i) => ({ values: [box(`${tab} ${first + i}`)] })), fields } },
+      // The empty rows go, and the same number comes back at the end. So the tab stays as long as it was, with the same look.
+      { deleteDimension: { range: lines(here.id, first, end) } }, { appendDimension: { sheetId: here.id, dimension: 'ROWS', length: rows } },
+    ] };
+  }
+
+  async #same(item) {
+    const [now, labels] = await this.backend.read([boxes(item), { tab: item.tab, row: FIRST, col: 2, rows: 8, cols: 1 }]);
+    inPlace(item.tab, labels.map((_, y) => at(labels, y + 1, 1)));
+    if (item.cells.some((c, i) => at(now, i + 1, 1) !== c)) throw changed();
+  }
+  /** Writes only into an empty box or the one we just checked, then reads it back. */
+  async #put(place, text) {
+    const spot = { ...place, rows: 1, cols: 1 };
+    await saving(() => this.backend.write(spot, [[text]]));
+    await afterSaving(() => this.#check(spot, [text]));
+  }
+  /** Adds a whole row in one step, so a helper writing at the same moment gets a different row. A second try first looks if the row is there already. */
+  async #add(tab, col, first, row, again) {
+    const [grid] = await this.backend.read([{ tab }]);
+    if (again && grid.some((_, y) => row.every((v, i) => at(grid, y + 1, col + i) === v))) return;
+    let last = Math.max(grid.length, first - 1);
+    while (last >= first && !row.some((_, i) => filled(at(grid, last, col + i)))) last -= 1;
+    const spot = await saving(() => this.backend.append({ tab, row: last, col, rows: 1, cols: row.length }, row));
+    await afterSaving(async () => {
+      const right = spot?.tab === tab && spot.col === col && spot.row > last, ours = (words, y, x) => row.every((v, i) => at(words, y, x + i) === v);
+      if (right && ours((await this.backend.read([spot]))[0], 1, 1)) return;
+      // Another phone can move old rows in this very second, and then ours sits higher up. So look for it in the whole tab first.
+      const [now] = await this.backend.read([{ tab }]);
+      if (!now.some((_, y) => ours(now, y + 1, col))) throw new SobaError(right ? say('The sheet shows something else in that box. Take another look.') : say('That landed in an odd place. Please check the sheet.'), { changed: true });
+    });
+  }
+  async #check(spot, row) {
+    const [now] = await this.backend.read([spot]);
+    if (row.some((v, i) => at(now, 1, i + 1) !== v)) throw new SobaError(say('The sheet shows something else in that box. Take another look.'), { changed: true });
+  }
+}
+/** Soba finds a box by its row. If the last label sits in another row, someone added or took away one, and your words could land in the wrong box. */
+function inPlace(tab, labels) {
+  const y = labels.findIndex((l) => has(l, FIELDS[tab].at(-1)));
+  if (y >= 0 && y !== FIELDS[tab].length - 1) throw new SobaError(say('The rows in “{tab}” are different now. Soba stops here, so your words don’t land in the wrong box. Please put the rows back the way they were.', { tab }));
+}
+const boxes = (item) => ({ tab: item.tab, row: FIRST, col: item.col, rows: FIELDS[item.tab].length, cols: 1 });
+
+/** A lost answer doesn't mean a lost save. “Try again” is only safe when nothing left the browser. */
+async function saving(work) {
+  try { return await work(); }
+  catch (e) { throw e instanceof SobaError && !e.maybeSaved ? e : unsure(); }
+}
+/** The words are in the sheet already, so any trouble from here means “look first”. */
+async function afterSaving(work) {
+  try { await work(); }
+  catch (e) { throw e.changed ? e : unsure({ signedOut: e.signedOut, keyEnded: e.keyEnded }); }
+}
+function need(text, message) {
+  const t = text.trim().replaceAll('\r\n', '\n');
+  if (!t) throw new SobaError(message);
+  if (split(t).length > 20000) throw new SobaError(say('That’s too long for one box.'));
+  return t;
+}

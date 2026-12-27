@@ -1,0 +1,408 @@
+import SwiftUI
+
+@MainActor @Observable final class Store {
+    /// `starting`: we don't know yet if you're signed in, so the sign-in page must not show.
+    enum Phase { case starting, welcome, open }
+    struct Toast: Equatable { var text: String; var undo = false }
+
+    var phase: Phase = .starting
+    /// What you see: the sheet, plus your changes that are still on their way.
+    private(set) var data: Snapshot?
+    /// The sheet as we last read it.
+    @ObservationIgnored private var real: Snapshot?
+    private(set) var updated: Date?
+    private(set) var saving = false
+    private(set) var refreshing = false
+    private(set) var signingIn = false
+    var problem = ""
+    var toast: Toast?
+    var notice: String?
+    /// Words being typed, kept while you move around the app.
+    /// Not watched: typing must never redraw the screen, or voice typing stops.
+    @ObservationIgnored var words: [String: String] = [:]
+    /// Which version of a question or a draft those words are for.
+    @ObservationIgnored var versions: [String: String] = [:]
+    /// Someone is typing or talking into a box. New data waits until they're done.
+    private(set) var typing = false
+    @ObservationIgnored private var typist: UUID?
+    @ObservationIgnored private var held: Snapshot?
+    @ObservationIgnored private var heldTurn = 0
+    /// Only the newest reading of the sheet counts.
+    @ObservationIgnored private var turn = 0
+    private(set) var isDemo = false
+
+    let auth: GoogleAuth
+    private let sheetID: String
+    private var soba: Soba?
+    /// One thing you did. It shows at once, and is saved in order, one after another.
+    private struct Change {
+        let id = UUID()
+        var text: String
+        var done: String?
+        var show: (inout Snapshot) -> Void
+        var work: (Soba) async throws -> Void
+        var soba: Soba
+        var demo: Bool
+        var visit: Int
+    }
+    @ObservationIgnored private var changes: [Change] = []
+    /// The change you can still undo.
+    @ObservationIgnored private var undoable: Change?
+    @ObservationIgnored private var waiting: Task<Void, Never>?
+    @ObservationIgnored private var line: Task<Bool, Never>?
+    /// Goes up with every sign-in or sign-out, so an old save never touches a new visit.
+    @ObservationIgnored private var visit = 0
+    /// Counters for a small buzz.
+    private(set) var tapped = 0
+    private(set) var saved = 0
+    private(set) var failed = 0
+    private(set) var undone = 0
+    /// Goes up when you tap a note, and Home opens.
+    var homeCalls = 0
+    @ObservationIgnored private var lostOnes: [String] = []
+    @ObservationIgnored private var noteWaits = false
+    /// What was on its way when the app stopped, so a lost Send never goes unnoticed.
+    let memory: UserDefaults
+    private static let unsent = "unsent"
+    private var hiding: Task<Void, Never>?
+    private var away = false
+    /// Your real words, kept safe while you look at the made-up data.
+    private var realWords: [String: String] = [:]
+    var undoTime: Duration = .seconds(5)
+    /// See `Soba.onlyNewest`.
+    var onlyNewest = false
+    /// When the phone first saw the words of a card. See `withTeam`.
+    @ObservationIgnored var times: [String: Date] = [:]
+    /// Words that may stand under an item we couldn't check any more.
+    @ObservationIgnored private var doubts: [Doubt] = []
+
+    init(info: [String: Any] = Bundle.main.infoDictionary ?? [:], memory: UserDefaults = .standard) {
+        self.memory = memory
+        auth = GoogleAuth(clientID: (info["GoogleClientID"] as? String ?? "").trimmed)
+        sheetID = info["SheetID"] as? String ?? ""
+    }
+
+    func start() async {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-demo") {
+            await openDemo()
+            if ProcessInfo.processInfo.arguments.contains("-ring") { // To see how a note looks.
+                await Bell.shared.ask()
+                forgetSeen()
+                if let words = await look(DemoSheet()) { await Bell.shared.ring(words, after: 6) }
+            }
+            return
+        }
+        #endif
+        if auth.ready, auth.signedIn { await openReal() } else if phase == .starting { phase = .welcome }
+    }
+    func open(_ backend: Backend) async {
+        soba = Soba(backend: backend, onlyNewest: onlyNewest); doubts = []
+        visit += 1; saving = false; refreshing = false // A slow reading from before must not keep this page empty.
+        real = nil; data = nil; problem = ""; phase = .open
+        times = isDemo ? [:] : memory.dictionary(forKey: Self.since) as? [String: Date] ?? [:]
+        if lostOnes.isEmpty, let lost = memory.string(forKey: Self.unsent) { lostOnes = [lost] }
+        // Your real words never show up in the made-up data, or before your own sheet is open.
+        noteWaits = !isDemo && !lostOnes.isEmpty
+        await refresh()
+    }
+    private static func lost(_ text: String) -> String {
+        say("This may not be saved:\n\n“\(text)”\n\nPlease check if it’s there. If not, do it again.")
+    }
+    /// The note is only forgotten once you have seen it.
+    func seen() {
+        notice = nil
+        if !isDemo { lostOnes = []; remember() }
+    }
+    /// Writes down what isn't in the sheet yet, in case the phone stops the app.
+    private func remember() {
+        let list = lostOnes + changes.filter { !$0.demo }.map(\.text)
+        if list.isEmpty { memory.removeObject(forKey: Self.unsent) } else { memory.set(list.joined(separator: "\n"), forKey: Self.unsent) }
+    }
+    private func lose(_ c: Change) {
+        guard !c.demo else { return }
+        lostOnes.append(c.text)
+        notice = Self.lost(lostOnes.joined(separator: "\n"))
+    }
+    /// Not saved? Then your words go back into their box at once.
+    func putBack(_ text: String, _ key: String, _ version: String) {
+        words[key] = text; versions[key] = version
+        freeWords()
+    }
+    /// Half words whose box is gone, because someone changed, answered or moved that item. They come back as a note, so they never get stuck.
+    private func freeWords() {
+        guard !isDemo, let real else { return }
+        var boxes: Set<String> = ["ask"]
+        for i in Tab.allCases.flatMap({ real[$0] }) {
+            boxes.insert(i.said.filled ? "edit-reply-\(i.id)" : i.id)
+            if i.tab == .out, !i.answered { boxes.insert("edit-request-\(i.id)") }
+        }
+        for (key, text) in words where versions[key] != nil && !boxes.contains(key) {
+            words[key] = nil; versions[key] = nil
+            if text.filled { giveBack(text) }
+        }
+    }
+    /// You decided already, with a button. So half words in that box may go.
+    func settled(_ item: Item) { words[item.id] = nil; versions[item.id] = nil }
+    /// Words that came back while you were typing the next ones. They get their own note, so nothing is lost.
+    func giveBack(_ words: String) {
+        guard !isDemo, !lostOnes.contains(where: { $0.contains(words.trimmed) }) else { return }
+        lostOnes.append(words.trimmed)
+        notice = Self.lost(lostOnes.joined(separator: "\n")); remember()
+    }
+
+    /// What you sent in the last two minutes. A sheet has no lock: two phones can write into the same box in the same second, and the first words would be gone without a sound.
+    private struct Sent { let id = UUID(); var words: String; var item: Item?; var visit: Int; var turn: Int; var old: Set<Binned>; var until = Date().addingTimeInterval(120) }
+    @ObservationIgnored private var sent: [Sent] = []
+    /// Keeps an eye on a request you just sent. `old` are the words it takes the place of.
+    func watch(_ words: String, instead old: String? = nil) {
+        sent.removeAll { $0.item == nil && $0.words == old?.trimmed }
+        if !isDemo { sent.append(Sent(words: words.trimmed, visit: visit, turn: turn, old: Set(real?.bin ?? []))) }
+    }
+    /// The same for a reply in a gold box.
+    func watch(_ words: String, to item: Item) {
+        sent.removeAll { $0.item?.id == item.id }
+        doubts.removeAll { $0.item.tab == item.tab && $0.item.col == item.col } // You read it again and decided.
+        if !isDemo { sent.append(Sent(words: words.trimmed, item: item, visit: visit, turn: turn, old: Set(real?.bin ?? []))) }
+    }
+    /// Is a request still in Out, or in Bin already? Does a gold box still have your reply, or did a bro clear it? If other words are there, you get a note with yours.
+    /// Only a reading that began after you sent it counts.
+    private func lookForSent(in fresh: Snapshot, from reading: Int) {
+        func flat(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+        sent.removeAll { $0.visit != visit || $0.until < Date() }
+        // An empty gold box means a bro has read it. That's settled, also when the item goes to Bin a moment later.
+        sent.removeAll { s in s.item.map { i in reading > s.turn && fresh[i.tab].contains { $0.id == i.id && !$0.said.filled } } ?? false }
+        let gone = sent.filter { s in
+            guard reading > s.turn else { return false }
+            let mine = flat(s.words), bin = fresh.bin.filter { !s.old.contains($0) } // An older copy of something alike proves nothing.
+            if let item = s.item {
+                if let now = fresh[item.tab].first(where: { $0.id == item.id }) { return flat(now.said) != mine }
+                if fresh[item.tab].contains(where: { $0.col == item.col && flat($0.said) == mine }) { return false }
+                // It went to Bin. Is your reply in its copy? If not, a bro tidied a moment too fast and never saw it.
+                func name(_ i: Item) -> [String] { i.cells.prefix(i.tab == .draft ? 2 : 1).map(flat) }
+                return !bin.contains { b in
+                    b.item.map { $0.tab == item.tab && name($0) == name(item) && flat($0.said).contains(mine) }
+                        ?? (flat(b.text).contains(mine) && name(item).allSatisfy(flat(b.text).contains))
+                }
+            }
+            if fresh[.out].contains(where: { flat($0.cells[0]) == mine }) { return false }
+            // A short “Hi” is inside many old rows, so a copy in Bin has to be this very request. Did a bro save it in another way? Then the words are enough.
+            return !bin.contains { b in b.item.map { $0.tab == .out && flat($0.cells[0]) == mine } ?? flat(b.text).contains(mine) }
+        }
+        guard !gone.isEmpty else { return }
+        sent.removeAll { s in gone.contains { $0.id == s.id } }
+        lostOnes += gone.map { ($0.item == nil ? say("Your request: \($0.words)") : say("Your reply: \($0.words)")) }
+        notice = Self.lost(lostOnes.joined(separator: "\n")); remember()
+    }
+    func openDemo() async {
+        if !isDemo { realWords = words; words = [:] }
+        isDemo = true
+        await open(DemoSheet())
+    }
+    var realSheet: Backend? { auth.ready && auth.signedIn ? GoogleSheets(sheetID: sheetID, auth: auth) : nil }
+    private func openReal() async {
+        isDemo = false
+        Keychain.allowLooks()
+        await open(GoogleSheets(sheetID: sheetID, auth: auth))
+        if phase == .open, data != nil { Bell.shared.clear(); await Bell.shared.ask() }
+    }
+
+    func signIn() async {
+        guard !signingIn else { return }
+        signingIn = true; problem = ""
+        defer { signingIn = false }
+        do { try await auth.signIn(); await openReal() }
+        catch is CancellationError {}
+        catch { problem = Self.words(error) }
+    }
+    func leave() async {
+        let demo = isDemo
+        away = true; defer { away = false } // A save that fails now leaves a note, because this page is about to go.
+        commit() // What you did last still counts.
+        _ = await line?.value
+        // Also when Google closed the page during that last save: signing out means everything goes.
+        if !demo { await auth.signOut(); words = [:]; versions = [:]; forgetSeen(); Bell.shared.stop() }
+        if phase == .open { close() } else { problem = "" }
+    }
+    /// Words you were typing stay, so a new Google sign-in never loses them.
+    private func close() {
+        if isDemo { words = realWords; realWords = [:] }
+        visit += 1; saving = false
+        phase = .welcome; real = nil; data = nil; held = nil; typing = false; typist = nil; soba = nil; toast = nil; isDemo = false
+    }
+
+    func refresh() async {
+        guard let soba, !saving, !refreshing else { return }
+        refreshing = true
+        defer { refreshing = false }
+        await load(soba)
+    }
+    /// The app's own refresh. It stays away while you type or talk.
+    func quietRefresh() async { if !typing { await refresh() } }
+    /// Each box says it for itself, so a page that goes away never stops the box you're in now.
+    func typing(_ on: Bool, by box: UUID) {
+        guard on || typist == box else { return }
+        typist = on ? box : nil
+        typing(on)
+    }
+    /// The keyboard is closed for sure.
+    func stopTyping() { typist = nil; typing(false) }
+    private func typing(_ on: Bool) {
+        guard typing != on else { return }
+        typing = on
+        if !on, let fresh = held { held = nil; real = fresh; draw(); lookForSent(in: fresh, from: heldTurn); freeWords() }
+    }
+    private func draw() {
+        guard var s = real else { return }
+        for c in changes where c.visit == visit { c.show(&s) }
+        if s != data { data = s }
+    }
+    private func load(_ soba: Soba) async {
+        turn += 1
+        let mine = turn
+        do {
+            let fresh = try await soba.load()
+            guard mine == turn, phase == .open else { return }
+            noteTimes(fresh)
+            if typing { held = fresh; heldTurn = mine } else { held = nil; real = fresh; draw(); lookForSent(in: fresh, from: mine); freeWords() }
+            updated = Date(); problem = ""
+            if !doubts.isEmpty, !isDemo { await settleDoubts(soba) }
+            if noteWaits { noteWaits = false; if !lostOnes.isEmpty { notice = Self.lost(lostOnes.joined(separator: "\n")) } }
+        } catch is CancellationError {
+        } catch let e as URLError where e.code == .cancelled {
+        } catch let e as SobaError where e.signedOut { if mine == turn, phase == .open { close(); problem = e.text } }
+        catch { if mine == turn, phase == .open { problem = Self.words(error) } }
+    }
+    /// The connection dropped right after a “send”? As soon as the sheet answers again, we look: is it still the same draft? If not, “send” comes out.
+    private func settleDoubts(_ soba: Soba) async {
+        let list = doubts; doubts = []
+        var out = false
+        for d in list {
+            do { if try await soba.settle(d) { out = true } } catch { doubts.append(d) }
+        }
+        if out { show(SobaError.changed.text, for: 8); await load(soba) }
+    }
+    /// “Show older” in Hall and Bin.
+    func older(_ tab: String) async {
+        guard let soba else { return }
+        await soba.more(tab)
+        await load(soba)
+    }
+
+    /// Shows the change at once and saves it. Returns true when the sheet has it.
+    @discardableResult func save(_ text: String, done: String? = nil, show: @escaping (inout Snapshot) -> Void = { _ in },
+                                 _ work: @escaping (Soba) async throws -> Void) async -> Bool {
+        guard let c = make(text, done, show, work) else { return false }
+        Self.hideKeyboard()
+        commit()
+        changes.append(c); remember(); draw()
+        return await enqueue(c).value
+    }
+
+    /// Shows the change at once, but writes nothing until the Undo time is over.
+    func soon(_ text: String, done: String? = nil, show: @escaping (inout Snapshot) -> Void = { _ in }, _ work: @escaping (Soba) async throws -> Void) {
+        guard let c = make(text, done, show, work) else { return }
+        Self.hideKeyboard()
+        commit() // The one before is decided now.
+        tapped += 1
+        changes.append(c); undoable = c; remember(); draw()
+        hiding?.cancel()
+        toast = Toast(text: text, undo: true)
+        waiting = Task { [undoTime] in
+            try? await Task.sleep(for: undoTime)
+            if !Task.isCancelled { waiting = nil; commit() }
+        }
+    }
+    private func make(_ text: String, _ done: String?, _ show: @escaping (inout Snapshot) -> Void, _ work: @escaping (Soba) async throws -> Void) -> Change? {
+        guard let soba else { return nil }
+        return Change(text: text, done: done, show: show, work: work, soba: soba, demo: isDemo, visit: visit)
+    }
+    /// The Undo time is over: this one goes to the sheet.
+    private func commit() {
+        waiting?.cancel(); waiting = nil
+        guard let c = undoable else { return }
+        undoable = nil
+        if toast?.undo == true { toast = nil }
+        enqueue(c)
+    }
+    @discardableResult private func enqueue(_ c: Change) -> Task<Bool, Never> {
+        let before = line
+        var id = UIBackgroundTaskIdentifier.invalid
+        id = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(id); id = .invalid }
+        if c.visit == visit { saving = true }
+        let mine = Task { () -> Bool in
+            _ = await before?.value
+            let ok = await run(c)
+            if id != .invalid { UIApplication.shared.endBackgroundTask(id); id = .invalid }
+            return ok
+        }
+        line = mine
+        return mine
+    }
+    private func run(_ c: Change) async -> Bool {
+        var trouble: Error?
+        do { try await c.work(c.soba) } catch { trouble = error }
+        changes.removeAll { $0.id == c.id }
+        let here = c.visit == visit
+        if trouble == nil {
+            // The sheet has it now, so it stays, even if the next reading fails.
+            if here {
+                turn += 1
+                if var s = real { c.show(&s); real = s }
+                if var s = held { c.show(&s); held = s }
+                saved += 1
+                if let done = c.done, undoable == nil { show(done) }
+            }
+        } else {
+            if here { draw(); failed += 1; if let d = (trouble as? SobaError)?.doubt { doubts.append(d) } }
+            // The Undo message of the next change stays, so this one asks for a look instead.
+            if away || !here || (undoable != nil && !c.demo) || (trouble as? SobaError)?.signedOut == true { lose(c) }
+            else { show(Self.words(trouble!), for: 8) }
+        }
+        remember()
+        guard here else { return trouble == nil }
+        if let e = trouble as? SobaError, e.signedOut { close(); problem = e.text; return false }
+        // Read the sheet once, after the last change in line. With bad net that can take long, so your words don't wait for it.
+        if trouble == nil || (trouble as? SobaError)?.changed == true {
+            if !busy { await load(c.soba) }
+        } else if !busy { Task { await load(c.soba) } }
+        if c.visit == visit { saving = busy }
+        return trouble == nil
+    }
+    /// Something is in line to be saved, besides the one you can still undo.
+    private var busy: Bool { changes.contains { $0.visit == visit && $0.id != undoable?.id } }
+    func undo() { if stopWaiting() { undone += 1; show(say("Stopped. Nothing changed.")) } }
+    /// Leaving the app ends the Undo time and saves right away, so a Send never gets lost.
+    func wentAway() async {
+        away = true
+        commit()
+        _ = await line?.value
+        if phase == .open, !isDemo { rememberSeen(); Bell.shared.next() }
+    }
+    func cameBack() async {
+        away = false
+        Bell.shared.clear()
+        if phase == .open { await quietRefresh() }
+    }
+    @discardableResult private func stopWaiting() -> Bool {
+        guard let c = undoable else { return false }
+        waiting?.cancel(); waiting = nil; undoable = nil
+        changes.removeAll { $0.id == c.id }
+        remember(); draw()
+        return true
+    }
+
+    func show(_ text: String, for time: Double = 3) {
+        toast = Toast(text: text)
+        hiding?.cancel()
+        hiding = Task { try? await Task.sleep(for: .seconds(time)); if !Task.isCancelled { toast = nil } }
+    }
+    static func hideKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+    static func words(_ e: Error) -> String {
+        if let e = e as? SobaError { return e.text }
+        if e is URLError { return say("No connection right now. Please try again.") }
+        return say("Something didn’t work. Please try again.")
+    }
+}

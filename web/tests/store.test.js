@@ -1,0 +1,535 @@
+// Saving, Undo, lost connections and closing. The same checks as in the iPhone app, and more that try to break it.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DemoSheet } from '../js/demo.js';
+import { SobaError } from '../js/sheet.js';
+import { Store } from '../js/store.js';
+
+const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
+const box = (start = {}) => { const m = new Map(Object.entries(start)); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+const offline = () => { throw new SobaError('No connection right now. Please try again.'); };
+const no = (words, marks) => () => { throw new SobaError(words, marks); };
+
+/** A store on a pretend sheet, opened through a pretend sign-in. */
+async function make({ sheet = new DemoSheet(), memory = box(), undo = 60000, who = ['miso'], pick = 'one' } = {}) {
+  const google = { who: '', ready: true, signedOut: 0, async signIn() { const next = who.length > 1 ? who.shift() : who[0]; if (next instanceof Error) throw next; this.who = next; }, pick: async () => pick, sheet: () => sheet, async signOut() { this.signedOut += 1; this.who = ''; } };
+  const store = new Store({ google, demo: () => new DemoSheet(), memory });
+  store.undoTime = undo;
+  await store.signIn();
+  return { store, sheet, memory, google };
+}
+const draft = (s) => s.data.items.Draft[0];
+
+test('new data waits while you type or talk', async () => {
+  const { store, sheet } = await make();
+  sheet.trouble = () => wait(60);
+  const refresh = store.refresh();
+  await wait(20);
+  store.typing(true);
+  const before = store.data;
+  sheet.set('Out', 4, 4, 'Try Kissa Blue!');
+  await refresh;
+  assert.equal(store.data, before, 'nothing changes under your voice');
+  await store.quietRefresh(); await store.cameBack();
+  assert.equal(store.data, before);
+  store.typing(false);
+  assert.equal(store.data.items.Out[1].cells[1], 'Try Kissa Blue!');
+});
+test('two quick ones are both saved, in order', async () => {
+  const { store, sheet } = await make();
+  sheet.trouble = () => wait(5);
+  const [question, , answer] = store.data.forYou, bin = sheet.tabs.Bin.length;
+  store.quick(question, 'Ok');
+  store.finish(answer); // no waiting in between
+  assert.deepEqual(store.data.forYou.map((i) => i.tab), ['Draft']);
+  assert.equal(await store.ask('Tea?'), true);
+  assert.deepEqual([sheet.get('In', 6, 3), sheet.get('Out', 3, 3), sheet.tabs.Bin.length], ['Ok', 'Tea?', bin + 1], 'the free spot is used after the move to Bin');
+  assert.equal(store.saving, false);
+});
+test('one that fails comes back with all its words', async () => {
+  const { store, sheet, memory } = await make({ undo: 20 });
+  sheet.trouble = offline;
+  const answer = store.data.forYou[2];
+  store.finish(answer);
+  assert.ok(!store.data.forYou.some((i) => i.id === answer.id));
+  await wait(60);
+  assert.ok(store.data.forYou.some((i) => i.id === answer.id));
+  assert.ok(store.toast); assert.equal(store.saving, false);
+  assert.equal(memory.getItem('soba.unsent'), null);
+});
+test('a saved one stays, even if the next reading fails', async () => {
+  const { store, sheet } = await make(), q = store.data.forYou[0];
+  const ok = await store.save('Reply', { show: (s) => s.said(q, 'A') }, async (soba) => { await soba.reply(q, 'A'); sheet.trouble = offline; });
+  assert.ok(ok);
+  assert.equal(store.data.items.In[0].said, 'A');
+});
+test('saving works during a refresh, and an older reading never wins', async () => {
+  const { store, sheet } = await make();
+  sheet.trouble = () => wait(30);
+  const refresh = store.refresh();
+  await wait(10);
+  assert.ok(await store.ask('Noodles?'));
+  await refresh;
+  assert.equal(store.data.items.Out.at(-1).cells[0], 'Noodles?');
+});
+test('a slow reading doesn’t block the next page', async () => {
+  const { store, sheet } = await make();
+  sheet.trouble = () => wait(100);
+  const old = store.refresh();
+  await store.leave();
+  await store.openDemo();
+  assert.ok(store.data && store.isDemo);
+  await old;
+  assert.ok(store.data && store.isDemo, 'the late answer changes nothing');
+});
+test('Undo writes nothing, waiting it out saves', async () => {
+  const { store, sheet } = await make({ undo: 40 }), done = store.data.items.Task[1];
+  store.finish(done);
+  assert.equal(store.data.items.Task.length, 1, 'it goes away at once');
+  store.undo();
+  assert.equal(store.data.items.Task.length, 2, 'and comes back');
+  await wait(90);
+  assert.deepEqual([sheet.writes, store.saving, store.undone], [0, false, 1]);
+  store.finish(done);
+  assert.equal(store.toast.undo, true);
+  await wait(90);
+  assert.deepEqual([sheet.writes, store.data.items.Task.length], [1, 1]);
+  store.undo(); // too late: nothing happens
+  await wait(10);
+  assert.equal(store.data.items.Task.length, 1);
+});
+test('leaving the page saves right away', async () => {
+  const { store, sheet, memory } = await make();
+  store.sendDraft(draft(store), 'Demo Friend');
+  await store.wentAway();
+  assert.deepEqual([sheet.get('Draft', 7, 3), store.saving, store.notice, store.unsaved, memory.getItem('soba.unsent')], ['send', false, null, false, null]);
+});
+test('a closed page tells you next time, and only until you’ve seen it', async () => {
+  const { store, sheet, memory } = await make();
+  store.sendDraft(draft(store), 'Demo Friend');
+  assert.equal(store.unsaved, true);
+  const next = (await make({ sheet, memory })).store;
+  assert.match(next.notice, /Telling the team to send a draft/);
+  assert.ok(!next.notice.includes('Demo Friend'), 'no words from the sheet are kept in the browser');
+  next.seen();
+  assert.equal((await make({ sheet, memory })).store.notice, null);
+  store.undo();
+});
+test('a save that fails while you’re away isn’t forgotten', async () => {
+  const { store, sheet, memory } = await make();
+  sheet.trouble = offline;
+  store.sendDraft(draft(store), 'Demo Friend');
+  await store.wentAway();
+  assert.match(store.notice, /send a draft/);
+  assert.match((await make({ memory })).store.notice, /send a draft/);
+});
+test('your typed words stay with their own sheet, and never show in another one', async () => {
+  const { store, memory } = await make();
+  store.setWord('ask', 'Noodles?');
+  await store.openDemo();
+  assert.equal(store.word('ask'), undefined);
+  store.setWord('ask', 'only for the demo');
+  assert.ok(!memory.getItem('soba.words').includes('demo'));
+  await store.leave();
+  await store.signIn();
+  assert.equal(store.word('ask'), 'Noodles?');
+  assert.deepEqual(store.unsentWords, ['Noodles?']);
+  store.google.pick = async () => 'two';
+  await store.signIn({ another: true });
+  assert.equal(store.word('ask'), undefined);
+  assert.deepEqual(store.unsentWords, ['Noodles?'], 'signing out still warns you about them');
+});
+test('looking at the made-up data never eats a note that still waits for you', async () => {
+  const { sheet, memory, store } = await make();
+  sheet.trouble = offline;
+  store.quick(store.data.forYou[0], 'Blue bowl');
+  await store.wentAway();
+  const next = new Store({ google: { who: '', signOut() {}, ready: true, async signIn() { this.who = 'miso'; }, pick: async () => 'one', sheet: () => new DemoSheet() }, demo: () => new DemoSheet(), memory });
+  await next.openDemo(); next.undoTime = 5;
+  assert.equal(next.notice, null);
+  await next.ask('Only a try'); next.finish(next.data.forYou[0]); await wait(20); next.seen();
+  await next.leave();
+  await next.signIn();
+  assert.match(next.notice, /You said “Blue bowl”/);
+});
+test('a helper was faster than you: your reply comes back as a note, not in a box that may be gone', async () => {
+  for (const change of [(s) => s.set('In', 3, 3, 'Which bowl?'), (s) => { for (const row of [3, 4, 5]) s.set('In', row, 3, ''); }]) {
+    const { store, sheet, memory } = await make();
+    change(sheet);
+    assert.equal(await store.answer(store.data.items.In[0], 'The blue one'), null);
+    assert.match(store.notice, /Reply: The blue one/);
+    assert.ok(memory.getItem('soba.unsent').includes('The blue one'), 'also when you close the page now');
+    assert.equal(sheet.get('In', 6, 3), '');
+  }
+});
+test('half a reply comes back as a note when its question is gone, also with no page open', async () => {
+  const { store, sheet } = await make(), item = store.data.items.In[0];
+  store.setWord(item.box(), 'The blue');
+  sheet.set('In', 4, 3, 'The upload needs a picture soon.');
+  await store.refresh();
+  assert.deepEqual([store.notice, store.word(item.box())], [null, 'The blue'], 'still the same question, so it waits in its box');
+  sheet.set('In', 3, 3, 'Which bowl?');
+  await store.refresh();
+  assert.match(store.notice, /“The blue”/);
+  assert.deepEqual([store.word(item.box()), store.unsentWords], [undefined, []]);
+});
+test('after a failed save your words are back at once, also when the next reading takes long', async () => {
+  const { store, sheet } = await make();
+  let reads = 0, go;
+  const long = new Promise((ok) => { go = ok; });
+  sheet.trouble = (what) => { if (what === 'write') offline(); reads += 1; return reads > 1 ? long : null; };
+  assert.equal(await Promise.race([store.ask('Tea?'), wait(1000).then(() => 'too late')]), false);
+  assert.match(store.toast.text, /No connection/);
+  go(); await wait(5);
+  assert.ok(store.data);
+});
+test('two tabs of one person never eat each other’s words, notes or sheet', async () => {
+  const memory = box(), a = (await make({ memory })).store, b = (await make({ memory })).store, inside = (key) => memory.getItem(key) ?? '';
+  a.setWord('ask', 'half a thought'); a.keep('a note from the first tab');
+  b.setWord('In-3-x', 'something else'); b.setWord('In-3-x', ''); b.setWord('ask', '');
+  await b.ask('Tea?'); b.keep('one from the second'); b.seen();
+  assert.ok(inside('soba.words').includes('half a thought') && inside('soba.unsent').includes('a note from the first tab'));
+  assert.ok(!inside('soba.unsent').includes('one from the second'));
+  b.google.pick = async () => 'two'; await b.signIn({ another: true });
+  assert.deepEqual([a.sheetID, b.sheetID], ['one', 'two'], 'each tab stays with its own sheet');
+  a.setWord('ask', 'a longer thought');
+  assert.equal(Object.keys(JSON.parse(inside('soba.words'))).find((k) => k.endsWith(' two')), undefined);
+  await b.leave(); await a.elsewhere(true);
+  assert.deepEqual([memory.m.size, a.phase, a.google.signedOut], [0, 'welcome', 1], 'signing out counts for both');
+});
+for (const where of ['the welcome page', 'the made-up data', 'your sheet']) {
+  test(`an old tab on ${where} never brings back a closed note or words from before you signed out`, async () => {
+    for (const hears of [true, false]) { // A sleeping tab may never hear what the other one did.
+      const memory = box(), google = (pick = 'one') => ({ who: '', ready: true, async signIn() { this.who = 'miso'; }, pick: async () => pick, sheet: () => new DemoSheet(), signOut() { this.who = ''; } });
+      const a = (await make({ memory })).store;
+      a.setWord('ask', 'half a thought'); a.keep('a lost note');
+      const old = new Store({ google: google(), demo: () => new DemoSheet(), memory });
+      if (where === 'the made-up data') await old.openDemo();
+      if (where === 'your sheet') { await old.signIn(); assert.match(old.notice, /a lost note/); }
+      a.seen(); if (hears) old.sync();
+      if (hears) assert.equal(old.notice, null, 'closed there, closed here');
+      await a.leave(); if (hears) await old.elsewhere(true);
+      if (where === 'the made-up data') { old.soon('Moving to Bin…', {}, () => {}); await old.leave(); }
+      await old.cameBack(); await old.wentAway();
+      assert.equal(memory.m.size, 0, `nothing is written again: ${[...memory.m]}`);
+      await old.signIn();
+      assert.deepEqual([old.word('ask'), old.notice, old.unsentWords], [undefined, null, []]);
+      assert.ok(![...memory.m.values()].join().match(/half a thought|a lost note/));
+    }
+  });
+}
+test('a sleeping tab closes, also when someone else signed in since, and leaves their things alone', async () => {
+  for (const wakes of ['a late message', 'coming back', 'its next look']) {
+    const memory = box(), old = (await make({ memory })).store, next = (await make({ memory, who: ['yuzu'] })).store;
+    old.setWord('ask', 'half a thought'); old.keep('a lost note');
+    await next.leave(); // Taro signs out in the second tab, and Yuzu signs in there. The first tab sleeps and hears nothing.
+    next.google.signIn = async () => { next.google.who = 'yuzu'; }; await next.signIn();
+    next.setWord('ask', 'Yuzu’s own words'); next.keep('Yuzu’s own note');
+    const before = JSON.stringify([...memory.m]);
+    old.setWord('ask', 'late words'); old.keep('a late note');
+    assert.equal(JSON.stringify([...memory.m]), before, 'an old tab writes nothing any more');
+    if (wakes === 'a late message') await old.elsewhere(true);
+    if (wakes === 'coming back') await old.cameBack();
+    if (wakes === 'its next look') await old.quietRefresh();
+    assert.deepEqual([old.phase, old.data, old.word('ask'), old.google.signedOut], ['welcome', null, undefined, 1], wakes);
+    old.setWord('ask', 'later words'); old.seen(); await old.wentAway();
+    assert.equal(JSON.stringify([...memory.m]), before, 'Yuzu’s things stay as they are');
+    assert.deepEqual([next.phase, next.word('ask')], ['open', 'Yuzu’s own words']);
+    await next.elsewhere(true); assert.equal(next.phase, 'open', 'news from before Yuzu’s sign-in doesn’t close anything');
+  }
+});
+test('two tabs, other words in the same box: sending the ones never loses the others', async () => {
+  const memory = box(), a = (await make({ memory })).store, b = (await make({ memory })).store, inside = () => memory.getItem('soba.words') ?? '';
+  a.setWord('ask', 'Plan my Sunday'); await b.elsewhere();
+  b.setWord('ask', 'Buy eggs'); await a.elsewhere(); assert.equal(a.word('ask'), 'Plan my Sunday');
+  b.setWord('ask', ''); await a.elsewhere();
+  assert.equal(a.word('ask'), 'Plan my Sunday', 'the second tab sent only its own words');
+  assert.ok(inside().includes('Plan my Sunday'), 'and a closed page doesn’t lose them either');
+  // The same words, or the first half of them? Then they are sent, in both tabs.
+  const c = (await make({ memory })).store; c.setWord('ask', 'Plan my Sunday, with cake'); await a.elsewhere();
+  c.setWord('ask', ''); await a.elsewhere();
+  assert.deepEqual([a.word('ask'), inside()], [undefined, '']);
+});
+test('signing out shows you the notes from your other tab, too, and then they’re gone in both', async () => {
+  const memory = box(), a = (await make({ memory })).store, b = (await make({ memory })).store;
+  b.keep('only the other tab knew'); assert.match(b.notice, /only the other tab knew/); assert.equal(a.notice, null);
+  await a.leave(); await b.elsewhere(true); b.sync();
+  assert.match(a.notice, /only the other tab knew/); assert.deepEqual([b.notice, memory.m.size], [null, 0]);
+  a.seen(); assert.deepEqual([a.notice, memory.m.size], [null, 0]);
+});
+test('a full memory never makes a note go away', async () => {
+  const memory = { ...box(), setItem() { throw new Error('full'); } }, { store } = await make({ memory });
+  store.keep('only in this tab'); store.sync(); await store.refresh(); store.keep('and one more'); await store.cameBack();
+  assert.match(store.notice, /only in this tab\nand one more/);
+  store.setWord('ask', 'half a thought'); store.sync(); assert.equal(store.word('ask'), 'half a thought');
+});
+test('two people in one browser never see each other’s words, also in the same sheet', async () => {
+  const { store, sheet, memory, google } = await make({ who: ['miso', 'yuzu', 'miso'] });
+  store.setWord('ask', 'A secret party');
+  sheet.trouble = offline;
+  store.quick(store.data.forYou[0], 'Blue bowl');
+  await store.wentAway(); sheet.trouble = null; await store.cameBack();
+  assert.match(store.notice, /Blue bowl/);
+  await store.goOn();
+  assert.deepEqual([google.who, store.notice, store.word('ask'), store.unsentWords], ['yuzu', null, undefined, []]);
+  store.seen();
+  assert.ok(!memory.getItem('soba.words').includes('miso'), 'only a number, never who it is');
+  await store.goOn();
+  assert.deepEqual([google.who, store.word('ask')], ['miso', 'A secret party']);
+  assert.match(store.notice, /Blue bowl/);
+});
+test('an old reply you only opened isn’t “unsent”', async () => {
+  const { store } = await make();
+  store.setWord('edit', ' Water the plants ');
+  assert.deepEqual(store.unsentWords, []);
+});
+test('signing out leaves nothing behind', async () => {
+  const { store, memory, google, sheet } = await make();
+  store.setWord('ask', 'half a thought');
+  sheet.trouble = offline;
+  store.sendDraft(draft(store), 'Demo Friend');
+  await store.leave();
+  assert.match(store.notice, /send a draft/, 'you still see it now');
+  assert.deepEqual([[...memory.m.keys()], store.phase, store.data, google.signedOut, store.sheetID, store.unsentWords], [[], 'welcome', null, 1, '', []], 'but the next person never does');
+});
+test('signed out means gone, also when the last save goes wrong or something comes back late', async () => {
+  const { store, sheet, memory, google } = await make();
+  store.setWord('ask', 'half a thought');
+  store.quick(store.data.forYou[0], 'Blue bowl');
+  sheet.trouble = no('Not shared', { wrongSheet: true, notShared: true });
+  await Promise.all([store.leave(), store.leave()]);
+  assert.match(store.notice, /Blue bowl/, 'you still see it now');
+  store.setWord('ask', 'late words');
+  assert.deepEqual([[...memory.m.keys()], store.phase, store.problem, google.signedOut, store.word('ask')], [[], 'welcome', '', 1, undefined]);
+});
+test('signing out waits for the last save', async () => {
+  const { store, sheet } = await make();
+  sheet.trouble = () => wait(10);
+  store.quick(store.data.forYou[0], 'Blue bowl');
+  await store.leave();
+  assert.equal(sheet.get('In', 6, 3), 'Blue bowl');
+  assert.equal(store.notice, null);
+});
+test('when sharing stops, the sheet goes away and your own words stay', async () => {
+  const { store, sheet, memory } = await make();
+  store.setWord('new', 'half a thought');
+  sheet.trouble = no('Not shared', { wrongSheet: true, notShared: true });
+  assert.equal(await store.ask('Tea?'), null, 'a note has them');
+  assert.deepEqual([store.phase, store.data, store.problem], ['welcome', null, 'Not shared\n\nThe words you typed are still here.']);
+  assert.match(store.notice, /Your request: Tea\?/, 'what you sent never gets lost silently');
+  assert.ok(memory.getItem('soba.words').includes('half a thought'));
+});
+test('an unclear no only hides the sheet, and nothing is sent later', async () => {
+  const { store, sheet } = await make({ undo: 40 });
+  store.quick(store.data.forYou[0], 'Blue bowl');
+  sheet.trouble = no('Not sure', { unclear: true });
+  await store.refresh();
+  assert.deepEqual([store.phase, store.data, store.toast, store.problem], ['open', null, null, 'Not sure']);
+  assert.match(store.notice, /Blue bowl/, 'what waited gets a note');
+  sheet.trouble = null;
+  await wait(90);
+  await store.refresh();
+  assert.ok(store.data, 'it comes back when Google says yes');
+  assert.equal(sheet.get('In', 6, 3), '', 'and nothing was sent');
+});
+test('a wrong sheet brings you back, a bad net doesn’t', async () => {
+  const sheet = new DemoSheet(), broken = no('Not found', { wrongSheet: true, unclear: true });
+  sheet.trouble = broken;
+  const { store } = await make({ sheet });
+  assert.deepEqual([store.phase, store.problem], ['welcome', 'Not found']);
+  sheet.trouble = offline;
+  await store.signIn();
+  assert.deepEqual([store.phase, store.data], ['open', null]);
+  sheet.trouble = null;
+  await store.refresh();
+  assert.ok(store.data);
+  sheet.trouble = no('A tab is missing', { wrongSheet: true });
+  await store.refresh();
+  assert.ok(store.data, 'you keep reading what you have');
+});
+test('“slow down” and a bad net keep everything open', async () => {
+  const { store, sheet } = await make();
+  for (const trouble of [offline, no('Google needs a short break. Try again in a minute.')]) {
+    sheet.trouble = trouble;
+    await store.refresh();
+    assert.ok(store.data && store.problem && store.phase === 'open');
+    sheet.trouble = null;
+    await store.refresh();
+    assert.equal(store.problem, '');
+  }
+});
+test('each “slow down” makes the page wait longer, and one good reading ends that', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const { store, sheet } = await make();
+  let looks = 0;
+  /** Looks every 30 seconds for `minutes`, the way the page does, and counts what really goes to Google. */
+  const watch = async (minutes) => { looks = 0; for (let s = 0; s < minutes * 60; s += 30) { t.mock.timers.tick(30_000); await store.quietRefresh(); } return looks; };
+  const calm = () => { looks += 1; };
+  sheet.trouble = calm;
+  assert.equal(await watch(10), 20, 'every 30 seconds');
+  sheet.trouble = () => { calm(); no('Google needs a short break. Try again in a minute.', { slowDown: true })(); };
+  const first = await watch(10), later = await watch(60);
+  assert.ok(first <= 5, `${first} times in the first 10 minutes`);
+  assert.ok(later >= 5 && later <= 8, `${later} times in the next hour`);
+  assert.ok(store.data && store.problem, 'everything stays open');
+  sheet.trouble = calm;
+  looks = 0; await store.refresh();
+  assert.equal(looks, 1, '“Try again” always looks right away');
+  assert.equal(await watch(10), 20, 'and then all is normal again');
+});
+test('when Google’s hour is over, one tap goes on. Nothing is sent by itself', async () => {
+  const { store, sheet } = await make({ undo: 10 });
+  sheet.trouble = no('Google wants to know it’s you.', { keyEnded: true });
+  assert.equal(await store.ask('Tea?'), false, 'the words go back to their box');
+  assert.deepEqual([store.paused, store.phase, !!store.data, store.saving, store.notice], [true, 'open', true, false, null]);
+  const reads = sheet.writes;
+  sheet.trouble = null;
+  await store.refresh();
+  assert.equal(store.paused, true, 'it waits for your tap');
+  await store.goOn();
+  assert.deepEqual([store.paused, store.problem, sheet.writes], [false, '', reads]);
+  assert.ok(!store.data.items.Out.some((i) => i.cells[0] === 'Tea?'), 'you send it again yourself');
+});
+test('if someone else signs in after the hour, nothing of the first person is shown or sent', async () => {
+  const { store, sheet } = await make({ who: ['miso', 'taro'] });
+  store.quick(store.data.forYou[0], 'Blue bowl');
+  sheet.trouble = no('over', { keyEnded: true });
+  await store.refresh();
+  assert.equal(store.paused, true);
+  sheet.trouble = null;
+  await store.goOn();
+  assert.equal(store.google.who, 'taro');
+  assert.deepEqual([sheet.get('In', 6, 3), store.notice], ['', null], 'the note waits for the first person');
+});
+test('closing Google’s window changes nothing', async () => {
+  const stop = Object.assign(new SobaError('You closed Google’s window.'), { cancelled: true });
+  const { store } = await make({ who: [stop] });
+  assert.deepEqual([store.phase, store.problem, store.signingIn, store.sheetID], ['welcome', '', false, '']);
+  const { store: next } = await make({ pick: null });
+  assert.deepEqual([next.phase, next.sheetID, next.signingIn], ['welcome', '', false]);
+});
+test('words that failed while you type the next ones get a note', async () => {
+  const { store } = await make();
+  store.keep('Noodles?');
+  assert.match(store.notice, /Noodles\?/);
+  store.seen();
+  assert.equal(store.notice, null);
+});
+test('Undo of the second one doesn’t touch the first', async () => {
+  const { store, sheet } = await make();
+  sheet.trouble = () => wait(10);
+  const [q, d] = store.data.forYou;
+  store.quick(q, 'Blue bowl');
+  store.sendDraft(d, 'Demo Friend');
+  store.undo();
+  await wait(120);
+  for (let i = 0; i < 100 && store.saving; i++) await wait(20); // A busy computer needs longer.
+  assert.deepEqual([sheet.get('In', 6, 3), sheet.get('Draft', 7, 3), store.saving], ['Blue bowl', '', false]);
+});
+test('a full memory or a broken one never stops you', async () => {
+  const memory = box({ 'soba.words': '{broken', 'soba.sheet': 'one' });
+  const { store } = await make({ memory });
+  assert.ok(store.data);
+  memory.setItem = () => { throw new Error('QuotaExceededError'); };
+  store.setWord('ask', 'Tea?');
+  assert.equal(store.word('ask'), 'Tea?');
+  assert.equal(await store.ask('Tea?'), true);
+});
+
+// MARK: two pages at once
+
+/** Browsers have this built in: what asks for the same name waits in line. */
+function locks() { let line = Promise.resolve(); return { request: (_, work) => (line = line.then(work, work)) }; }
+/** Two stores on one sheet, with an answer that takes a moment. Two devices don't know what the other one is doing. */
+async function two(devices) {
+  const sheet = new DemoSheet(), { store: a } = await make({ sheet }), { store: b } = await make({ sheet });
+  sheet.trouble = () => wait(Math.random() * 8);
+  Object.defineProperty(navigator, 'locks', { value: devices === 1 ? locks() : undefined, configurable: true });
+  return { sheet, a, b };
+}
+const column = (sheet, tab, row) => (sheet.tabs[tab][row - 1] ?? []).slice(2).filter(Boolean);
+for (const devices of [1, 2]) {
+  const where = devices === 1 ? 'one browser' : 'two devices', words = ['Tea?', 'Cake?'];
+  test(`two pages ask in the same second (${where})`, async () => {
+    let clashes = 0;
+    for (let i = 0; i < 25; i += 1) {
+      const { sheet, a, b } = await two(devices), before = column(sheet, 'Out', 3).length;
+      const said = await Promise.all([a.ask(words[0]), b.ask(words[1])]);
+      await a.refresh(); await b.refresh();
+      const now = column(sheet, 'Out', 3);
+      if (now.length < before + 2) clashes += 1;
+      // Never lost without a word: it's in the sheet, or its page says so.
+      [a, b].forEach((s, n) => assert.ok(now.includes(words[n]) ? said[n] && !s.notice : !said[n] || s.notice.includes(words[n]), `${words[n]}: ${said[n]}, ${s.notice}, ${now}`));
+    }
+    if (devices === 1) assert.equal(clashes, 0, 'both are always saved'); else assert.ok(clashes > 0, 'this check really made them clash');
+  });
+  test(`two pages finish the same item in the same second (${where})`, async () => {
+    for (let i = 0; i < 25; i += 1) {
+      const { sheet, a, b } = await two(devices), bin = sheet.tabs.Bin.length;
+      const find = (s) => s.data.forYou.find((x) => x.tab === 'Out'), title = find(a).cells[0];
+      a.finish(find(a)); b.finish(find(b));
+      await Promise.all([a.wentAway(), b.wentAway()]);
+      const copies = sheet.tabs.Bin.slice(bin).filter((x) => x[1].includes(title)).length;
+      assert.ok(devices === 1 ? copies === 1 : copies >= 1, `${copies} copies in Bin`);
+      assert.ok(!column(sheet, 'Out', 3).includes(title), 'and it’s cleared');
+    }
+  });
+}
+test('someone else answers in the same second: your words come back as a note', async () => {
+  const { store, sheet } = await make(), item = store.data.items.In[0];
+  assert.ok(await store.answer(item, 'The blue one'));
+  await store.refresh();
+  assert.equal(store.notice, null, 'yours is there');
+  sheet.set('In', 6, 3, 'The red one');
+  await store.refresh();
+  assert.match(store.notice, /Reply: The blue one/);
+  store.seen(); await store.refresh();
+  assert.equal(store.notice, null, 'one note is enough');
+});
+test('a reply that a helper has read, or that you changed yourself, is not “lost”', async () => {
+  const { store, sheet } = await make(), reply = () => store.data.items.In[0];
+  await store.answer(reply(), 'The blue one');
+  await store.answer(reply(), 'No, the red one\r\nplease');
+  await store.refresh();
+  assert.equal(store.notice, null, 'you changed it yourself');
+  sheet.set('In', 6, 3, '');
+  await store.refresh();
+  assert.equal(store.notice, null, 'a helper read it and cleared it');
+  sheet.set('In', 6, 3, 'One more thing, from my phone');
+  await store.refresh();
+  assert.equal(store.notice, null, 'and what comes into the empty box later is something new');
+});
+test('only your own request in Bin counts, not the same word somewhere else', async () => {
+  const { store, sheet } = await make();
+  await store.ask('Hi');
+  const mine = store.data.items.Out.find((i) => i.cells[0] === 'Hi');
+  sheet.set('Out', 3, mine.col, 'Something else');
+  sheet.set('Bin', sheet.tabs.Bin.length + 1, 2, 'Out | Your request: Say Hi to Mia | Agent’s answer: Done! | Your reply: (blank)');
+  await store.refresh();
+  assert.match(store.notice, /Your request: Hi/);
+});
+test('a request that a helper moved to Bin right away, or that you changed yourself, is not “lost”', async () => {
+  const { store, sheet } = await make();
+  await store.ask('Two lines,\nplease');
+  const mine = store.data.items.Out.find((i) => i.cells[0].startsWith('Two lines'));
+  sheet.set('Out', 3, mine.col, '');
+  sheet.set('Bin', sheet.tabs.Bin.length + 1, 2, 'Out | Your request: Two lines, please | Agent’s answer: Done! | Your reply: (blank)');
+  await store.refresh();
+  assert.equal(store.notice, null);
+  await store.ask('Tea?');
+  await store.rewrite(store.data.items.Out.find((i) => i.cells[0] === 'Tea?'), 'Green tea?');
+  await store.refresh();
+  assert.equal(store.notice, null);
+});
+test('“With the team”: the newest change comes first, also when you come back, and the browser keeps only codes', async () => {
+  const memory = box(), { store, sheet } = await make({ memory }), list = (s) => s.withTeam.map((i) => i.cells[0]).filter((w) => w.includes('wish'));
+  sheet.set('Out', 3, 9, 'My old wish'); await store.refresh(); await wait(5);
+  sheet.set('Out', 3, 8, 'My new wish'); await store.refresh();
+  assert.deepEqual(list(store), ['My new wish', 'My old wish']);
+  const again = (await make({ memory, sheet })).store;
+  assert.deepEqual(list(again), ['My new wish', 'My old wish'], 'also in a new page');
+  await wait(5); sheet.set('Out', 4, 9, '⏳ I’m on it!\n— Miso'); await again.refresh();
+  assert.deepEqual(list(again), ['My old wish', 'My new wish'], 'a helper wrote something: that is the newest change');
+  assert.ok(memory.m.has('soba.since') && !/wish|on it/.test(memory.m.get('soba.since')));
+  await again.leave(); assert.ok(!memory.m.has('soba.since'), 'signed out means gone');
+});

@@ -1,0 +1,261 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "\nShow less" : {},
+    "\nShow more" : {},
+    "%@ %lld" : {
+      "comment" : "A date like “Dec 26”: month, day. You can turn it around: %2$lld %1$@",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$lld"
+          }
+        }
+      }
+    },
+    "%@ %lld %@" : {
+      "comment" : "A date like “Dec 26 2025”: month, day, year. You can turn it around: %2$lld %1$@ %3$@",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$lld %3$@"
+          }
+        }
+      }
+    },
+    "%@%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@%2$@"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "%lld things for you" : {
+      "comment" : "The big title on Home. It has one line only, so 26 letters or less."
+    },
+    "%lld things for you 🍜" : {},
+    "(no words yet)" : {},
+    "1 thing for you" : {
+      "comment" : "The big title on Home. It has one line only, so 26 letters or less."
+    },
+    "1 thing for you 🍜" : {},
+    "A draft to check" : {},
+    "A message to send?" : {},
+    "A page" : {},
+    "A question for you" : {},
+    "A question for you?" : {},
+    "All" : {},
+    "All clear" : {
+      "comment" : "The big title on Home. It has one line only, so 26 letters or less."
+    },
+    "All done" : {},
+    "All done?" : {},
+    "Ask for a change" : {},
+    "Ask on Home, like “Call me Captain”. Your wishes live in Custom." : {},
+    "Being written" : {},
+    "Bin" : {
+      "comment" : "Where finished things rest. The tab in the sheet is always called Bin."
+    },
+    "Bin is empty." : {},
+    "Book" : {
+      "comment" : "The user's own little library. The tab in the sheet is always called Book."
+    },
+    "Cancel" : {},
+    "Change your reply" : {},
+    "Change your request" : {},
+    "Changes requested ✍️" : {},
+    "Clear" : {},
+    "Close" : {},
+    "Close made-up data" : {},
+    "Close the made-up data?" : {},
+    "Custom" : {
+      "comment" : "The user's own wishes. The tab in the sheet is always called Custom."
+    },
+    "Done" : {},
+    "Done! Moving to Bin…" : {},
+    "Draft" : {},
+    "Drafts" : {},
+    "Edit" : {},
+    "Enjoy your noodles." : {},
+    "Finished things rest in Bin. The little book there turns them into your Book." : {},
+    "Free right now" : {},
+    "Go for it" : {
+      "comment" : "A button. The words go into the sheet as the user’s reply. Never use a word like send, delete or pay here."
+    },
+    "Google Sheets didn’t answer (%lld). Please try again." : {},
+    "Google answered in a new way. Please check the sheet." : {},
+    "Google needs a short break. Try again in a minute." : {},
+    "Google sign-in couldn’t open. Please try again." : {},
+    "Google sign-in didn’t finish. Please try again." : {},
+    "Google sign-in isn’t answering. Please try again." : {},
+    "Google sign-in isn’t set up yet." : {},
+    "Hall" : {
+      "comment" : "The tab where the AIs chat. The tab in the sheet is always called Hall. Keep it short, 14 letters or less: it stands under a small picture at the bottom."
+    },
+    "High" : {},
+    "Home" : {
+      "comment" : "Keep it short, 14 letters or less: it stands under a small picture at the bottom."
+    },
+    "How" : {},
+    "How Soba works" : {},
+    "I read it" : {},
+    "In progress" : {},
+    "It shows on Home. Tap an answer, or write one." : {},
+    "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec" : {
+      "comment" : "Twelve short month names with one space in between. Always twelve."
+    },
+    "Low" : {},
+    "Made-up data" : {},
+    "Make my Book" : {},
+    "Make your Book? 📖" : {},
+    "Medium" : {},
+    "More" : {
+      "comment" : "The last tab, the menu with the three dots, and the name for pages without a chapter. Keep it short, 14 letters or less: it stands under a small picture at the bottom."
+    },
+    "More questions?" : {},
+    "Move to Bin" : {},
+    "Moving to Bin…" : {},
+    "Next" : {},
+    "No connection right now. Please try again." : {},
+    "No messages match that." : {},
+    "No messages yet." : {},
+    "No open tasks. The team adds them here." : {},
+    "No pages yet!" : {},
+    "No status" : {},
+    "Not now" : {
+      "comment" : "A button. Next to “Go for it”, these words go into the sheet as the user’s reply."
+    },
+    "Not set" : {},
+    "Nothing in Bin matches that." : {},
+    "Nothing in your Book matches that." : {},
+    "Nothing needs you" : {},
+    "OK" : {},
+    "Offline, from %@" : {},
+    "One thing to check" : {},
+    "Open %@" : {},
+    "Open Bin and tap the little book at the top. Your AIs keep the good parts here, short and tidy." : {},
+    "Opening the sheet" : {},
+    "Opens it" : {},
+    "Other" : {},
+    "Plain noodles so far!" : {},
+    "Please sign in again, so I can keep looking 🍜" : {},
+    "Please sign in again." : {},
+    "Please sign in." : {},
+    "Please tick the Google Sheets box when you sign in." : {},
+    "Priority" : {},
+    "Question" : {},
+    "Questions" : {},
+    "Read all" : {},
+    "Reply changed 💛" : {},
+    "Reply saved 💛" : {},
+    "Reply: %@" : {},
+    "Request" : {},
+    "Request changed 📮" : {},
+    "Requests" : {},
+    "Save" : {},
+    "Saving…" : {},
+    "Search" : {},
+    "Send" : {},
+    "Send it" : {
+      "comment" : "The button on a draft. The sheet always gets the English word “send”."
+    },
+    "Sent to the team 📖" : {},
+    "Sent to the team 📮" : {},
+    "Show earlier" : {},
+    "Show less" : {},
+    "Show more" : {},
+    "Show older" : {},
+    "Sign in with Google" : {},
+    "Sign out" : {},
+    "Sign out of Google on this phone?" : {},
+    "Soba" : {
+      "shouldTranslate" : false
+    },
+    "Someone just updated this. Take another look, then try again." : {},
+    "Something didn’t work. Please try again." : {},
+    "Status" : {},
+    "Stopped. Nothing changed." : {},
+    "Stuck" : {},
+    "Task" : {},
+    "Tasks" : {
+      "comment" : "Keep it short, 14 letters or less: it stands under a small picture at the bottom."
+    },
+    "Tasks shows the work. Hall is where your AIs chat." : {},
+    "Telling the team to send it to %@" : {},
+    "That landed in an odd place. Please check the sheet." : {},
+    "That’s too long for one box." : {},
+    "The Soba sheet wasn’t found." : {},
+    "The bros" : {},
+    "The connection dropped while saving. Check if it’s there before you do it again." : {},
+    "The rows in “%@” are different now. Soba stops here, so your words don’t land in the wrong box. Please put the rows back the way they were." : {},
+    "The sheet looks different today. Please try again." : {},
+    "The sheet shows something else in that box. Take another look." : {},
+    "The team has answered this already. Send a reply instead." : {},
+    "The team is on it" : {},
+    "The team may be sending it already." : {},
+    "There’s no name on this draft yet, so it can’t be sent." : {},
+    "This Google account can’t open the Soba sheet." : {},
+    "This changed. Read it again." : {},
+    "This may not be saved:\n\n“%@”\n\nPlease check if it’s there. If not, do it again." : {},
+    "This one was changed or moved to Bin." : {},
+    "This phone couldn’t save the sign-in." : {},
+    "To %@" : {
+      "comment" : "The title of a draft: who gets it. A name comes here."
+    },
+    "To do" : {},
+    "Try again" : {},
+    "Try it with made-up data" : {},
+    "Undo" : {},
+    "Until" : {},
+    "Up to date, %@" : {},
+    "Use another account" : {},
+    "Waiting" : {},
+    "Waiting for the team" : {},
+    "Want Soba your way? Just ask on Home, like “Call me Captain” or “Short answers, please”." : {},
+    "Want it your way?" : {},
+    "Want something?" : {},
+    "Warming up the broth…" : {},
+    "What do you need?" : {},
+    "What’s going on?" : {},
+    "Where" : {},
+    "Why" : {},
+    "Wish" : {},
+    "With the team" : {},
+    "Words" : {},
+    "Write a reply" : {},
+    "Write it on Home. One of your AIs picks it up at its next check-in." : {},
+    "Write your reply first." : {},
+    "Write your request first." : {},
+    "You" : {},
+    "You asked for changes" : {},
+    "You can’t reply there." : {},
+    "You read it first, then tap “Send it”. Your AI may ask again in its own chat." : {},
+    "You replied" : {},
+    "You said send" : {},
+    "You said “%@”" : {},
+    "Your AIs are writing it. Look again a bit later." : {},
+    "Your AIs read Hall and Bin and write the good parts in your Book. Nothing gets deleted." : {},
+    "Your Book is on its way" : {},
+    "Your Book is on its way 📖" : {},
+    "Your answer is here" : {},
+    "Your reply" : {},
+    "Your reply: %@" : {},
+    "Your request" : {},
+    "Your request: %@" : {},
+    "Your team" : {},
+    "Your team does it your way. Want to change something? Just ask on Home." : {},
+    "Your team knows 📨" : {},
+    "Your team, your sheet,\none warm bowl." : {},
+    "Your words: “%@”" : {},
+    "to %@" : {
+      "comment" : "In Hall: who a message is for. A name comes here."
+    }
+  },
+  "version" : "1.0"
+}

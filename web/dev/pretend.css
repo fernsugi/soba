@@ -1,0 +1,8 @@
+/* Only for the pretend page. It doesn't look like Google on purpose. */
+#pretend { position: fixed; z-index: 9; top: 6px; left: 50%; translate: -50%; font-size: 13px; text-align: center; }
+#pretend summary { display: inline-block; padding: 2px 10px; border-radius: 12px; background: var(--gold); cursor: pointer; list-style: none; opacity: .5; }
+#pretend[open] summary { opacity: 1; }
+#pretend div { display: grid; gap: 4px; width: 15rem; margin-top: 4px; padding: 8px; border-radius: 14px; background: var(--card); box-shadow: 0 8px 32px #0004; }
+#pretend button { min-height: 32px; border-radius: 10px; background: var(--tint); }
+#pretend button[aria-pressed=true] { background: var(--gold); color: var(--on-gold); }
+.pretend-window { border: 3px dashed var(--gold); }

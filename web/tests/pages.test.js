@@ -1,0 +1,137 @@
+// The pages on a phone, with made-up data. A real Chrome taps and types like a person.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { address, browser, demo, skip, texts, typed } from './kitchen.mjs';
+
+test('Your own Google values stay out of the normal start', { skip }, async () => {
+  const { CONFIG } = await import(`data:text/javascript,${encodeURIComponent(await (await fetch(`${address}/config.js`)).text())}`);
+  assert.deepEqual(CONFIG, { clientID: '', apiKey: '', project: '' });
+  for (const way of ['config.local.js', 'js/%2e%2e/config.local.js', 'config%2Elocal.js']) assert.equal((await fetch(`${address}/${way}`)).status, 404, way);
+});
+test('nothing is asked from other places, and no mistakes show up', { skip }, async () => {
+  const p = await demo();
+  for (const [tab, words] of [['Hall', 'Demo message 62'], ['Tasks', 'Build the demo app'], ['More', 'How Soba works'], ['Home', '3 things for you']]) { await p.tap(tab, '.tabs'); await p.sees(words); }
+  assert.deepEqual(p.errors, []);
+  assert.deepEqual(p.asked.filter((u) => !u.startsWith(address)), []);
+  assert.equal(await p.run(() => localStorage.length), 0, 'made-up data is never kept');
+});
+test('while Google sign-in isn’t set up, nobody meets a shut door', { skip }, async () => {
+  const p = await browser.page();
+  await p.go(`${address}/`); await p.sees('isn’t open here yet');
+  assert.deepEqual(await p.run(() => [...document.querySelectorAll('.start .door')].map((d) => [d.querySelector('strong').innerText, d.disabled ?? false, d.getAttribute('href')])), [['Just look around', false, null], ['Start by hand', false, 'https://github.com/fernsugi/soba#like-it-make-it-yours-in-three-bites-']]);
+  assert.deepEqual(await p.run(() => { const s = getComputedStyle(document.querySelector('a.door')); return [s.color, s.textDecorationLine]; }), ['rgb(255, 255, 255)', 'none'], 'white words, like the other doors');
+  await p.tap('Just look around'); await p.sees('3 things for you');
+  await p.go(`${address}/`); await p.tap('Your privacy'); await p.until(() => document.title === 'Soba: your privacy');
+  await p.close();
+});
+test('inside another page Soba stays closed, so nobody can lay a trick over its buttons', { skip }, async () => {
+  const p = await browser.page();
+  await p.tell('Page.navigate', { url: `${address}/nothing` });
+  await p.until(() => location.pathname === '/nothing' && document.readyState === 'complete');
+  const inside = await p.until(() => (document.querySelector('iframe') ?? document.body.appendChild(Object.assign(document.createElement('iframe'), { src: '/' }))).contentDocument?.querySelector('#soba')?.innerText);
+  assert.equal(inside, 'Please open Soba in its own window.');
+  await p.close();
+});
+test('tap an answer, undo it, tap it again', { skip }, async () => {
+  const p = await demo();
+  await p.tap('Red bowl'); await p.sees('2 things for you'); await p.sees('You said “Red bowl”');
+  await p.tap('Undo'); await p.sees('3 things for you'); await p.sees('Which cover should the demo use?');
+  await p.wait(650);
+  await p.tap('Blue bowl'); await p.sees('To Demo Friend'); await p.wait(650);
+  await p.tap('Send it'); await p.sees('1 thing for you'); await p.sees('Telling the team to send it to Demo Friend'); await p.wait(650);
+  await p.tap('Cold soba'); await p.sees('All clear'); await p.sees('Nothing needs you'); await p.sees('You said “Cold soba”');
+  assert.deepEqual(p.errors, []);
+});
+test('a double tap never answers the next question', { skip }, async () => {
+  const p = await demo();
+  const spot = await p.spot('Red bowl');
+  await p.tapAt(spot); await p.tapAt(spot); await p.tapAt(spot);
+  await p.wait(200);
+  assert.match(await p.words(), /2 things for you/);
+});
+test('type a request: it shows at once, and the box is empty again', { skip }, async () => {
+  const p = await demo();
+  await p.tap('What do you need?'); await p.type('Two tickets for the noodle museum, please');
+  await p.tap('Send'); await p.sees('With the team'); await p.sees('Two tickets for the noodle museum'); await p.sees('Sent to the team');
+  assert.equal(await typed(p), '');
+  assert.deepEqual(p.errors, []);
+});
+test('what waits for the team has a clock, never a check mark: that would look finished', { skip }, async () => {
+  const p = await demo();
+  await p.tap('Give me two easy lunch ideas.'); await p.wait(700); await p.tap('Cold soba', '.quick'); await p.sees('With the team'); await p.sees('You replied');
+  const marks = await p.run(() => [...[...document.querySelectorAll('.app *')].find((e) => !e.children.length && e.textContent === 'With the team').nextElementSibling.children].map((row) => [...row.querySelectorAll('path')].map((x) => x.getAttribute('d'))));
+  assert.equal(marks.length, 2); for (const lines of marks) assert.deepEqual([lines.includes('M12 6.8V12l3.4 2.2'), lines.includes('m5.5 12.8 4.3 5L18.5 6.3')], [true, false]);
+});
+test('on a phone Enter starts a new line, and ⌘ + Enter on a small keyboard sends', { skip }, async () => {
+  const p = await demo();
+  await p.tap('What do you need?'); await p.type('One'); await p.key('Enter'); await p.type('Two');
+  assert.equal(await typed(p), 'One\nTwo');
+  await p.key('Enter', 4); await p.key('Enter', 4);
+  await p.sees('Sent to the team');
+  assert.equal((await texts(p, '.row')).filter((r) => r.includes('One')).length, 1, 'both at once is never two');
+});
+test('your Book: chapters, pages, and a small wish in Bin that asks first', { skip }, async () => {
+  const p = await demo();
+  await p.tap('More', '.tabs'); await p.tap('Book'); await p.sees('Good to know'); assert.deepEqual(await texts(p, '.heading'), ['Party', 'Good to know']);
+  assert.equal(await p.run(() => document.querySelector('.search')), null, 'a few pages need no search');
+  await p.tap('Who brings what'); await p.sees('You bring the noodles.'); await p.sees('Dec 24, 2 things'); await p.tap('Back'); await p.sees('Good to know'); await p.tap('Back');
+  await p.tap('Bin'); await p.sees('Demo wish 20'); assert.ok(!(await p.words()).includes('Make my Book'), 'out of the way');
+  await p.tap('Make my Book', '.header'); await p.sees('Nothing gets deleted.'); await p.tap('Not now');
+  await p.tap('Make my Book', '.header'); await p.sees('Make your Book?'); await p.tap('Make my Book', 'dialog'); await p.sees('Sent to the team 📖');
+  await p.tap('Your Book is on its way', '.header'); await p.sees('Look again a bit later.'); assert.deepEqual(await texts(p, 'dialog button'), ['OK'], 'one wish is enough'); await p.tap('OK');
+  assert.deepEqual(p.errors, []);
+});
+test('on a phone all four tabs are equally wide, with no line at the edge', { skip }, async () => {
+  const p = await demo(), look = () => p.run(() => { const page = document.querySelector('.page'), { left, width } = page.querySelector('.scroll > .column').getBoundingClientRect(); return [left, width, getComputedStyle(page).borderRightWidth, getComputedStyle(page).paddingTop]; });
+  for (const tab of ['Home', 'Hall', 'Tasks', 'More']) { if (tab !== 'Home') await p.tap(tab, '.tabs'); await p.wait(300); assert.deepEqual(await look(), [0, 375, '0px', '0px'], tab); }
+});
+test('the arrow on a page leads to the page it belongs to, also after you were in another tab', { skip }, async () => {
+  const p = await demo();
+  await p.tap('More', '.tabs'); await p.tap('Custom'); await p.sees('Your team does it your way');
+  await p.tap('Tasks', '.tabs'); await p.tap('Build the demo app'); await p.sees('First version is up.');
+  await p.tap('More', '.tabs'); await p.sees('Your team does it your way'); await p.tap('Back'); await p.sees('How Soba works'); // Not the task.
+  await p.tap('Tasks', '.tabs'); await p.sees('First version is up.'); await p.tap('Back'); await p.gone('First version is up.'); await p.sees('Build the demo app');
+  await p.run(() => history.back()); await p.sees('First version is up.'); // The browser’s own button still goes through everything you saw.
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+test('Back goes back, also with the browser’s own button, and keeps your place', { skip }, async () => {
+  const p = await demo();
+  await p.tap('Hall', '.tabs'); await p.sees('Demo message 62');
+  await p.run(() => { document.querySelector('.scroll').scrollTop = 500; });
+  await p.tap('Tasks', '.tabs'); await p.tap('Build the demo app'); await p.sees('Priority');
+  await p.run(() => history.back()); await p.gone('Priority'); await p.run(() => history.back()); await p.sees('Demo message 62');
+  await p.until(() => document.querySelector('.scroll').scrollTop === 500);
+  assert.equal(await p.run(() => location.search + location.hash), '', 'no words from the sheet in the address');
+});
+test('“How Soba works” ends with the way to the page with more answers', { skip }, async () => {
+  const p = await demo();
+  await p.tap('More', '.tabs'); await p.tap('How Soba works'); await p.spot('More questions?');
+  assert.deepEqual(await p.run(() => { const a = document.querySelector('.scroll a'); return [a.href, a.target, a.rel, getComputedStyle(a).textDecorationLine]; }), ['https://github.com/fernsugi/soba/blob/main/docs/faq.md', '_blank', 'noopener noreferrer', 'none']);
+});
+test('search finds words inside, and goes back to all', { skip }, async () => {
+  const p = await demo();
+  await p.tap('More', '.tabs'); await p.tap('Bin'); await p.tap('Search'); await p.type('tiny place');
+  await p.gone('Demo wish 20'); await p.sees('I know a tiny place'); await p.tap('Clear'); await p.sees('Demo wish 20');
+  await p.type('zzz'); await p.sees('Nothing in Bin matches that.');
+});
+test('you always see who wrote it', { skip }, async () => {
+  const p = await demo(), text = (s) => p.run((q) => [...document.querySelectorAll(q)].map((e) => e.innerText.replace(/\s+/g, ' ')), s);
+  assert.deepEqual(await text('.focus .by'), ['Your team'], 'no name in the sheet: no guess');
+  assert.deepEqual((await text('.row .from')).map((t) => t.trim()), ['You:', 'You:']);
+  await p.tap('lunch ideas'); await p.sees('Your answer is here');
+  assert.deepEqual([await text('.you'), await text('.by')], [['You Give me two easy lunch ideas.'], ['Pipi']]);
+  const words = (await text('.read')).join(' ');
+  assert.ok(!words.includes('— Pipi') && !words.includes('Pick one'), 'the face says the name, and the buttons say the choices');
+  assert.deepEqual(await text('.quick button'), ['Cold soba', 'Rice and tuna']);
+});
+test('the small buttons in Bin show one kind, also together with the search', { skip }, async () => {
+  const p = await demo(), count = () => p.run(() => document.querySelectorAll('.rows .row').length);
+  await p.tap('More', '.tabs'); await p.tap('Bin'); await p.sees('Demo wish 20');
+  assert.deepEqual(await p.run(() => [...document.querySelectorAll('.chips button')].map((b) => b.innerText)), ['All', 'Questions', 'Requests', 'Tasks', 'Drafts', 'Other']);
+  await p.tap('Drafts'); await p.gone('Demo wish 20'); await p.sees('To Demo Friend'); assert.equal(await count(), 1);
+  await p.tap('Search'); await p.type('party'); await p.sees('Nothing in Bin matches that.');
+  await p.tap('All', '.chips'); await p.sees('Which evening'); assert.equal(await count(), 1);
+  await p.run(() => { document.documentElement.style.fontSize = '40px'; }); // Too wide for the page? Then only this line slides.
+  assert.deepEqual(await p.run(() => { const c = document.querySelector('.chips'), s = document.querySelector('.scroll'); return [c.scrollWidth > c.clientWidth, s.scrollWidth <= s.clientWidth]; }), [true, true]);
+});

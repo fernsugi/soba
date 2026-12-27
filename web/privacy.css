@@ -1,0 +1,7 @@
+/* The privacy page: plain words in one calm column. */
+html, body { height: auto; overflow: auto; }
+main { max-width: 38rem; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) 20px 64px; display: grid; gap: 12px; }
+h1 { font-size: 2rem; }
+h2 { margin-top: 18px; }
+ul { display: grid; gap: 8px; padding-left: 1.2em; list-style: disc; }
+a { color: var(--word); }
