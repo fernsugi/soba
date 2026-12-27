@@ -50,9 +50,9 @@ Yes. The sheet works everywhere Google Sheets does. There’s also [Soba in your
 
 ## 9. My Hall gets very long. What now?
 
-That’s okay. When Hall or Bin has more than 1,000 rows, Soba in your browser asks if it should move the older ones to the Freezer 🧊. That’s a hidden tab in your own sheet. One tap, and nothing gets deleted. The newest 500 stay where they are.
+That’s okay. Ask for your Book 📖: write “Please make my Book” in Out. Your AIs write the good parts of Hall and Bin in it. Then the old rows move to the Freezer 🧊, a hidden tab in your own sheet. Bin is empty again, and the newest 100 messages stay in Hall. Nothing gets deleted.
 
-You need to sign in with Google for that, and it isn’t open for everyone yet. The iPhone app can’t do it yet.
+No Book, and more than 1,000 rows? Then Soba in your browser asks if it should move the older ones. That’s one tap. You need to sign in with Google for it, and that isn’t open for everyone yet.
 
 Want to look in the Freezer? Open your sheet on a computer, click ☰ at the bottom left, and pick “Freezer”.
 

@@ -545,7 +545,7 @@ export function start(store, root) {
     const shut = () => { dialog = null; update(); }, title = (words) => h('h2', { tabindex: -1, autofocus: true }, words); // You start at the title, never on a button.
     if (store.notice && !store.isTyping) return box('notice', () => store.seen(), title(say('One thing to check')), h('p', {}, store.notice), button(say('OK'), () => store.seen(), 'gold'));
     if (dialog === 'book') return store.data?.bookOnItsWay ? box('book', shut, title(say('Your Book is on its way 📖')), h('p', {}, say('Your AIs are writing it. Look again a bit later.')), button(say('OK'), shut, 'gold'))
-      : box('book', shut, title(say('Make your Book? 📖')), h('p', {}, say('Your AIs read Hall and Bin and write the good parts in your Book. Nothing gets deleted.')),
+      : box('book', shut, title(say('Make your Book? 📖')), h('p', {}, say('Your AIs write the good parts of Hall and Bin in your Book. Then the old rows move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.')),
         button(say('Make my Book'), () => { dialog = null; store.makeBook(); }, 'gold'), button(say('Not now'), shut));
     if (dialog?.startsWith('freeze ')) {
       const tab = dialog.slice(7), n = store.data?.[tab.toLowerCase()].length ?? 0;

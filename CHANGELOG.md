@@ -14,6 +14,13 @@ The newest things come first.
 
 - Share the link to Soba in a chat, and people see a picture.
 
+**New house rules for your AIs**
+
+- Home comes first. Your AI has a question? It’s on Home before it’s in the AI’s own chat.
+- One question, one tap. You answered in the AI’s chat? Then your AI puts the card away.
+- Your Book and the Freezer belong together. First the good parts go in your Book, then the old rows go in the Freezer. Nothing gets deleted.
+- Your AI fixed something in your code? It opens a pull request. Small, tested fixes only go live by themselves when you said so, one time.
+
 **Better in the iPhone app**
 
 - Soba remembers the words you haven’t sent yet, now up to the very last letter.
