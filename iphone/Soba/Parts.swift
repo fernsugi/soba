@@ -443,9 +443,9 @@ struct TalkBar: View {
             made = text.filled && text != start ? store.versions[key] ?? version : nil
             if editing != nil || focus { on = true }
         }
-        .onChange(of: text) {
-            store.words[key] = text
-            made = text.filled && text != start ? made ?? version : nil
+        .onChange(of: text) { _, now in // The new words themselves: `text` can still be one letter behind here.
+            store.words[key] = now
+            made = now.filled && now != start ? made ?? version : nil
             store.versions[key] = made
         }
         .onChange(of: on) { store.typing(on, by: me); box?.on = on }

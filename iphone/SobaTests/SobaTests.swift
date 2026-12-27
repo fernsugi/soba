@@ -634,6 +634,12 @@ final class SobaTests: XCTestCase {
         XCTAssertEqual(out("Want me to go on?").quick, [], "never a guess")
         XCTAssertEqual(out("Pick one: send / wait").quick, [], "for a big step you type the word yourself")
         XCTAssertEqual(out("Pick one: send / wait").how, "Pick one: send / wait", "no buttons, so you still see it")
+        let film = "Watch it here.\n— Tofu\n\nPick one: Love it / Post it on X / Change something"
+        for item in [out(film), Item(tab: .inbox, col: 3, cells: ["Our film is ready!", "", film, ""])] {
+            XCTAssertEqual(item.quick, ["Love it", "Change something"], "the big step is no button, the others are")
+            XCTAssertEqual(item.how, film, "one answer has no button, so you still see all of them")
+        }
+        XCTAssertEqual(out("Pick one: Send it / Delete it / Later").quick, [], "one answer alone is no choice")
         XCTAssertEqual(out("⏳ Working on it.\nPick one: yes / no").quick, [], "the team is still on it")
         let after = out("Pick one: yes / no", "yes")
         XCTAssertEqual(after.quick, [])
@@ -945,6 +951,11 @@ final class SobaTests: XCTestCase {
             for item in [ask(words + pick), out(words + pick)] { XCTAssertEqual(item.app, app, words); XCTAssertEqual(item.quick, ["Done", "Later", "Need help"], words) }
         }
         XCTAssertNil(out("Soba is open. Claude did it in one day.\n— Claude").app)
+        for no in ["Don't open our chat in Claude.", "Don’t open Claude yet.", "Please do not open the Claude app.", "Never open Claude for this.", "You don't have to open Claude.", "No need to open Claude."] {
+            XCTAssertNil(ask(no + pick).app, no); XCTAssertNil(out(no + pick).app, no)
+        }
+        XCTAssertEqual(ask("Don't open Codex. Open Claude, then tap Allow." + pick).app, .claude)
+        XCTAssertEqual(ask("Not sure? Open Claude and look." + pick).app, .claude)
         XCTAssertNil(out("All good now.\n— Claude" + "\n\nPick one: yes / no").app)
         XCTAssertNil(out("Open Claude, please.\n— Tofu\n\nThank you, it works now!\n— Tofu").app, "an old step is over")
         XCTAssertEqual(out("All set.\n— Pipi\n\nOpen Claude, please.\n— Tofu").app, .claude)

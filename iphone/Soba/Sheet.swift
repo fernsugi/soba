@@ -159,12 +159,17 @@ extension Item {
     }
     /// A line with ⏳ or ✅ below it means a bro took your answer already, so that question is over.
     private var pickLine: Substring? { lastPick.flatMap { $0.over ? nil : $0.line } }
-    private var choices: [String] {
+    private var offered: [String] {
         guard let line = pickLine, let head = line.range(of: Self.pick, options: [.regularExpression, .caseInsensitive]) else { return [] }
         let rest = String(line[head.upperBound...]), extra = CharacterSet.whitespaces.union(.init(charactersIn: "“”\"*_`"))
         // With spaces around the slashes, a date like 1/9 stays in one piece.
         let list = rest.components(separatedBy: rest.contains(" / ") ? " / " : "/").map { $0.trimmingCharacters(in: extra) }.filter(\.filled)
-        return (2...4).contains(list.count) && list.allSatisfy { $0.count < 23 } && Set(list.map { $0.lowercased() }).count == list.count && !list.contains(where: Self.big) ? list : []
+        return (2...4).contains(list.count) && list.allSatisfy { $0.count < 23 } && Set(list.map { $0.lowercased() }).count == list.count ? list : []
+    }
+    /// A big step like “Post it on X” is never a button. Two or more other answers still are, and then the whole line stays on the card, so nothing is hidden.
+    private var choices: [String] {
+        let safe = offered.filter { !Self.big($0) }
+        return safe.count > 1 ? safe : []
     }
     /// An answer button never says send, share, publish, delete, pay or buy, also not in other big languages. For a big step you type the word yourself.
     /// No list has every language. The house rule is the real guard: a tap here is a choice, and a big step needs your yes in the AI's own chat. (Tofu's list, the same as in the browser version.)
@@ -186,7 +191,7 @@ extension Item {
     private static func big(_ words: String) -> Bool { words.precomposedStringWithCompatibilityMapping.range(of: bigWords, options: [.regularExpression, .caseInsensitive]) != nil }
     /// How, or the answer in Out, without the line that your buttons say already.
     var how: String {
-        guard !quick.isEmpty, let line = pickLine else { return asked }
+        guard !quick.isEmpty, quick.count == offered.count, let line = pickLine else { return asked }
         return String(asked[..<line.startIndex] + asked[line.endIndex...]).replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression).trimmed
     }
     /// Answers you can give with one tap. A bro can set them with a line in How: “Pick one: yes / no / later”.
@@ -266,7 +271,8 @@ extension Item {
 enum HelperApp: String, CaseIterable {
     case claude = "Claude", codex = "Codex", chatgpt = "ChatGPT"
     /// “Open Claude”, “Open the Claude app”, and “Open our chat “Tofu” in the Claude app”.
-    var asks: String { #"\bopen (?:(?:the |your )?|[^.!?\n]{1,60} in (?:the |your )?)\#(rawValue)\b"# }
+    /// Not after a no, like “Don't open Claude” or “You don't have to open Claude”.
+    var asks: String { #"(?<!\b(?:don['’]t|do not|never|no need to|don['’]t (?:need|have) to|do not (?:need|have) to) )\bopen (?:(?:the |your )?|[^.!?\n]{1,60} in (?:the |your )?)\#(rawValue)\b"# }
     var link: URL {
         switch self {
         case .claude: URL(string: "https://claude.ai/code/")!
