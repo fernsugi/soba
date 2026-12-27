@@ -16,6 +16,8 @@ export function say(english, values = {}) {
 }
 /** 1240 is “1,240” in English and “1.240” in German. */
 export const count = (n) => n.toLocaleString(language);
+/** 3 is “3 days” in English and “3 Tage” in German. */
+export const days = (n) => new Intl.NumberFormat(language, { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(n);
 
 /** The first language you want that has a list. “ko-KR” finds “ko”. Chinese has two ways to write: Taiwan, Hong Kong and Macau read “zh-Hant”, everyone else “zh-Hans”. */
 export function pick(wanted, ready = LANGUAGES) {

@@ -1,9 +1,9 @@
 // Every page of Soba, drawn from the store. The look is copied from the iPhone app.
-import { bowl, face, icon } from './art.js';
+import { bowl, face, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
 import { around, filled, FULL, has, hint, KINDS, NO_NAME, PRIORITIES, saysSend, short, STATUSES, STAY, shown as label, voices, when } from './sheet.js';
-import { count, say } from './words.js';
+import { count, days, say } from './words.js';
 
 const TABS = [['home', say('Home')], ['hall', say('Hall')], ['tasks', say('Tasks')], ['more', say('More')]];
 /** What's behind “More”: its place, its name and its picture. On a computer they're in the menu on the left. */
@@ -135,8 +135,10 @@ export function start(store, root) {
   }
   /** Who a row's title is from: your own request, or a helper's question. A draft says “To …”, and anyone can add a task, so those say nothing. */
   const from = (i) => (i.tab === 'Out' ? YOU : i.tab === 'In' ? i.signed(names()).name ?? say('Your team') : null);
+  /** The team hasn't touched it for more than a day? Then it says for how long. */
+  const state = (i) => (store.waited(i) ? `${i.state} · ${days(store.waited(i))}` : i.state);
   const itemRow = (i) => row({
-    key: i.id, id: i.id, from: from(i), title: i.title, state: i.state, look: i.needsYou ? 'gold' : i.done ? 'done' : '', onclick: () => open({ item: i }),
+    key: i.id, id: i.id, from: from(i), title: i.title, state: state(i), look: i.needsYou ? 'gold' : i.done ? 'done' : '', onclick: () => open({ item: i }),
     symbol: i.tab === 'Task' ? (i.done ? 'check' : 'tasks') : i.tab === 'Out' && !i.needsYou ? 'clock' : SYMBOL[i.tab], // No check mark with the team: it would look finished.
   });
   const rows = (list) => h('div', { class: 'card rows' }, list);
@@ -243,7 +245,7 @@ export function start(store, root) {
     if (store.data) { if (card && card !== top?.id && !mine.some((i) => i.id === card)) gone = card; card = top?.id ?? null; }
     const alone = store.data && !store.data.bros.length && !n && !team.length;
     return {
-      title: !store.data ? 'Soba' : alone ? say('Welcome!') : n === 0 ? say('All clear') : n === 1 ? say('1 thing for you') : say('{n} things for you', { n }), big: store.data && !top && !alone, first: top, alone,
+      title: !store.data ? 'Soba' : alone ? say('Welcome!') : n === 0 ? say('All clear') : things(n), big: store.data && !top && !alone, first: top, alone,
       content: () => (alone && !WIDE.matches ? firstStep() : WIDE.matches ? [ // Here the first one is open already, on the right.
         n > 0 && rows(mine.map(itemRow)), team.length > 0 && [heading(say('With the team')), rows(team.map(itemRow))], !n && !team.length && quiet(say('What you ask shows up here.')),
       ] : [
@@ -326,8 +328,8 @@ export function start(store, root) {
       h('h2', {}, b.name), h('p', { class: filled(b.now) ? 'busy' : 'soft' }, filled(b.now) ? b.now : say('Free right now')), filled(b.role) && fold(`bro-${b.name}`, b.role)))), link(say('Invite an AI'), 'open', () => open({ room: 'invite' }), { class: 'plain wide' })]) };
     if (name === 'help') return { name: say('How Soba works'), content: () => [rows(HELP.map(([title, text]) => h('article', { class: 'help', key: title }, h('h2', {}, title), h('p', {}, text)))),
       h('a', { class: 'plain wide', key: 'faq', href: 'https://github.com/fernsugi/soba/blob/main/docs/faq.md', target: '_blank', rel: 'noopener noreferrer' }, icon('open'), say('More questions?'))] };
-    if (name === 'custom') return { name: say('Custom'), content: () => (store.data.custom.length ? [ // Your wishes on top of Soba, newest first. You only look: a helper writes them down.
-      rows(store.data.custom.toReversed().map((w) => h('article', { class: 'wish', key: w.row }, h('h2', {}, w.text)))),
+    if (name === 'custom') return { name: say('Custom'), content: () => (store.data.custom.length ? [ // Your wishes on top of Soba, newest first, each on a card of its own. You only look: a helper writes them down.
+      store.data.custom.toReversed().map((w) => h('article', { class: 'card wish', key: w.row }, topping(w.row), h('h2', {}, w.text))),
       quiet(say('Your team does it your way. Want to change something? Just ask on Home.')),
     ] : h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('Plain noodles so far!')), h('p', { class: 'soft' }, say('Want Soba your way? Just ask on Home, like “Call me Captain” or “Short answers, please”.')))) };
     const q = (finds.bin ?? '').trim(), n = shown.bin ?? 40, all = store.data?.bin ?? [], kinds = KINDS.filter((k) => all.some((b) => b.kind === k)), kind = kinds.includes(finds.kind) ? finds.kind : null;
@@ -419,7 +421,9 @@ export function start(store, root) {
         // The answer asks you something? Then its answers are the buttons. “Move to Bin” stays in the menu.
         it.tab === 'Out' && it.needsYou && !it.quick.length && button(say('All done'), bin, 'gold'),
         it.tab === 'Draft' && it.needsYou && [sendIt(it, next), !filled(c[1]) && quiet(NO_NAME)],
-        it.done && button(say('Move to Bin'), bin)));
+        it.done && button(say('Move to Bin'), bin),
+        // Maybe your AI's chat is closed, or it forgot to tidy up. A draft stays: it may not be sent yet.
+        store.waited(it) > 0 && [quiet(say('Nothing has happened here for {days}. Is your AI’s chat still open?', { days: days(store.waited(it)) })), it.tab !== 'Draft' && button(say('Move to Bin'), bin)]));
     const stop = () => { edit = null; update(); };
     let bar = null;
     if (!store.data) bar = null; // The page says why.
@@ -451,7 +455,7 @@ export function start(store, root) {
     store.problem && [store.paused ? button(say('Go on'), () => store.goOn(), 'gold') : button(say('Try again'), () => store.refresh()), signOut()]);
 
   /** Things to do with this page: one small button, or a menu. */
-  const tools = (page) => (page.tool ? h('button', { type: 'button', class: 'round', 'aria-label': page.tool[0], title: page.tool[0], onclick: page.tool[2] }, icon(page.tool[1])) : page.menu && h('div', { class: 'menu', key: 'menu' }, h('button', { type: 'button', class: 'round', 'aria-label': say('More'), 'aria-expanded': String(menu), onclick: () => { menu = !menu; update(); } }, icon('dots')),
+  const tools = (page) => (page.tool ? h('button', { type: 'button', class: 'round', 'aria-label': page.tool[0], title: page.tool[0], onclick: page.tool[2] }, icon(page.tool[1])) : page.menu && h('div', { class: 'menu', key: 'menu' }, h('button', { type: 'button', class: 'round', 'aria-label': say('More choices'), 'aria-expanded': String(menu), onclick: () => { menu = !menu; update(); } }, icon('dots')),
     menu && h('div', { class: 'choices' }, page.menu.map(([label, symbol, act, off]) => h('button', { type: 'button', disabled: off, onclick: () => { menu = false; act(); } }, label, icon(symbol))))));
 
   /** One part of the screen: what's on top, the part that scrolls, and a box at the bottom. */
@@ -495,7 +499,10 @@ export function start(store, root) {
       pane(right, open ? `read-${here}` : `none-${at}`, { look: 'reading', note: 'low', top: h('header', { class: 'header over' }, toast(), right.menu && right.menu.map(([label, symbol, act]) => link(label, symbol, act))) })];
   }
 
-  const tabs = () => h('nav', { class: 'tabs', key: 'tabs' }, TABS.map(([id, name]) => h('button', { type: 'button', key: id, 'aria-current': place.tab === id ? 'page' : null, onclick: () => tapTab(id) },
+  const things = (n) => (n === 1 ? say('1 thing for you') : say('{n} things for you', { n }));
+  /** Home has a small number on it. Someone who hears the page gets the whole story: “Home, 3 things for you”. */
+  const spoken = (id, name) => (id === 'home' && store.data?.needs > 0 ? `${name}, ${things(store.data.needs)}` : null);
+  const tabs = () => h('nav', { class: 'tabs', key: 'tabs' }, TABS.map(([id, name]) => h('button', { type: 'button', key: id, 'aria-label': spoken(id, name), 'aria-current': place.tab === id ? 'page' : null, onclick: () => tapTab(id) },
     h('span', { class: 'pic' }, icon(id), id === 'home' && store.data?.needs > 0 && h('span', { class: 'badge' }, store.data.needs)), h('span', { class: 'name-tag' }, name))));
   const last = {};
   function tapTab(id) {
@@ -505,7 +512,7 @@ export function start(store, root) {
   }
   /** The menu on a computer: every page is one click away. */
   function side(at) {
-    const line = (id, name, symbol, count, look) => h('button', { type: 'button', key: id, class: look, 'aria-current': at === id ? 'page' : null, onclick: () => walk(id, at) }, icon(symbol), h('span', { class: 'title' }, name), count);
+    const line = (id, name, symbol, count, look) => h('button', { type: 'button', key: id, class: look, 'aria-label': spoken(id, name), 'aria-current': at === id ? 'page' : null, onclick: () => walk(id, at) }, icon(symbol), h('span', { class: 'title' }, name), count);
     return h('nav', { class: 'side', key: 'side' }, h('p', { class: 'brand' }, bowl(mood()), 'Soba'),
       TABS.slice(0, 3).map(([id, name]) => line(id, name, id, id === 'home' && store.data?.needs > 0 && h('span', { class: 'badge' }, store.data.needs))),
       ROOMS.map(([id, name, symbol], i) => line(id, name, symbol, store.data?.[id]?.length > 0 && h('span', { class: 'soft' }, store.data[id].length), i ? '' : 'apart')),
@@ -542,7 +549,7 @@ export function start(store, root) {
 
   /** Little windows that ask or tell one thing. */
   function windows() {
-    const shut = () => { dialog = null; update(); }, title = (words) => h('h2', { tabindex: -1, autofocus: true }, words); // You start at the title, never on a button.
+    const shut = () => { dialog = null; update(); }, title = (words) => h('h2', { id: 'asks', tabindex: -1, autofocus: true }, words); // You start at the title, never on a button. It's the window's name, too.
     if (store.notice && !store.isTyping) return box('notice', () => store.seen(), title(say('One thing to check')), h('p', {}, store.notice), button(say('OK'), () => store.seen(), 'gold'));
     if (dialog === 'book') return store.data?.bookOnItsWay ? box('book', shut, title(say('Your Book is on its way 📖')), h('p', {}, say('Your AIs are writing it. Look again a bit later.')), button(say('OK'), shut, 'gold'))
       : box('book', shut, title(say('Make your Book? 📖')), h('p', {}, say('Your AIs write the good parts of Hall and Bin in your Book. Then the old rows move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.')),
@@ -560,7 +567,7 @@ export function start(store, root) {
       words && h('p', {}, say('You didn’t send this yet, and signing out forgets it:\n\n“{words}”', { words: short(words, 160, 4) ?? words })),
       words && button(say('Copy my words and sign out'), copy, 'gold'), button(store.isDemo ? say('Close') : say('Sign out'), leave, 'red'), button(say('Cancel'), shut));
   }
-  const box = (key, shut, ...kids) => h('dialog', { key, oncancel: (e) => { e.preventDefault(); shut(); }, born: (el) => el.showModal() }, kids);
+  const box = (key, shut, ...kids) => h('dialog', { key, 'aria-labelledby': 'asks', oncancel: (e) => { e.preventDefault(); shut(); }, born: (el) => el.showModal() }, kids);
 
   // MARK: drawing
 

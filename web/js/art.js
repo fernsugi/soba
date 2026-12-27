@@ -28,6 +28,23 @@ export function face(color, resting = false) {
     p('M38 50Q42 59 47.5 60Q54.5 60 64 47', { class: 'line', 'stroke-width': 6 }));
 }
 
+/** Every wish in Custom is a topping on your noodles, so each one gets its own small picture. Same board as the bowl, same six as in the iPhone app. */
+const at = (far, turn, y = 42) => [50 + far * Math.cos(turn), y + far * Math.sin(turn)].map((n) => +n.toFixed(2));
+const ring = (n, far, from = 0) => Array.from({ length: n }, (_, i) => at(far, from + (i * 2 * Math.PI) / n));
+const round = { 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+const TOPPINGS = [
+  () => [e(50, 42, 31, 26, { fill: '#fffdf6', stroke: '#e3cfa2', 'stroke-width': 2.5 }), c(51, 43, 14, { fill: '#ffca60' }), e(46, 38, 3.5, 3, { fill: '#fff', opacity: 0.8 })], // Egg
+  () => [[36, 35, 13], [64, 32, 10], [57, 58, 12]].map(([x, y, r]) => c(x, y, r, { fill: '#e4f3cf', stroke: '#5c9f57', 'stroke-width': 6 })), // Spring onion
+  () => [[[50, 42, 23], ...ring(10, 22).map((o) => [...o, 8])].map(([x, y, r]) => c(x, y, r, { fill: '#fffdf6' })), // Naruto, the fish cake with a pink swirl
+    p(`M50 42L${Array.from({ length: 44 }, (_, i) => at((i + 1) * 0.4, (i + 1) * 0.24).join(' ')).join('L')}`, { fill: 'none', stroke: '#ee8fa3', 'stroke-width': 5, ...round })],
+  () => [c(50, 42, 29, { fill: '#f8e7c6', stroke: '#ddbe86', 'stroke-width': 3 }), [[50, 42, 3.5], ...ring(7, 17, -Math.PI / 2).map((o) => [...o, 5])].map(([x, y, r]) => c(x, y, r, { fill: '#c49a5c' }))], // Lotus root
+  () => h('g', { transform: 'rotate(-10 50 42)' }, h('rect', { x: 26, y: 18, width: 48, height: 48, rx: 7, fill: '#33613f' }), p('M34 30H66M34 42H66M34 54H66', { stroke: '#8dbe9a', 'stroke-width': 3.2, ...round })), // Nori
+  () => [p('M34.41 54A18 18 0 1 1 64.74 55.32', { fill: 'none', stroke: '#f0835f', 'stroke-width': 16, ...round }), // Shrimp, with its stripes and its tail
+    p([195, 235, 275, 315].map((d) => [11.5, 24.5].map((far) => at(far, (d * Math.PI) / 180, 45).join(' '))).map(([a, b]) => `M${a}L${b}`).join(''), { stroke: '#ffd9c7', 'stroke-width': 3.6, ...round }), p('M62 58 50 60 55 66 52 74 66 64Z', { fill: '#d9603c' })],
+];
+/** The same wish keeps its topping, and neighbors never look alike. Row 2 is the first wish in the sheet. */
+export const topping = (row) => h('svg', { class: 'topping', viewBox: '0 0 100 84', 'aria-hidden': 'true' }, TOPPINGS[Math.max(0, row - 2) % TOPPINGS.length]());
+
 /** Small pictures on a 24 × 24 board. “under” has the color of what's below the picture. */
 const PICTURES = {
   home: () => [p('M3 11.2 12 3.8l9 7.4', pen(2.1)), p('M17 4.6h2v4h-2z'), p('M5.2 12.4 12 6.9l6.8 5.5v6.8a1.6 1.6 0 0 1-1.6 1.6h-2.9v-4.9a.9.9 0 0 0-.9-.9h-2.8a.9.9 0 0 0-.9.9v4.9H6.8a1.6 1.6 0 0 1-1.6-1.6z')],

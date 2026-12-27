@@ -67,6 +67,7 @@ Google also asks for a page with your privacy words. Ours is `privacy.html`. Rea
 - Each time your AIs make your Book, they move the old rows of Hall and Bin to the Freezer, a hidden tab in your sheet. No Book, and more than 1,000 rows? Then Soba asks if it should move the older ones. The newest 500 stay. It’s one single step for Google: all of it happens, or nothing. A small number in the sheet, which you never see, makes sure that two phones don’t do it twice. Nothing gets deleted. Does anything look different than Soba knows it? Then nothing moves, and Soba says why. One thing it can’t see: a note or a picture on an empty cell next to an old row. That one goes away with the row.
 - You always see who wrote it. Your own words sit in a green box. A helper’s words have a face and a name, read from the last line, like “— Mochi”. No name there? Then it says “Your team”. A name is only a label, not a proof, so it never allows anything.
 - Home is for what needs you. “With the team” below it means: you wrote something, and your AIs still have to deal with it. So it has a clock, never a check mark.
+- Has nothing changed on something under “With the team” for more than a day? Then it says for how long, and its page has a “Move to Bin” button. Never for a draft: it may not be sent yet. The sheet has no time for a card, so this browser counts from the moment it first saw these words, up to the last news from the sheet. So it may say too little, but never too much.
 - An answer isn’t finished yet? Your AI starts a line with ⏳. Then it waits under “With the team”, too, without an “All done” button.
 - Your wishes, like “Call me Captain”, live in the Custom tab, and the good parts of old things live in the Book tab. You can read both here. An older sheet without these tabs opens too.
 - “Make my Book” is the small book at the top of Bin. It only writes one wish in Out. Your AIs do the work, and nothing gets deleted.
@@ -92,7 +93,8 @@ Google also asks for a page with your privacy words. Ours is `privacy.html`. Rea
 - [ ] “Start new” with the real Google.
 - [ ] Coming back after one day.
 - [ ] A real iPhone, and Safari on a Mac with the real Google.
-- [ ] Reading it with a screen reader.
+- [x] What Chrome tells a screen reader: every button has a name, every page has one big title, and the words are easy to read, in light and dark.
+- [ ] Listening to it with a real screen reader, like VoiceOver.
 - [x] The blank sheet, put into a new Google Sheet with File → Import. Every tab, menu, color and rule arrived, and the Freezer stayed hidden.
 
 Coming next: a second file for the Freezer when one sheet gets too full, and reading only the newest part of Hall and Bin. Today each look reads all of both.

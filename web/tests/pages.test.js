@@ -70,6 +70,21 @@ test('on a phone Enter starts a new line, and ⌘ + Enter on a small keyboard se
   await p.sees('Sent to the team');
   assert.equal((await texts(p, '.row')).filter((r) => r.includes('One')).length, 1, 'both at once is never two');
 });
+test('the team is quiet for days: the row and the page say it, and one tap moves the card to Bin', { skip }, async () => {
+  const p = await browser.page(); await p.go(`${address}/dev/pretend.html?test`); await p.tap('Just look around'); await p.sees('3 things for you'); await p.wait(650);
+  const row = () => p.run(() => [...document.querySelectorAll('.row')].find((e) => e.innerText.includes('quiet café')).querySelector('.state').innerText), buttons = () => texts(p, '.read .buttons button');
+  const later = (days) => p.run((d) => { const now = Date.now.bind(Date); Date.now = () => now() + d * 864e5; return store.refresh(); }, days);
+  assert.equal(await row(), 'Waiting for the team');
+  await later(1.2); assert.equal(await row(), 'Waiting for the team · 1 day');
+  await later(2); assert.equal(await row(), 'Waiting for the team · 3 days');
+  assert.ok(!(await texts(p, '.card.focus')).join(' ').includes('days'), 'what waits for you is never late');
+  await p.tap('You: Find a quiet café'); await p.sees('Nothing has happened here for 3 days. Is your AI’s chat still open?'); assert.deepEqual(await buttons(), ['Move to Bin']);
+  await p.wait(650); await p.tap('Move to Bin', '.read'); await p.gone('quiet café');
+  // A draft may not be sent yet, so nobody puts it away by accident.
+  await p.run(() => store.quick(store.data.items.Draft[0], 'send')); await p.sees('Undo'); await p.gone('Undo'); await p.until(() => !store.saving);
+  await p.run(() => store.refresh()); await later(2); await p.sees('You said send · 2 days'); await p.tap('To Demo Friend'); await p.sees('Nothing has happened here for 2 days.'); assert.deepEqual(await buttons(), []);
+  assert.deepEqual(p.errors, []); await p.close();
+});
 test('your Book: chapters, pages, and a small wish in Bin that asks first', { skip }, async () => {
   const p = await demo();
   await p.tap('More', '.tabs'); await p.tap('Book'); await p.sees('Good to know'); assert.deepEqual(await texts(p, '.heading'), ['Party', 'Good to know']);
@@ -134,4 +149,22 @@ test('the small buttons in Bin show one kind, also together with the search', { 
   await p.tap('All', '.chips'); await p.sees('Which evening'); assert.equal(await count(), 1);
   await p.run(() => { document.documentElement.style.fontSize = '40px'; }); // Too wide for the page? Then only this line slides.
   assert.deepEqual(await p.run(() => { const c = document.querySelector('.chips'), s = document.querySelector('.scroll'); return [c.scrollWidth > c.clientWidth, s.scrollWidth <= s.clientWidth]; }), [true, true]);
+});
+
+test('someone who can’t see the page hears it all: every button has a name, every page one big title', { skip }, async () => {
+  const p = await demo(); await p.tell('Accessibility.enable');
+  const NAMED = new Set(['button', 'link', 'textbox', 'dialog', 'region', 'group', 'image']);
+  const hear = async () => (await p.tell('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored).map((n) => ({ role: n.role?.value, name: (n.name?.value ?? '').replace(/\s+/g, ' ').trim(), level: n.properties?.find((x) => x.name === 'level')?.value.value }));
+  const check = async (page) => {
+    await p.wait(650); const all = await hear();
+    assert.deepEqual(all.filter((n) => NAMED.has(n.role) && !n.name), [], page); assert.equal(all.filter((n) => n.level === 1).length, 1, page);
+    return all.filter((n) => n.role === 'button').map((n) => n.name);
+  };
+  assert.ok((await check('Home')).includes('Home, 3 things for you'), 'not only “3 Home”');
+  for (const card of ['Which cover', 'To Demo Friend', 'You: Give me two', 'You: Find a quiet']) { await p.tap(card); const names = await check(card); assert.deepEqual([names.filter((n) => n === 'More').length, names.includes('More choices')], [1, true], 'two buttons, two names'); await p.tap('Back'); await p.wait(650); }
+  for (const tab of ['Hall', 'Tasks', 'More']) { await p.tap(tab, '.tabs'); await check(tab); }
+  for (const room of ['The bros', 'Book', 'Bin', 'Custom', 'How Soba works']) { await p.tap(room); await check(room); await p.tap('Back'); await p.wait(650); }
+  await p.tap('Close made-up data'); await p.wait(300);
+  assert.deepEqual((await hear()).filter((n) => n.role === 'dialog').map((n) => n.name), ['Close the made-up data?'], 'a little window says its question first');
+  assert.deepEqual(p.errors, []); await p.close();
 });

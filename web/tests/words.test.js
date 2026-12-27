@@ -89,6 +89,7 @@ async function walk([width, height, size, phone], kind, steps, look = wrong) {
 const PAGES = [['start', () => {}], ['Home', async (p, w) => { await p.tap(w('Just look around')); await p.wait(700); }], ...['Hall', 'Tasks', 'The bros', 'Book', 'Bin', 'Custom', 'How Soba works'].map((name) => [name, (p, w, menu) => menu(name)]),
   ['a task', async (p, w, menu) => { await menu('Tasks'); await p.tap('Build the demo app', '.page'); }],
   ['the Book window', async (p, w, menu) => { await menu('Bin'); await p.tap(w('Make my Book')); }], ['the Book window, away', (p, w) => p.tap(w('Not now'))],
+  ['days without the team', async (p, w, menu) => { await menu('Home'); await p.run(() => { const now = Date.now.bind(Date); Date.now = () => now() + 12.5 * 864e5; return store.refresh(); }); }], ['a card without the team', (p) => p.tap('quiet café')],
   ['invite', async (p, w, menu) => { await menu('The bros'); await p.tap(w('Invite an AI')); }],
   ['closing the made-up data', async (p, w, menu) => { await menu('Custom'); await p.wait(MOMENT); if (await p.run(() => !!document.querySelector('.tabs'))) { await p.tap(w('Back')); await p.wait(MOMENT); } await p.tap(w('Close made-up data')); }],
   ['a long note', async (p, w) => { await p.tap(w('Cancel')); await p.run(() => store.say('A long note from Google. '.repeat(6).trim(), 30)); }]];
@@ -101,7 +102,7 @@ for (const kind of ['long', 'signs']) {
 /** In this made-up language every sentence of Soba stands between ⟦ and ⟧. Words without them have to come from the sheet, or somebody forgot say('…'). */
 const forgotten = (sheet) => {
   const out = [];
-  const check = (text) => { for (const part of text.replace(/⟦[^⟦⟧]*(?:⟦[^⟦⟧]*⟧[^⟦⟧]*)*⟧/g, '\n').split('\n')) { const s = part.replace(/\s+/g, ' ').replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ''); if (/\p{L}{2}/u.test(s) && !sheet.includes(s) && !/^(Soba|Dez|(Chat|Wish) \d+.*)$/.test(s)) out.push(s.slice(0, 80)); } };
+  const check = (text) => { for (const part of text.replace(/⟦[^⟦⟧]*(?:⟦[^⟦⟧]*⟧[^⟦⟧]*)*⟧/g, '\n').split('\n')) { const s = part.replace(/\s+/g, ' ').replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ''); if (/\p{L}{2}/u.test(s) && !sheet.includes(s) && !/^(Soba|Dez|Tage|(Chat|Wish) \d+.*)$/.test(s)) out.push(s.slice(0, 80)); } };
   for (const e of document.querySelectorAll('#soba *')) {
     if ([...e.childNodes].some((n) => n.nodeType === 3) && !e.closest('.line')) check([...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(''));
     for (const a of ['aria-label', 'placeholder', 'title', 'alt']) if (e.hasAttribute(a)) check(e.getAttribute(a));

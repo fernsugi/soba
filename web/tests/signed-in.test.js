@@ -53,6 +53,8 @@ test('Custom shows your wishes, newest first, and nothing there can be changed',
   const p = await signedIn();
   await p.tap('More', '.tabs'); await p.tap('Custom'); await p.sees('Call me Captain');
   assert.deepEqual(await texts(p, '.wish h2'), ['Short answers, please', 'Call me Captain ⚓️']);
+  const cards = await p.run(() => [...document.querySelectorAll('.card.wish')].map((e) => [e.querySelector('.topping').innerHTML, e.getBoundingClientRect().top, e.getBoundingClientRect().bottom]));
+  assert.equal(cards.length, 2); assert.notEqual(cards[0][0], cards[1][0], 'every wish has its own topping'); assert.ok(cards[1][1] - cards[0][2] >= 8, 'and its own card, with space in between');
   assert.equal(await p.run(() => document.querySelectorAll('.wish .time').length), 0); // No time: a wish counts today, too.
   assert.equal(await p.run(() => document.querySelectorAll('.scroll button, .scroll input, .scroll textarea').length), 0);
   for (const row of [2, 3]) await tell('friend', { tab: 'Custom', row, col: 2, value: '' });
