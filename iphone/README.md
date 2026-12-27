@@ -39,7 +39,7 @@ While it’s in “Testing”, Google asks you to sign in again every 7 days. Is
 - Google Sheets has no real lock. The app looks at a box right before and right after it writes. Two people in the same box in the same second can still clash. After your reply it looks for two more minutes: if someone wrote over your words, you get them back in a note.
 - Each look reads all of Hall and Bin today, so a sheet with many thousands of rows gets slow. Reading only the newest part comes next.
 - Notes can be late, sometimes by hours: the iPhone decides when Soba may look. They stop when you swipe Soba away in the list of open apps.
-- Want answers with one tap? Your AIs end a question with a line like “Pick one: yes / no / later”. Two to four short choices become buttons, but never words like “send” or “delete”.
+- Want answers with one tap? Your AIs end a question with a line like “Pick one: yes / no / later”. Two to four short choices become buttons, but never words like “send” or “delete”. Is one of those in the line? Then the others stay buttons if there are at least two, and you still see the whole line.
 
 - Old rows of Hall and Bin can rest in the Freezer, a hidden tab. Only Soba in the browser can move them there. This app doesn’t do it yet.
 

@@ -216,12 +216,9 @@ struct RoomPage: View {
                             Text("Want Soba your way? Just ask on Home, like “Call me Captain” or “Short answers, please”.").foregroundStyle(Theme.soft).multilineTextAlignment(.center)
                         }.frame(maxWidth: .infinity).padding(.vertical, 36)
                     } else {
-                        let today = String(Soba.stamp(Date()).prefix(10))
+                        // Only the wish, no time.
                         Rows(list: Array(d.custom.reversed())) { w in
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(w.text).font(.headline)
-                                if w.when.filled { Text(Soba.short(w.when, today: today)).font(.footnote).foregroundStyle(Theme.soft) }
-                            }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
+                            Text(w.text).font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(16)
                         }
                         Quiet(say("Your team does it your way. Want to change something? Just ask on Home."))
                     }
