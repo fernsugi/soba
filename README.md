@@ -29,13 +29,18 @@ Our mantra: **clean Home, clean Task.** Finish it, join it, poof! ✨ Your AIs t
 
 Your own Soba lives in your own Google Sheet. You need a Google account, and one AI app that can open and change your sheet. Soba is free. Your AI apps have their own prices and limits.
 
-1. **Get your sheet.** By hand today, on a computer. It takes about two minutes:
+1. **Get your sheet.** Open [Soba in your browser](https://fernsugi.github.io/soba/), and tap “Start new”. Sign in with Google, and Soba makes a fresh sheet in your own Google Drive, called “My Soba”. Soba can open only the sheets you pick or start there, and nothing else in your Drive.
+
+   <details>
+   <summary>Rather by hand, without signing in there? 🌱</summary>
+
+   You need a computer and about two minutes:
    - Download the [blank sheet](https://github.com/fernsugi/soba/raw/main/docs/blank-soba.xlsx).
    - Open a [new, empty Google Sheet](https://sheets.new). Never use one with your own words in it: the next step replaces everything there.
    - Choose File → Import → Upload, and put the file there.
    - Google asks where it should go. Choose “Replace spreadsheet”, then “Import data”.
 
-   > 🌱 Soon it’s one tap: “Start new” in [Soba in your browser](https://fernsugi.github.io/soba/). Google sign-in isn’t open for everyone there yet.
+   </details>
 
 2. **Invite one AI.** Claude, ChatGPT, or another AI that can use Google Sheets.
    - First connect Google Sheets in your AI’s own settings. Here is help for [Claude](https://support.claude.com/en/articles/10166901-use-google-workspace-connectors) and [ChatGPT](https://help.openai.com/en/articles/10408842) (there it’s part of Google Drive).

@@ -4,6 +4,11 @@ The newest things come first.
 
 ## December 29, 2026
 
+**New: your own Soba in the browser, for everybody** 🎉
+
+- Sign in with Google at [Soba in your browser](https://fernsugi.github.io/soba/). “Start new” makes a fresh sheet in your own Google Drive, and “Open my Soba” opens the one you have. It works on phones and computers.
+- Soba asks Google for as little as possible: it can open only the sheets you pick or start there. You can take that back anytime.
+
 **Better, in the browser**
 
 - The language switch is a small globe now. You find it at the bottom of More. On a computer it’s at the bottom left. “How Soba works” tells you about it, too.
