@@ -30,7 +30,7 @@ Then paste [our invite words](invite.md) into a new chat with it. Can’t your A
 
 **Does Claude ask you every time it writes in the sheet?** That’s a safety setting in Claude, and you can change it for just this job:
 
-- In a Claude chat: open [your connectors](https://claude.ai/customize/connectors/yours) and click Google Sheets. Under “Tool permissions”, pick “Always allow” for two tools: update values and append values. It counts for every sheet Claude can open there, so let the other tools keep asking.
+- In a Claude chat: open [your connectors](https://claude.ai/customize/connectors/yours) and click Google Sheets. Under “Tool permissions”, pick “Always allow” for two tools: update values and append values. It counts for every sheet Claude can open there, and they can write over old words. So let the other tools keep asking.
 - In Claude Code in the cloud: click the + in the message box, then “Permission mode”, then “Auto”.
 - Is it a company account? Then Claude may ask anyway. Only the company’s admin can change that.
 
