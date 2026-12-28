@@ -42,6 +42,7 @@ h1.words, .words h1 { font-weight: 400; }
 .words { line-height: 1.4; }
 .soft, .quiet { color: var(--soft); }
 .quiet { padding: 8px 4px; }
+.under { margin-top: -10px; padding: 0 4px; text-align: center; text-wrap: balance; } /* It belongs to the button above it. */
 .big { font-size: 1.294rem; font-weight: 700; line-height: 1.27; }
 
 /* The page around everything: as tall as what you can see, with one part that scrolls. */
@@ -200,7 +201,7 @@ h1.words, .words h1 { font-weight: 400; }
 .typing { .tabs { display: none; } .bar { padding-bottom: 10px; } .page:not(:has(> .bar)) .scroll > .column { padding-bottom: 28px; } .page::after { display: none; } }
 
 /* Messages float over the page, so nothing has to make room for them. They come from the top: on the title, or under “Back”. */
-.toasts { position: relative; z-index: 4; width: 100%; max-width: 40rem; height: 0; margin: 0 auto; }
+.toasts { position: relative; z-index: 4; width: 100%; max-width: 40rem; height: 0; margin: 0 auto; container-type: inline-size; }
 .toasts.high .toast { top: -70px; }
 .header > * { transition: opacity .2s; }
 .header:has(+ .high > .toast) > * { opacity: 0; }
@@ -209,6 +210,11 @@ h1.words, .words h1 { font-weight: 400; }
 .typing .toasts.low:last-child .toast { bottom: 12px; }
 .toast { position: absolute; inset: 2px 16px auto; display: flex; align-items: center; gap: 12px; padding: 15px 18px; border-radius: 26px; background: #1d2a22; color: #fff; box-shadow: 0 5px 14px #0000002e; animation: drop .25s ease-out; > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } &.act { padding: 6px 6px 6px 18px; } }
 .pill { flex: none; min-height: 44px; padding: 0 18px; border-radius: 99px; background: var(--gold); color: var(--on-gold); font-weight: 700; &:active { opacity: .7; } }
+/* Very big letters: the words get the whole width, and the button sits where the message starts. So you can always reach “Undo”. */
+@container (width < 12rem) {
+  .toast.act { flex-direction: column-reverse; align-items: stretch; padding: 12px; > span { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; } }
+  .toasts.low .toast.act { flex-direction: column; > span { display: block; } }
+}
 
 /* Back, and the small menu. */
 .round { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--pill); box-shadow: 0 2px 12px #0000001a; font-size: 17px; }

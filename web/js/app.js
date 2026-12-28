@@ -77,6 +77,7 @@ export function start(store, root) {
     scrolls.clear(); folds.clear();
     for (const o of [finds, shown, last]) for (const k of Object.keys(o)) delete o[k];
     [card, gone, dialog, menu, edit, auto, here] = [null, null, null, false, null, null, null];
+    root.querySelectorAll('.ghost').forEach((x) => x.remove()); // A card that is just sliding away.
     history.replaceState(0, '');
   }
   /** Screen readers and the keyboard start at the top of the new page, but a box you're typing in stays yours. */
@@ -149,7 +150,12 @@ export function start(store, root) {
   const openApp = (item) => item.app && (store.isDemo ? button([icon('open'), say('Open {app}', { app: item.app.name })], () => store.say(say('In your own Soba, this opens {app}.', { app: item.app.name })), '', { key: 'app' })
     : h('a', { class: 'button', key: 'app', href: item.app.link, target: '_blank', rel: 'noopener noreferrer' }, icon('open'), say('Open {app}', { app: item.app.name })));
   const shortName = (item) => short(item.cells[1].trim(), 60, 1) ?? `${item.cells[1].trim()}…`;
-  const sendIt = (item, after) => button(say('Send it'), () => { store.sendDraft(item, shortName(item)); after?.(); }, 'gold', { disabled: !filled(item.cells[1]) });
+  /** On a phone, leaving Soba ends the Undo time. A small line says so before you tap, and a screen reader reads it with the button. */
+  const sendIt = (item, after) => {
+    const ready = filled(item.cells[1]), line = ready && !MOUSE.matches && (after ? 'undo-page' : 'undo-card');
+    return [button(say('Send it'), () => { store.sendDraft(item, shortName(item)); after?.(); }, 'gold', { disabled: !ready, ...(line && { 'aria-describedby': line }) }),
+      line && h('p', { id: line, class: 'quiet under' }, say('5 seconds to undo, if you stay in Soba.'))];
+  };
 
   // MARK: a box to type or talk in
 
@@ -165,8 +171,8 @@ export function start(store, root) {
     return true;
   }
   function talkBox(el, { about }) {
-    let now = about, sent = false;
-    const box = Object.assign(document.createElement('textarea'), { rows: 1, value: store.word(now.key) ?? now.start ?? '' });
+    let now = about, sent = false, draft = store.word(now.key);
+    const box = Object.assign(document.createElement('textarea'), { rows: 1, value: draft ?? now.start ?? '' });
     const go = Object.assign(document.createElement('button'), { type: 'button', className: 'send' });
     const ready = () => filled(box.value) && box.value !== (now.start ?? '') && !(sent && now.editing);
     const grow = () => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`; go.disabled = !ready(); };
@@ -186,18 +192,30 @@ export function start(store, root) {
     go.setAttribute('aria-label', now.name);
     box.placeholder = now.hint;
     box.setAttribute('aria-label', now.hint);
-    box.oninput = () => { typing(); store.setWord(now.key, box.value === (now.start ?? '') ? '' : box.value); grow(); };
+    box.oninput = () => { typing(); store.setWord(now.key, box.value === (now.start ?? '') ? '' : box.value); draft = store.word(now.key); grow(); };
     box.onfocus = typing;
     box.onblur = () => store.typing(false);
     // On a computer Enter sends, and Shift + Enter starts a new line. While you pick Japanese letters, Enter only picks them.
     box.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.metaKey || e.ctrlKey || MOUSE.matches)) { e.preventDefault(); go.click(); } };
     go.onmousedown = (e) => e.preventDefault(); // The first tap sends. It doesn't only close the keyboard.
-    go.onclick = async () => {
+    go.onclick = () => {
       if (!ready()) return;
+      if (box.value !== (draft ?? now.start ?? '')) box.oninput(); // Some typing helpers change your words without telling the page.
+      const { key } = now, words = box.value;
+      // Two tabs may show the same words. Each new request gets its own free column, so only one tab may take them, also when both send in the same second.
+      // A reply has its own box, and that one is checked right before saving anyway.
+      const take = () => {
+        if (box.isConnected && now.key === key && box.value === words && ready()) submit();
+      };
+      if (key === 'ask' && !store.isDemo && navigator.locks) navigator.locks.request('soba.words', take);
+      else take();
+    };
+    const submit = async () => {
       const { key, send, start = '', editing } = now, words = box.value;
+      if (!store.takeWord(key, words)) { draft = store.word(key); box.value = draft ?? start; grow(); return; }
+      draft = undefined;
       if (!editing) box.value = start; // While you change old words, the box simply closes.
       sent = true;
-      store.setWord(key, '');
       grow();
       if (matchMedia('(pointer: coarse)').matches) box.blur(); // The keyboard goes, so you see what happens.
       store.typing(false); // An empty box has nothing to protect, so news comes in again.
@@ -213,9 +231,12 @@ export function start(store, root) {
     };
     const born = () => { grow(); if (now.focus || now.editing) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } };
     return { born, renew: ({ about: next }) => {
-      const other = next.key !== now.key, words = store.word(next.key) ?? (other ? next.start ?? '' : '');
-      now = next;
-      if (box.value !== words && (other || (filled(words) && (!box.matches(':focus') || !filled(box.value))))) box.value = words;
+      const other = next.key !== now.key, saved = store.word(next.key);
+      // Replace a focused draft only when the box still matches what we remembered.
+      const follows = draft !== undefined && box.value === draft;
+      now = next; draft = saved;
+      const words = saved ?? next.start ?? '';
+      if (box.value !== words && (other || follows || (filled(saved) && (!box.matches(':focus') || !filled(box.value))))) box.value = words;
       grow();
     } };
   }
@@ -533,15 +554,15 @@ export function start(store, root) {
 
   /** Three doors: your own sheet, a fresh one, or made-up words. */
   function welcome() {
-    const again = store.sheetID, google = store.google.ready, off = store.signingIn;
+    const again = store.sheetID, google = store.google.ready, off = store.signingIn || store.leaving;
     const inside = (picture, name, words) => [h('span', { class: 'pic', 'aria-hidden': 'true' }, picture), h('span', { class: 'lines' }, h('strong', {}, name), h('span', {}, words))];
     const door = (picture, name, words, onclick, look = '', disabled = false) => h('button', { type: 'button', key: name, class: `door ${look}`, disabled, onclick }, inside(picture, name, words));
     return h('main', { class: 'welcome', key: 'welcome' }, h('div', { class: 'hello' }, bowl('happy', 'cream'), h('h1', { tabindex: -1 }, 'Soba'), h('p', {}, say('Your team, your sheet,\none warm bowl.')), google && h('p', { class: 'what' }, say('You ask, your AI helpers answer, all in your own Google Sheet.'))),
       h('div', { class: 'start' }, store.problem && h('p', { class: 'problem', role: 'alert' }, store.problem),
-        google && door('🍜', store.signingIn ? say('One moment…') : say('Open my Soba'), again ? say('Sign in with Google. It opens the sheet from last time.') : say('Sign in with Google, then pick your sheet.'), () => store.signIn(), 'gold', off),
-        google && again && h('button', { type: 'button', key: 'another', class: 'plain light', disabled: store.signingIn, onclick: () => store.signIn({ another: true }) }, say('Pick another sheet')),
+        google && door('🍜', off ? say('One moment…') : say('Open my Soba'), again ? say('Sign in with Google. It opens the sheet from last time.') : say('Sign in with Google, then pick your sheet.'), () => store.signIn(), 'gold', off),
+        google && again && h('button', { type: 'button', key: 'another', class: 'plain light', disabled: off, onclick: () => store.signIn({ another: true }) }, say('Pick another sheet')),
         google && door('🌱', say('Start new'), say('New here? Soba makes a fresh sheet in your Google Drive.'), () => store.signIn({ fresh: true }), '', off),
-        door('👀', say('Just look around'), say('Made-up words. No sign-in, and nothing is saved.'), () => store.openDemo(), google ? '' : 'gold'),
+        door('👀', say('Just look around'), say('Made-up words. No sign-in, and nothing is saved.'), () => store.openDemo(), google ? '' : 'gold', store.leaving),
         // Not set up yet? Then there is no shut door, but a way that works today.
         !google && h('a', { key: 'by hand', class: 'door', href: 'https://github.com/fernsugi/soba#like-it-make-it-yours-in-three-bites-' }, inside('🌱', say('Start by hand'), say('Put the blank sheet in your own Google Drive.'))),
         h('p', { class: 'soft' }, google ? say('Soba can open only the sheet you pick or start here, to show it and save your words. You can take that back anytime.') : say('Signing in with Google isn’t open here yet.'), ' ', h('a', { href: 'privacy.html' }, say('Your privacy')))));
@@ -612,8 +633,9 @@ export function start(store, root) {
   };
   view?.addEventListener('resize', size); view?.addEventListener('scroll', size);
 
-  // Leaving the page saves right away. Coming back reads the sheet again. In between it looks every 30 seconds.
-  document.addEventListener('visibilitychange', () => (document.hidden ? store.wentAway() : store.cameBack()));
+  // On a phone, going away may be the last thing this page hears, so it saves right away. On a computer you may only look at another tab, so the Undo time goes on.
+  // Coming back reads the sheet again. In between it looks every 30 seconds.
+  document.addEventListener('visibilitychange', () => (document.hidden ? store.wentAway({ closing: !MOUSE.matches }) : store.cameBack()));
   // You signed out in another tab? Then this one closes, too.
   addEventListener('storage', (e) => store.elsewhere(e.key === 'soba.sheet' || e.key === null));
   addEventListener('beforeunload', (e) => { if (store.unsaved) { store.wentAway(); e.preventDefault(); } });

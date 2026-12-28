@@ -30,7 +30,7 @@ const BOXES = [
   { name: 'Task', tab: '#2d4960', label: 180, box: 278, title: ['🍜  Task', '#1d3347', '#2d4960', '🧹 Done? Save to Bin first!'],
     rows: [['💡  What?', 116, MINT], ['🔥  Priority', 56, PEACH, { bold: true }, choose(PRIORITIES)], ['🚦  Status', 56, SKY, { bold: true }, choose(STATUSES)],
       ['📅  Until', 56, LILAC, day, { condition: { type: 'DATE_IS_VALID' }, strict: true }], ['🤖  Agent’s note', 138, GRAY]] },
-  { name: 'Role', tab: '#426739', label: 173, box: 320, size: 14, title: ['🤖  Agent name', '#294d31', '#426739'], names: true, rows: [['🎭  Role', 255, LEAF, { verticalAlignment: 'TOP' }], ['⏳  Now', 80, LEAF, { verticalAlignment: 'TOP' }]] },
+  { name: 'Role', tab: '#426739', label: 173, box: 320, size: 14, title: ['🤖  Agent name', '#294d31', '#426739'], names: true, rows: [['🎭  Role', 255, LEAF, { verticalAlignment: 'TOP' }], ['⏳  Now', 80, LEAF, { verticalAlignment: 'TOP' }], ['🔋  Energy', 80, LEAF, { verticalAlignment: 'TOP' }]] },
 ];
 /** Colors in Task that change by themselves: which row, when, the box, its words. */
 const task = (row, when, fill, ink, bold = true) => ({ ranges: [{ sheetId: 4, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: 2 }],

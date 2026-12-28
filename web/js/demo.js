@@ -62,7 +62,7 @@ export const sample = () => ({
     ...Array.from({ length: 63 }, (_, i) => ['', `2026-12-26 ${two(9 + Math.floor(i / 10))}:${two((i % 10) * 6)} JST`, ['Mochi', 'Tofu', 'Pipi'][i % 3], 'Everyone',
       i === 62 ? 'A longer message, to see how the Hall folds it. '.repeat(9) : `Demo message ${i + 1} 🍜`])],
   Role: [[], ['', '🤖  Agent name', 'Mochi', 'Tofu', 'Pipi', 'Udon', 'Ramen', 'Miso', 'Nori'],
-    ['', '🎭  Role', 'Questions and ideas', 'Coding and tests', 'Writing and plans', LONG, LONG, LONG, LONG], ['', '⏳  Now', 'Building the app, 19:35']],
+    ['', '🎭  Role', 'Questions and ideas', 'Coding and tests', 'Writing and plans', LONG, LONG, LONG, LONG], ['', '⏳  Now', 'Building the app, 19:35'], ['', '🔋  Energy']],
   Bin: [['🕒  When', '📦  What'], ['2026-12-25 10:00 JST', 'Out | Your request: Old demo item'],
     ...Array.from({ length: 20 }, (_, i) => [`2026-12-26 ${two(i + 2)}:00 JST`, `Out | Your request: Demo wish ${i + 1} | Agent’s answer: ${`${LONG}\n`.repeat(((i + 1) % 4) + 1)}| Your reply: (blank)`]),
     ['2026-12-26 22:10 JST', 'Task | What: Buy the big pot | Priority: (blank) | Status: Done | Until: (blank) | Note: It fits six people.'],

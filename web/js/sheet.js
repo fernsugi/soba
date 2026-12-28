@@ -396,6 +396,8 @@ export class Soba {
   #missing = 0;
   /** What was on its way when the connection dropped. Did it land after all? Then a second try doesn't save it twice. */
   #tried = new Map();
+  /** The store checks that the visit is still active after each read and just before each write. */
+  beforeWrite = () => {};
   constructor(backend, clock = () => new Date()) { this.backend = backend; this.clock = clock; }
 
   async load() {
@@ -410,7 +412,7 @@ export class Soba {
     const extra = (tab) => (this.#newest.includes(tab) ? grids[names.length + this.#newest.indexOf(tab)] : []);
     const s = new Snapshot(), [hall, role, bin] = grids.slice(TABS.length), custom = extra('Custom'), book = extra('Book');
     TABS.forEach((tab, i) => {
-      inPlace(tab, grids[i].map((_, y) => at(grids[i], y + 1, 2)).slice(FIRST - 1));
+      if (grids[i].length) inPlace(tab, grids[i].map((_, y) => at(grids[i], y + 1, 2)).slice(FIRST - 1));
       for (let col = FIRST; col <= width(grids[i]); col += 1) {
         const cells = FIELDS[tab].map((_, n) => at(grids[i], 3 + n, col));
         if (cells.some(filled)) s.items[tab].push(new Item(tab, col, cells));
@@ -474,6 +476,7 @@ export class Soba {
     await this.#add('Bin', 1, 2, row, !!before);
     await afterSaving(async () => {
       await this.#same(item);
+      this.beforeWrite();
       await this.backend.clear(boxes(item));
     });
     this.#tried.delete(key);
@@ -488,6 +491,7 @@ export class Soba {
     for (let limit = FULL, left = 5; ;) {
       const step = await this.#oldRows(tab, limit);
       if (!step) return moved;
+      this.beforeWrite();
       try { await this.backend.change(step.changes); }
       catch (e) {
         if (e.taken && left > 1) { left -= 1; continue; } // Another phone was faster. So look again at what's left to do.
@@ -550,6 +554,7 @@ export class Soba {
   /** Writes only into an empty box or the one we just checked, then reads it back. */
   async #put(place, text) {
     const spot = { ...place, rows: 1, cols: 1 };
+    this.beforeWrite();
     await saving(() => this.backend.write(spot, [[text]]));
     await afterSaving(() => this.#check(spot, [text]));
   }
@@ -559,6 +564,7 @@ export class Soba {
     if (again && grid.some((_, y) => row.every((v, i) => at(grid, y + 1, col + i) === v))) return;
     let last = Math.max(grid.length, first - 1);
     while (last >= first && !row.some((_, i) => filled(at(grid, last, col + i)))) last -= 1;
+    this.beforeWrite();
     const spot = await saving(() => this.backend.append({ tab, row: last, col, rows: 1, cols: row.length }, row));
     await afterSaving(async () => {
       const right = spot?.tab === tab && spot.col === col && spot.row > last, ours = (words, y, x) => row.every((v, i) => at(words, y, x + i) === v);
@@ -573,10 +579,17 @@ export class Soba {
     if (row.some((v, i) => at(now, 1, i + 1) !== v)) throw new SobaError(say('The sheet shows something else in that box. Take another look.'), { changed: true });
   }
 }
+/** The little pictures in front of the three rows of Out. */
+const PICTURES = ['📝', '🤖', '💛'];
 /** Soba finds a box by its row. If the last label sits in another row, someone added or took away one, and your words could land in the wrong box. */
 function inPlace(tab, labels) {
   const y = labels.findIndex((l) => has(l, FIELDS[tab].at(-1)));
-  if (y >= 0 && y !== FIELDS[tab].length - 1) throw new SobaError(say('The rows in “{tab}” are different now. Soba stops here, so your words don’t land in the wrong box. Please put the rows back the way they were.', { tab }));
+  // A new request goes in an empty column, so there's nothing next to it that would look odd. That's why Soba has to know each row of Out for sure: by our name, or by its little picture.
+  // So your own names are fine, also in your own language, as long as the picture stays.
+  const name = (s) => s.replace(/^[^\p{L}\p{N}]*/u, '').trim().replace(/\s+/g, ' ').replaceAll("'", '’').toLowerCase();
+  const is = (label = '', n) => name(label) === name(FIELDS.Out[n]) || label.includes(PICTURES[n]);
+  const wrong = tab === 'Out' && PICTURES.some((_, i) => PICTURES.some((_, n) => is(labels[i], n) !== (n === i)));
+  if (wrong || (y >= 0 && y !== FIELDS[tab].length - 1)) throw new SobaError(say('The rows in “{tab}” are different now. Soba stops here, so your words don’t land in the wrong box. Please put them back like this, from row 3 down: {rows}.', { tab, rows: FIELDS[tab].join(', ') }));
 }
 const boxes = (item) => ({ tab: item.tab, row: FIRST, col: item.col, rows: FIELDS[item.tab].length, cols: 1 });
 

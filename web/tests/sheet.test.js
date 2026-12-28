@@ -407,3 +407,40 @@ test('a wish in Custom is one short line, also when an older sheet has your full
   same(custom.map((w) => w.text), ['Call me Captain ⚓️', 'Short answers, please']);
   sheet.set('Custom', 2, 3, 'Please call me Captain from now on.'); same((await soba.load()).custom, custom);
 });
+
+test('a row of Out with a name nobody knows, or with the name or picture of another row, stops everything and says how to put it back', async () => {
+  for (const [row, label] of [[3, 'おねがい'], [3, 'Agent’s answer'], [3, '💛  부탁'], [4, '  '], [5, '🤖  agent’s ANSWER'], [5, '📝  Your reply']]) {
+    const [sheet, soba] = make(); sheet.set('Out', row, 2, label);
+    for (const work of [() => soba.load(), () => soba.ask('Tea?')]) await assert.rejects(work(), /from row 3 down: Your request, Agent’s answer, Your reply\./);
+    assert.equal(sheet.writes, 0);
+  }
+});
+test('Out must identify each row before a new request, change, reply or move to Bin', async () => {
+  for (const [row, label] of [[3, 'Not your request'], [4, ''], [5, 'Your request']]) {
+    const [sheet, soba] = make(), { items: { Out } } = await soba.load();
+    sheet.set('Out', row, 2, label);
+    for (const work of [() => soba.load(), () => soba.ask('Tea?'), () => soba.rewrite(Out[1], 'Tea?'), () => soba.reply(Out[0], 'Yes'), () => soba.moveToBin(Out[0])]) {
+      await assert.rejects(work(), /The rows in “Out” are different/);
+    }
+    assert.equal(sheet.writes, 0);
+  }
+  const [sheet, soba] = make();
+  sheet.tabs.Out = [];
+  await assert.rejects(soba.ask('Tea?'), /The rows in “Out” are different/);
+  assert.equal(sheet.writes, 0);
+  sheet.set('Out', 3, 2, 'Your request'); sheet.set('Out', 4, 2, "Agent's answer"); sheet.set('Out', 5, 2, 'Your reply');
+  await soba.ask('Tea?'); assert.equal(sheet.get('Out', 3, 3), 'Tea?');
+});
+
+test('your own names for the rows of Out are fine, also in your own language, as long as the little pictures stay', async () => {
+  for (const names of [['Your request', "Agent's answer", 'Your reply'], ['📝  부탁', '🤖  답장', '💛  내 대답'], ['📝 おねがい', '🤖 こたえ', '💛 へんじ'], ['📝', '🤖', '💛']]) {
+    const [sheet, soba] = make(), names4 = (rows) => rows.forEach((name, i) => sheet.set('Out', 3 + i, 2, name));
+    names4(names); await soba.load(); await soba.ask('Tea?');
+    assert.equal(sheet.get('Out', 3, 5), 'Tea?');
+    const { writes } = sheet;
+    for (const moved of [['', ...names], ['My notes', ...names], [names[0], 'My notes', ...names.slice(1)], names.slice(1)]) { // One row more or less, and Soba stops.
+      names4([...moved, '', ''].slice(0, 5)); await assert.rejects(soba.ask('More tea?'), /The rows in “Out” are different/);
+    }
+    assert.equal(sheet.writes, writes);
+  }
+});
