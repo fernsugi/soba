@@ -150,6 +150,13 @@ struct Quiet: View {
     var body: some View { Text(text).foregroundStyle(Theme.soft).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4).padding(.vertical, 8) }
 }
 
+/// A small line right under a button. It says what happens before you tap.
+struct Under: View {
+    var text: String
+    var body: some View { Text(text).font(.subheadline).foregroundStyle(Theme.soft).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, -4) }
+}
+extension Store { static var undoFirst: String { say("5 seconds to undo, if you stay in Soba.") } }
+
 /// Plain words from the sheet, with web links you can tap.
 struct Linked: View {
     private let text: Text
@@ -340,17 +347,18 @@ private struct Loading: View {
 /// Floats over the page, so nothing has to make room for it.
 struct ToastBar: View {
     @Environment(Store.self) private var store
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
+        // With very big letters “Undo” comes first and gets its own line, so you always reach it.
+        let big = size.isAccessibilitySize
         ZStack {
             if let t = store.toast {
-                HStack(spacing: 12) {
+                (big ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))) {
+                    if t.undo, big { undo }
                     Text(t.text).frame(maxWidth: .infinity, alignment: .leading)
-                    if t.undo {
-                        Button("Undo") { store.undo() }.fontWeight(.bold).foregroundStyle(Theme.onGold)
-                            .padding(.horizontal, 18).frame(minHeight: 44).background(Theme.gold, in: .capsule)
-                    }
+                    if t.undo, !big { undo }
                 }
-                .foregroundStyle(.white).padding(.leading, 18).padding(.trailing, t.undo ? 6 : 18).padding(.vertical, t.undo ? 6 : 15)
+                .foregroundStyle(.white).padding(.leading, big && t.undo ? 12 : 18).padding(.trailing, t.undo ? big ? 12 : 6 : 18).padding(.vertical, t.undo ? 6 : 15)
                 .background(Color(hex: 0x1D2A22), in: .rect(cornerRadius: 26))
                 .shadow(color: .black.opacity(0.18), radius: 14, y: 5)
                 .padding(.horizontal, 16)
@@ -359,6 +367,12 @@ struct ToastBar: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: store.toast == nil)
+    }
+    private var undo: some View {
+        Button { store.undo() } label: {
+            Text("Undo").fontWeight(.bold).foregroundStyle(Theme.onGold).padding(.horizontal, 18)
+                .frame(maxWidth: size.isAccessibilitySize ? .infinity : nil, minHeight: 44).background(Theme.gold, in: .capsule)
+        }
     }
 }
 

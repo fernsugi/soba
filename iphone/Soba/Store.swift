@@ -66,7 +66,7 @@ import SwiftUI
     private static let unsent = "unsent"
     private var hiding: Task<Void, Never>?
     private var away = false
-    /// You signed out yourself. Until the next page opens, no words go back into a box, so the next person never sees them.
+    /// You signed out yourself. Until your sheet opens again, no words go back into a box or into a note, so the next person never sees them.
     @ObservationIgnored private var left = false
     /// Your real words, kept safe while you look at the made-up data.
     private var realWords: [String: String] = [:]
@@ -101,7 +101,7 @@ import SwiftUI
     }
     func open(_ backend: Backend) async {
         soba = Soba(backend: backend, onlyNewest: onlyNewest); doubts = []
-        left = false
+        if !isDemo { left = false }
         visit += 1; saving = false; refreshing = false // A slow reading from before must not keep this page empty.
         real = nil; data = nil; problem = ""; phase = .open
         times = isDemo ? [:] : memory.dictionary(forKey: Self.since) as? [String: Date] ?? [:]
@@ -120,11 +120,16 @@ import SwiftUI
     }
     /// Writes down what isn't in the sheet yet, in case the phone stops the app.
     private func remember() {
-        let list = lostOnes + changes.filter { !$0.demo }.map(\.text)
+        let list = left ? [] : lostOnes + changes.filter { !$0.demo }.map(\.text)
         if list.isEmpty { memory.removeObject(forKey: Self.unsent) } else { memory.set(list.joined(separator: "\n"), forKey: Self.unsent) }
     }
     private func lose(_ c: Change) {
         guard !c.demo else { return }
+        if left { // Only that something is missing, never what.
+            let words = say("You signed out before everything was saved. Next time, please look if it’s all there.")
+            if phase == .welcome { problem = words } else { show(words, for: 8) }
+            return
+        }
         lostOnes.append(c.text)
         notice = Self.lost(lostOnes.joined(separator: "\n"))
     }
@@ -151,7 +156,7 @@ import SwiftUI
     func settled(_ item: Item) { words[item.id] = nil; versions[item.id] = nil }
     /// Words that came back while you were typing the next ones. They get their own note, so nothing is lost.
     func giveBack(_ words: String) {
-        guard !isDemo, !lostOnes.contains(where: { $0.contains(words.trimmed) }) else { return }
+        guard !isDemo, !left, !lostOnes.contains(where: { $0.contains(words.trimmed) }) else { return }
         lostOnes.append(words.trimmed)
         notice = Self.lost(lostOnes.joined(separator: "\n")); remember()
     }
@@ -229,7 +234,7 @@ import SwiftUI
         if phase == .open { close() } else { problem = "" }
         if stopped { problem = say("You signed out, so your last tap stopped. Its card is back on Home next time.") }
         guard !demo else { return }
-        left = true
+        left = true; lostOnes = []; notice = nil; remember()
         signingIn = true; defer { signingIn = false } // A new sign-in waits until the old one is really gone.
         _ = await line?.value
         await auth.signOut(); words = [:]; realWords = [:]; versions = [:]; forgetSeen(); Bell.shared.stop()
@@ -285,18 +290,20 @@ import SwiftUI
     }
     /// The connection dropped right after a “send”? As soon as the sheet answers again, we look: is it still the same draft? If not, “send” comes out.
     private func settleDoubts(_ soba: Soba) async {
-        let list = doubts; doubts = []
+        let list = doubts, now = visit; doubts = []
         var out = false
         for d in list {
             do { if try await soba.settle(d) { out = true } } catch { doubts.append(d) }
         }
+        guard now == visit else { return } // Signed out while we looked? Then this belongs to a page that is gone.
         if out { show(SobaError.changed.text, for: 8); await load(soba) }
     }
     /// “Show older” in Hall and Bin.
     func older(_ tab: String) async {
         guard let soba else { return }
+        let now = visit
         await soba.more(tab)
-        await load(soba)
+        if now == visit { await load(soba) }
     }
 
     /// Shows the change at once and saves it. Returns true when the sheet has it.
@@ -375,7 +382,7 @@ import SwiftUI
         // Read the sheet once, after the last change in line. With bad net that can take long, so your words don't wait for it.
         if trouble == nil || (trouble as? SobaError)?.changed == true {
             if !busy { await load(c.soba) }
-        } else if !busy { Task { await load(c.soba) } }
+        } else if !busy { Task { if c.visit == visit { await load(c.soba) } } }
         if c.visit == visit { saving = busy }
         return trouble == nil
     }

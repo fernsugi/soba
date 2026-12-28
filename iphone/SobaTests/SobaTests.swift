@@ -268,7 +268,8 @@ final class SobaTests: XCTestCase {
         await sheet.signOut(); await store.leave()
         let ok = await last.value; XCTAssertFalse(ok)
         XCTAssertEqual(store.phase, .welcome); XCTAssertTrue(store.words.isEmpty); XCTAssertTrue(store.versions.isEmpty)
-        XCTAssertTrue(store.notice?.contains("Blue bowl") == true, "you still hear about the one that didn't work")
+        XCTAssertTrue(store.problem.contains("before everything was saved"), "you still hear that one didn't work")
+        XCTAssertFalse(store.problem.contains("Blue bowl")); XCTAssertNil(store.notice)
     }
     /// The worst moment: the draft changes, “send” lands under it, and the connection drops before we can look.
     @MainActor func testSendComesOutAgainWhenTheNetIsBack() async throws {
@@ -911,6 +912,36 @@ final class SobaTests: XCTestCase {
         await store.open(sheet)
         XCTAssertTrue(store.data![.draft].contains { $0.id == draft.id && !$0.said.filled }, "the card is back")
         XCTAssertNil(store.notice)
+    }
+    /// Miso's save fails after signing out. Taro signs in next on the same phone, and sees none of Miso's words.
+    @MainActor func testTheNextPersonNeverSeesYourWords() async throws {
+        let memory = Self.memory(), miso = DemoSheet(), store = Store(info: [:], memory: memory)
+        await store.open(miso)
+        await miso.slowDown(.milliseconds(150))
+        let last = Task { await store.save("Your request: Miso's secret") { try await $0.ask("Miso's secret") } }
+        try await Task.sleep(for: .milliseconds(30))
+        await miso.signOut()
+        let out = Task { await store.leave() }
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertNil(memory.string(forKey: "unsent"), "also when the app stops right now")
+        await out.value; let ok = await last.value
+        XCTAssertFalse(ok); XCTAssertNil(store.notice); XCTAssertNil(memory.string(forKey: "unsent"))
+        XCTAssertFalse(store.problem.isEmpty); XCTAssertFalse(store.problem.contains("secret"))
+        store.giveBack("Miso's secret"); store.putBack("Miso's secret", "ask", "")
+        await store.open(DemoSheet())
+        XCTAssertNotNil(store.data); XCTAssertNil(store.notice); XCTAssertNil(store.words["ask"]); XCTAssertEqual(store.problem, "")
+        for later in [store, Store(info: [:], memory: memory)] { await later.open(DemoSheet()); XCTAssertNil(later.notice) }
+    }
+    /// “Show older” was still looking when you signed out. The next page keeps its own sheet.
+    @MainActor func testALateLookNeverReachesTheNextPage() async throws {
+        let miso = DemoSheet(), taro = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(miso)
+        try await Soba(backend: miso).ask("Miso's secret")
+        await miso.slowDown(.milliseconds(150))
+        let old = Task { await store.older("Hall") }
+        try await Task.sleep(for: .milliseconds(30))
+        await store.leave(); await store.open(taro); await old.value
+        XCTAssertFalse(store.data?[.out].contains { $0.cells[0].contains("secret") } ?? true)
     }
     /// A slow save is still on its way? The page is empty at once, nothing new starts, and the old save arrives.
     @MainActor func testSigningOutEmptiesThePageAtOnce() async throws {
