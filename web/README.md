@@ -51,6 +51,8 @@ Did you copy Soba to your own address? Then you need your own client ID, because
 
 Any place for plain files works. Copy everything except `dev`, `tests` and `config.local.js`. It needs an `https://` address. Don’t send the header `Cross-Origin-Opener-Policy: same-origin`, or Google’s sign-in window can’t talk to the page.
 
+In our own repo the job “Put Soba online” does it: a change in `web` is merged into `main`, all tests run, and the new page goes online. Is one test red? Then the old page stays. So merging means “live”.
+
 Google also asks for a page with your privacy words. Ours is `privacy.html`. Read it, and change what’s different for you, like the link for questions.
 
 ## What stays private 🤫
