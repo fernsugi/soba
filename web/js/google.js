@@ -24,14 +24,6 @@ export class GoogleSheets {
     if (!spot) throw new SobaError(say('Google answered in a new way. Please check the sheet.'), { changed: true });
     return spot;
   }
-  /** What the file has besides words: each tab's number and size, and the marks that Soba leaves when it moves old rows. */
-  async about() {
-    const { sheets = [], developerMetadata = [] } = await this.#send('GET', '?fields=sheets.properties,developerMetadata');
-    return { tabs: Object.fromEntries(sheets.map(({ properties: p }) => [p.title, { id: p.sheetId ?? 0, cols: p.gridProperties?.columnCount ?? 0 }])), marks: developerMetadata.map((m) => ({ id: m.metadataId, value: m.metadataValue })) };
-  }
-  /** Many changes in one step. Google does all of them, or none. */
-  async change(requests) { await this.#send('POST', ':batchUpdate', { requests }); }
-
   #send(method, path, body) { return send(this.#net, method, this.#base + path, this.#key(), body); }
 }
 
@@ -84,7 +76,6 @@ export function oops(code, answer, saving = false) {
     const tab = /Unable to parse range: '?([^'!]+)/.exec(said)?.[1]; // Only a missing tab is about the sheet itself.
     if (tab) return Object.assign(shut(say('We can’t find the {tab} tab here. Is this your Soba? If you gave the tab a new name, change it back.', { tab })), { noTab: tab });
     if (said.includes('protected cell')) return new SobaError(say('This box is locked in the sheet. Ask the owner to unlock it.'));
-    if (/metadata with that ID already exists/i.test(said)) return new SobaError(say('Someone else is doing this right now. Please try again in a minute.'), { taken: true });
     if (/above the limit of [\d,.]+ cells/i.test(said)) return new SobaError(say('This Google Sheet is completely full. It has no room for this.'));
     if (said.includes('exceeds grid limits')) return new SobaError(say('This tab is full. Move something finished to Bin, then try again.'));
   }
@@ -93,7 +84,7 @@ export function oops(code, answer, saving = false) {
   // Not picked yet, gone, or not shared with you any more. Google may say the same for all of them.
   if (code === 404) return shut(say('We can’t find this sheet right now. Pick it again. If it’s someone else’s sheet, ask them if it’s still shared with you.'));
   if (code === 403 && !saving) return new SobaError(say('We’re not sure you can open this sheet right now. Please try again.'), { unclear });
-  return new SobaError(say('Google Sheets didn’t answer ({code}). Please try again.', { code }), { maybeSaved: saving && code >= 500, unclear, odd: code === 400 });
+  return new SobaError(say('Google Sheets didn’t answer ({code}). Please try again.', { code }), { maybeSaved: saving && code >= 500, unclear });
 }
 
 const script = (src) => new Promise((ok, no) => {
@@ -106,24 +97,33 @@ const stopped = () => Object.assign(new SobaError(say('You closed Google’s win
 /** The values from config.js, or none. During a trial the doors to Google show only at the address with #try at the end. */
 export const values = ({ trial = false, ...own }, end = '') => (trial && end !== '#try' ? {} : own);
 
-/** Google's own windows for signing in and for picking a sheet. No password ever reaches this page. */
+/** Google's own window, for signing in and for picking your sheet. No password ever reaches this page. */
 export class Google {
   #key = ''; #until = 0; #email = ''; #ready = null;
   /** Goes up with every sign-out, so nothing from before can use the next person's key. */
   #round = 0;
   /** Which Google account this is. Only kept while the page is open. */
   who = '';
-  constructor({ clientID = '', apiKey = '', project = '' }) { Object.assign(this, { clientID, apiKey, project }); }
-  get ready() { return this.clientID.endsWith('.apps.googleusercontent.com') && this.apiKey !== '' && this.project !== ''; }
+  constructor({ clientID = '' }) { this.clientID = clientID; }
+  get ready() { return this.clientID.endsWith('.apps.googleusercontent.com'); }
   /** Loads Google's own code before you tap, or the browser may block its window. */
   prepare() {
-    this.#ready ??= Promise.all([script('https://accounts.google.com/gsi/client'), script('https://apis.google.com/js/api.js').then(() => new Promise((ok, no) => {
-      globalThis.gapi.load('picker', { callback: ok, onerror: () => no(new SobaError(say('We can’t reach Google right now. Please try again.'))) });
-    }))]).catch((e) => { this.#ready = null; throw e; });
+    this.#ready ??= script('https://accounts.google.com/gsi/client').catch((e) => { this.#ready = null; throw e; });
     return this.#ready;
   }
 
-  async signIn({ again = false } = {}) {
+  async signIn({ again = false } = {}) { await this.#window({ prompt: again ? '' : 'select_account', login_hint: (again && this.#email) || undefined }); }
+  /**
+   * Signs in and picks a sheet, both in the same window. Soba can open only the one you pick. Gives its ID.
+   * Google also has a list that sits inside our page. But Safari and Brave hide Google's cookies in there. Then it asks you to sign in once more, in a new tab, and what you pick in that tab never comes back.
+   */
+  async pick() {
+    const answer = await this.#window({ prompt: 'consent', trigger_onepick: true, mimetypes: 'application/vnd.google-apps.spreadsheet' });
+    const id = /^[\w-]+/.exec(String(answer.picked_file_ids ?? ''))?.[0]; // With more than one, there's a comma between them.
+    if (!id) { this.signOut(); throw new SobaError(say('Google didn’t tell Soba which sheet you picked. Please try again.')); }
+    return id;
+  }
+  async #window(more) {
     if (!this.ready) throw new SobaError(say('Google sign-in isn’t set up yet.'));
     await this.prepare();
     const { oauth2 } = globalThis.google.accounts;
@@ -131,7 +131,7 @@ export class Google {
       oauth2.initTokenClient({
         // Only the light access. Google would also add what you gave other apps of the same project, like Soba on the iPhone.
         include_granted_scopes: false,
-        client_id: this.clientID, scope: SCOPE, prompt: again ? '' : 'select_account', login_hint: (again && this.#email) || undefined,
+        client_id: this.clientID, scope: SCOPE, ...more,
         callback: (r) => (r.error ? no(r.error === 'access_denied' ? stopped() : new SobaError(say('Google sign-in didn’t finish. Please try again.'))) : ok(r)),
         error_callback: (e) => no(e.type === 'popup_closed' ? stopped() : new SobaError(e.type === 'popup_failed_to_open' ? say('Your browser stopped Google’s window. Allow it for this page, then try again.') : say('Google sign-in didn’t finish. Please try again.'))),
       }).requestAccessToken();
@@ -139,6 +139,7 @@ export class Google {
     if (!oauth2.hasGrantedAllScopes(answer, SCOPE)) throw new SobaError(say('Please tick the box for the files you pick when you sign in.'));
     this.#key = answer.access_token; this.#until = Date.now() + (Number(answer.expires_in) - 60) * 1000;
     await this.#ask();
+    return answer;
   }
   /** Asks Google whose key this is, so your words never go on with another account. Not sure who? Then nobody comes in, and you can try again. */
   async #ask() {
@@ -153,19 +154,6 @@ export class Google {
     }
     this.#key = ''; this.#until = 0;
     throw new SobaError(say('We can’t reach Google right now. Please try again.'));
-  }
-  /** Google's window with your sheets. Soba can open only the one you pick. Gives its ID, or null when you close the window. */
-  async pick() {
-    const { picker } = globalThis.google;
-    return new Promise((ok) => {
-      // Google only hides its window, with the key still in there. So it leaves the page right away.
-      const done = (id) => { ok(id); setTimeout(() => win.dispose(), 0); };
-      const win = new picker.PickerBuilder().setAppId(this.project).setDeveloperKey(this.apiKey).setOAuthToken(this.#key).setTitle(say('Pick your Soba'))
-        .addView(new picker.DocsView(picker.ViewId.SPREADSHEETS).setMode(picker.DocsViewMode.LIST))
-        .setCallback((d) => { if (d.action === picker.Action.PICKED) done(d.docs[0].id); if (d.action === picker.Action.CANCEL) done(null); })
-        .build();
-      win.setVisible(true);
-    });
   }
   create() { return makeSheet(this.#key); }
   sheet(id) {

@@ -1,7 +1,7 @@
 // What a Soba sheet looks like, and how to read and write it safely.
 // The same rules as in the iPhone app. No page code in here, so it can be tested on its own.
 
-import { count, language, say } from './words.js';
+import { language, say } from './words.js';
 
 /** The four tabs with one item per column, and the labels of their boxes from row 3 down. */
 export const FIELDS = {
@@ -18,15 +18,8 @@ export const shown = (word) => (Object.hasOwn(SHOWN, word) ? SHOWN[word] : word)
 /** What “Make my Book” writes in Out for you. Your AIs know these words, so they stay in English. The end may change one day, so only the start counts. */
 export const BOOK_WISH = 'Please make my Book 📖 Write the good parts of Hall and Bin in it.';
 const BOOK_START = 'Please make my Book 📖';
-/** Hall and Bin get longer every day. With more than FULL rows Soba offers to put the older ones in the Freezer. The newest ones STAY. */
-export const FULL = 1000, STAY = 500;
-/** Google gets at most this many rows in one step. */
-const STEP = 5000;
-/** Where the words start, which columns they fill, and what goes where: from this column, so many of them, to that column in the Freezer. */
-const LONG = { Hall: { first: 4, col: 2, cols: 4, moves: [[2, 1, 1], [5, 1, 2], [3, 2, 5]] }, Bin: { first: 2, col: 1, cols: 2, moves: [[1, 2, 1]] } };
-const FREEZER = ['When', 'What', 'Frozen', 'Old place', 'From', 'To'];
-/** Every step leaves a mark in the file with the next number, and Google takes each number only once. So two phones at the same moment never move twice. */
-const MARK = 527100000;
+/** Hall and Bin get longer every day. With more than FULL rows Soba offers to make your Book. Your AIs move the old rows then. Soba itself never moves or deletes a row. */
+export const FULL = 1000;
 const TABS = Object.keys(FIELDS);
 const FIRST = 3; // Items start in column C, and in row 3.
 
@@ -38,7 +31,9 @@ const letters = new Intl.Segmenter();
 export const split = (s) => Array.from(letters.segment(s), (x) => x.segment);
 /** A short number for some words. So a place or a person can be remembered without the words themselves. */
 export const number = (words) => { let n = 5381; for (const c of words) n = (Math.imul(n, 33) ^ c.codePointAt(0)) >>> 0; return n.toString(36); };
-export const has = (s, words) => s.toLocaleLowerCase().includes(words.toLocaleLowerCase());
+/** “Ｓｏｂａ” in wide letters is “soba”, too. */
+const plain = (s) => s.normalize('NFKC').toLocaleLowerCase();
+export const has = (s, words) => plain(s).includes(plain(words));
 
 /** The first part of a long text, or null when it's short enough already. */
 export function short(text, size, lines) {
@@ -75,7 +70,7 @@ export function when(text, today = stamp().slice(0, 10)) {
   if (t.startsWith(today)) return t.slice(today.length).trim();
   const m = /^(\d{4})-(\d\d)-(\d\d)(?: (.+))?$/.exec(t), month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m?.[2]) - 1];
   if (!month) return t;
-  if (language !== 'en') return new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', ...(m[1] !== today.slice(0, 4) && { year: 'numeric' }) }).format(new Date(m[1], m[2] - 1, m[3])) + (m[4] ? `, ${m[4]}` : '');
+  if (language !== 'en') return new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', ...(m[1] !== today.slice(0, 4) && { year: 'numeric' }) }).format(new Date(m[1], m[2] - 1, m[3])) + (m[4] ? ` ${m[4]}` : ''); // “12월 26일 21:10”
   return `${month} ${Number(m[3])}${m[1] === today.slice(0, 4) ? '' : ` ${m[1]}`}${m[4] ? `, ${m[4]}` : ''}`;
 }
 
@@ -119,9 +114,9 @@ const PICK = /^[^\p{L}\p{N}_\r\n]*pick one[^\p{L}\p{N}_\r\n]*[:：](.*)$/gimu;
 const BIG = new RegExp([
   // English, then Japanese, Chinese and Korean.
   String.raw`\b(?:(?:re-?)?(?:send|sent|share|publish|delete|erase|wipe|pay|buy|purchase|submit)(?:s|d|ed)?|(?:re-?)?(?:send|shar|publish|delet|eras|wip|pay|buy|purchas|submitt)ing|(?:post|order) (?:it|this|now))\b`,
-  '送信|送る|送って|送付|共有|シェア|公開|投稿|削除|消去|消す|消して|支払|払う|払って|購入|買う|買って|設定を',
+  '送信|(?<!見)送(?:る|っ|り|付|金)|提出|共有|シェア|公開|投稿|削除|消(?:す|去|して)|(?<!取り)消し|支払|払(?:う|っ|い)|振り?込|購入|買(?:う|っ|い(?!物))|注文|設定を', // 見送る is only “not this time”.
   '发送|發送|寄出|寄给|分享|共享|公开|发布|發布|删除|刪除|删掉|支付|付款|购买|購買|转账|轉帳',
-  '보내|전송|공유|게시|공개|삭제|결제|지불|송금|구매',
+  '보(?:내|낼|낸|냄|냅)|발송|전송|제출|공유|게시|공개|올(?:려|리기|릴)|삭제|지(?:우기|워|울)|결제|지불|송금|이체|구매|구입|주문|설정을',
   // Whole words in Spanish, Portuguese, Italian, French, German, Dutch, Indonesian, Turkish, Vietnamese and Filipino.
   String.raw`(?<!\p{L})(?:${[
     'env[ií](?:a|o|e|ar|al[oa]|en|ado)', 'm[aá]nd(?:a|ar|are|al[oa]|e)', 'invi(?:a|o|are|al[oa])', 'compart(?:e|ir|a|o)', 'compartilh(?:a|e|ar)', 'partilh(?:a|e|ar)', 'condivid(?:i|ere|o)',
@@ -134,6 +129,9 @@ const BIG = new RegExp([
   'отправ|пошл|поделит|опублик|удал|сотри|оплат|заплат|купи|ส่ง|แชร์|ลบ|จ่าย|ซื้อ|เผยแพร่|भेज|साझा|हटा|मिटा|भुगतान|खरीद|ارسل|أرسل|إرسال|شارك|مشاركة|احذف|حذف|ادفع|دفع|شراء|اشتر|انشر|نشر',
 ].join('|'), 'iu');
 const big = (words) => BIG.test(words.normalize('NFKC'));
+/** “Which one?” and “Write your name” need your own words, so “Go for it” is no answer there. In English, Korean and Japanese. */
+const OPEN_WHAT = /^[^\p{L}\p{N}_]*(?:which|what|when|where|who|how)\b|언제(?!든|나)|어디|누구|누가|무엇|무슨|뭐|뭘|어느|어떤|어떻게|몇|얼마|왜|(?:いつ|どこ|誰|だれ|何|なに)(?![かも])|どの|どれ|どちら|どっち|どう(?![かぞ])|いくつ|いくら|なぜ/iu;
+const OPEN_HOW = /\b(?:write|type|reply|say|tell|pick|choose|which)\b|(?:써|적어|골라|알려|답해|말해|정해|선택해|입력해) ?(?:줘|주|봐)|(?:書い|答え|教え|決め|選択し|入力し|返事し|伝え)て|選んで/iu;
 
 /**
  * Who wrote what: splits words at their signs, like a last line “— Mochi”. Only the name of a helper in Role counts, so a quote keeps its “— Somebody”.
@@ -230,7 +228,7 @@ export class Item {
     const { 1: rest, over } = this.#pick;
     if (over) return [];
     // With spaces around the slashes, a date like 1/9 stays in one piece.
-    const list = rest.split(rest.includes(' / ') ? ' / ' : '/').map((x) => x.replace(/^[\s“”"*_`]+|[\s“”"*_`]+$/g, '')).filter(filled);
+    const line = rest.replaceAll('／', '/'), list = line.split(line.includes(' / ') ? ' / ' : '/').map((x) => x.replace(/^[\s“”「」"*_`]+|[\s“”「」"*_`]+$/g, '')).filter(filled);
     const fine = list.length >= 2 && list.length <= 4 && list.every((x) => split(x).length < 23) && new Set(list.map((x) => x.toLowerCase())).size === list.length;
     return fine ? list : [];
   }
@@ -274,8 +272,7 @@ export class Item {
     const seen = new Set(), own = list.filter((x) => filled(x) && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
     if (own.length) return own.some(big) ? [] : own.slice(0, 4);
     // “Ok” is no answer to “Reply with a name”, so then you write your own.
-    const asks = /\b(write|type|reply|say|tell|pick|choose|which)\b/i.test(this.cells[2]) || /^[^\p{L}\p{N}_]*(which|what|when|where|who|how)\b/iu.test(this.cells[0]);
-    return asks ? [] : [say('Go for it'), say('Not now')];
+    return OPEN_HOW.test(this.cells[2]) || OPEN_WHAT.test(this.cells[0]) ? [] : [say('Go for it'), say('Not now')];
   }
 
   get title() {
@@ -327,8 +324,10 @@ export class Binned {
   get title() {
     return this.item?.title ?? (this.text.replaceAll(' | ', '\n').split('\n').find((l) => l.trim().includes(' ')) ?? this.text).trim();
   }
-  /** All the words inside, without our own labels. So “reply” doesn't find every single row. */
-  get words() { return this.item ? this.item.cells.filter(filled).join('\n') : this.text; }
+  /** All the words inside, without our own labels. So “reply” doesn't find every single row. A task's “High” and “Done” are in your language, like on its page. */
+  get words() { return this.item ? this.item.cells.map((c) => (this.item.tab === 'Task' ? shown(c) : c)).filter(filled).join('\n') : this.text; }
+  /** For the search. The words you see find it, and so do the ones in the sheet: “완료”, and “Done”. */
+  matches(words) { return has(this.words, words) || (!!this.item && this.item.cells.some((c) => has(c, words))); }
 }
 
 /** Everything the page shows. */
@@ -388,7 +387,7 @@ export class Snapshot {
  * Each write reads the boxes first and stops if someone changed them.
  * `backend` is where the boxes live: Google Sheets, or made-up data. It can read(areas), write(area, values),
  * clear(area) and append(area, row). Words are stored just as typed, so “=1+1” never becomes a formula.
- * For the Freezer it also tells about() the tabs, and can do many things in one step with change(requests).
+ * It can do nothing else. So whatever goes wrong here, no row ever moves or goes away.
  */
 export class Soba {
   /** An older sheet may not have the newest tabs yet. Then everything else still opens. After ten minutes it looks for them again. */
@@ -482,70 +481,6 @@ export class Soba {
     this.#tried.delete(key);
   }
 
-  /**
-   * Puts the older rows of Hall or Bin in the Freezer, a hidden tab in the same sheet. Gives how many went there.
-   * Google does a step completely or not at all. So no row is ever lost or there twice, and what a helper writes at that moment stays where it is.
-   */
-  async freeze(tab) {
-    let moved = 0;
-    for (let limit = FULL, left = 5; ;) {
-      const step = await this.#oldRows(tab, limit);
-      if (!step) return moved;
-      this.beforeWrite();
-      try { await this.backend.change(step.changes); }
-      catch (e) {
-        if (e.taken && left > 1) { left -= 1; continue; } // Another phone was faster. So look again at what's left to do.
-        if (e.odd) throw new SobaError(moved ? say('Google stopped in the middle. {n} old ones are in the Freezer, and the others are still here. Nothing got lost.', { n: count(moved) }) : say('Google didn’t want to move them. Everything is still where it was.'));
-        if (!e.maybeSaved) throw e;
-        // The answer got lost on its way. The mark says if Google did it.
-        const { marks } = await this.backend.about().catch(() => { throw unsure(); });
-        if (!marks.some((m) => m.id === step.id && m.value === step.mine)) throw unsure();
-      }
-      moved += step.count;
-      if (step.last) return moved; // What came in since then stays.
-      limit = STAY;
-    }
-  }
-  /** Everything Google needs for one step, or null when there's nothing to do. It reads the marks first, then the rows. Did someone move rows in between? Then our number is taken, and nothing happens. */
-  async #oldRows(tab, limit) {
-    const { first, col, cols, moves } = LONG[tab], { tabs, marks } = await this.backend.about(), here = tabs[tab], freezer = tabs.Freezer;
-    if (!here || !freezer) throw new SobaError(say('Your sheet has no Freezer tab, so nothing moved.'));
-    const [grid, [head = []], rules = []] = await this.backend.read([{ tab }, { tab: 'Freezer', row: 1, col: 1, rows: 1, cols: Math.min(freezer.cols, FREEZER.length) }, ...(tabs.Soba ? [{ tab: 'Soba' }] : [])]);
-    if (FREEZER.some((name, i) => (i < 4 || filled(head[i])) && !has(head[i] ?? '', name))) throw new SobaError(say('The Freezer tab looks different than Soba knows it, so nothing moved.'));
-    // House rules from before the Freezer let a helper clear old rows by their number. If rows move in between, it clears the wrong ones.
-    if (!rules.some((_, y) => has(at(rules, y + 1, 2), 'Freezer'))) throw new SobaError(say('The house rules in your Soba tab don’t know the Freezer yet, so nothing moved.'));
-    if (!has(at(grid, first - 1, col), 'When')) throw new SobaError(say('The top of {tab} looks different than Soba knows it, so nothing moved.', { tab }));
-    const inside = (x) => x >= col - 1 && x < col - 1 + cols, full = grid.flatMap((r, y) => (y + 1 >= first && r.some((v, x) => inside(x) && filled(v)) ? [y + 1] : []));
-    if (full.length <= limit) return null;
-    const rows = Math.min(full.at(-STAY) - first, STEP), end = first + rows;
-    const beside = grid.slice(first - 1, end - 1).findIndex((r) => r.some((v, x) => !inside(x) && filled(v)));
-    if (beside >= 0) throw new SobaError(say('There are words next to row {row} in {tab}. Nothing moved, so they don’t get lost. Put them in another place, then try again.', { row: first + beside, tab }));
-    // Did a helper fill an empty row between old ones? Then a new message sits up there. It's new when it's later than the middle of the rows that stay. A date after tomorrow is a slip of the pen.
-    const day = (y) => /^\d{4}-\d\d-\d\d/.exec(at(grid, y, col))?.[0] ?? '', stay = full.filter((y) => y >= end).map(day).filter(Boolean).sort(), middle = stay[stay.length >> 1], tomorrow = stamp(new Date(+this.clock() + 864e5)).slice(0, 10);
-    const fresh = full.find((y) => y < end && day(y) > middle && day(y) <= tomorrow);
-    if (fresh) throw new SobaError(say('Row {row} in {tab} is still new. Nothing moved, so you don’t miss it. Try again in a few days.', { row: fresh, tab }));
-
-    const id = Math.max(MARK, ...marks.map((m) => m.id).filter((n) => n > MARK && n < MARK + 1000000)) + 1, mine = `${tab} ${first}-${end - 1} ${Math.random().toString(36).slice(2)}`;
-    const spot = (sheetId, row, column) => ({ sheetId, rowIndex: row - 1, columnIndex: column - 1 }), lines = (sheetId, from, to) => ({ sheetId, dimension: 'ROWS', startIndex: from - 1, endIndex: to - 1 });
-    const part = (sheetId, from, to, column, n) => ({ sheetId, startRowIndex: from - 1, endRowIndex: to - 1, startColumnIndex: column - 1, endColumnIndex: column - 1 + n });
-    const box = (words) => ({ userEnteredValue: { stringValue: words } }), fields = 'userEnteredValue';
-    return { id, mine, last: rows < STEP, count: full.filter((y) => y < end).length, changes: [
-      { createDeveloperMetadata: { developerMetadata: { metadataId: id, metadataKey: 'soba.freezer', metadataValue: mine, location: { spreadsheet: true }, visibility: 'DOCUMENT' } } },
-      // An older Freezer has no columns yet for who wrote to whom.
-      ...(tab === 'Hall' && !(filled(head[4]) && filled(head[5])) ? [
-        ...(freezer.cols < FREEZER.length ? [{ appendDimension: { sheetId: freezer.id, dimension: 'COLUMNS', length: FREEZER.length - freezer.cols } }] : []),
-        { copyPaste: { source: part(freezer.id, 1, 2, 4, 1), destination: part(freezer.id, 1, 2, 5, 2), pasteType: 'PASTE_FORMAT' } },
-        { updateCells: { start: spot(freezer.id, 1, 5), rows: [{ values: [box('👋  From'), box('💌  To')] }], fields } }] : []),
-      // The newest move is always on top.
-      { insertDimension: { range: lines(freezer.id, 2, 2 + rows), inheritFromBefore: false } },
-      ...moves.map(([from, n, to]) => ({ cutPaste: { source: part(here.id, first, end, from, n), destination: spot(freezer.id, 2, to), pasteType: 'PASTE_NORMAL' } })),
-      { repeatCell: { range: part(freezer.id, 2, 2 + rows, 3, 1), cell: box(stamp(this.clock())), fields } },
-      { updateCells: { start: spot(freezer.id, 2, 4), rows: Array.from({ length: rows }, (_, i) => ({ values: [box(`${tab} ${first + i}`)] })), fields } },
-      // The empty rows go, and the same number comes back at the end. So the tab stays as long as it was, with the same look.
-      { deleteDimension: { range: lines(here.id, first, end) } }, { appendDimension: { sheetId: here.id, dimension: 'ROWS', length: rows } },
-    ] };
-  }
-
   async #same(item) {
     const [now, labels] = await this.backend.read([boxes(item), { tab: item.tab, row: FIRST, col: 2, rows: 8, cols: 1 }]);
     inPlace(item.tab, labels.map((_, y) => at(labels, y + 1, 1)));
@@ -569,7 +504,7 @@ export class Soba {
     await afterSaving(async () => {
       const right = spot?.tab === tab && spot.col === col && spot.row > last, ours = (words, y, x) => row.every((v, i) => at(words, y, x + i) === v);
       if (right && ours((await this.backend.read([spot]))[0], 1, 1)) return;
-      // Another phone can move old rows in this very second, and then ours sits higher up. So look for it in the whole tab first.
+      // A helper who makes your Book can move old rows in this very second, and then ours sits higher up. So look for it in the whole tab first.
       const [now] = await this.backend.read([{ tab }]);
       if (!now.some((_, y) => ours(now, y + 1, col))) throw new SobaError(right ? say('The sheet shows something else in that box. Take another look.') : say('That landed in an odd place. Please check the sheet.'), { changed: true });
     });

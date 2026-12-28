@@ -21,20 +21,16 @@ jobs:
           mkdir site
           cd web
           cp -R index.html privacy.html style.css privacy.css config.js soba.webmanifest icon.svg icons js lang ../site/
-      - name: Add the Google values, if this project has them
-        # They aren't passwords: everyone who opens the page can see them. They wait in the settings, so that a copy of these files doesn't take them along.
+      - name: Add the client ID for Google, if this project has one
+        # It isn't a password: everyone who opens the page can see it. It waits in the settings, so that a copy of these files doesn't take it along.
         if: vars.GOOGLE_CLIENT_ID != ''
         env:
           CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
-          API_KEY: ${{ vars.GOOGLE_API_KEY }}
-          PROJECT: ${{ vars.GOOGLE_PROJECT_NUMBER }}
           TRIAL: ${{ vars.GOOGLE_TRIAL }}
         run: |
-          for value in "$CLIENT_ID" "$API_KEY" "$PROJECT"; do
-            [[ "$value" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "One of the three values is empty, or has a sign that doesn't belong there."; exit 1; }
-          done
+          [[ "$CLIENT_ID" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "GOOGLE_CLIENT_ID has a sign that doesn't belong there."; exit 1; }
           [ "$TRIAL" = yes ] && trial=true || trial=false
-          printf "export const CONFIG = { clientID: '%s', apiKey: '%s', project: '%s', trial: %s };\n" "$CLIENT_ID" "$API_KEY" "$PROJECT" "$trial" > site/config.js
+          printf "export const CONFIG = { clientID: '%s', trial: %s };\n" "$CLIENT_ID" "$trial" > site/config.js
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

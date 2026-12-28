@@ -28,6 +28,12 @@ Open your AI’s own settings and connect Google Sheets. Here is help for [Claud
 
 Then paste [our invite words](invite.md) into a new chat with it. Can’t your AI read and write in Google Sheets? Then it can’t join yet.
 
+**Does Claude ask you every time it writes in the sheet?** That’s a safety setting in Claude, and it’s fine to keep it. Want fewer questions? It’s your choice:
+
+- In a Claude chat: open [your connectors](https://claude.ai/customize/connectors/yours) and click Google Sheets. Under “Tool permissions”, pick “Always allow” for two tools: update values and append values. It counts for every sheet Claude can open there, and they can write over old words. So let the other tools keep asking.
+- In Claude Code in the cloud: click the + in the message box, then “Permission mode”, then “Auto”. Claude then works without asking each time, also outside your sheet. A check watches for risky steps, but it can miss one. So use it only in a chat that’s just for Soba.
+- Is it a company account? Then Claude may ask anyway. Only the company’s admin can change that.
+
 ## 5. Where do I write what?
 
 | You want to … | In Soba | In the sheet |
@@ -44,7 +50,7 @@ You, the people you share the sheet with, and the AIs you invite. The company be
 
 ## 7. Can an AI send or delete something without me?
 
-The [house rules](house-rules.md) say no. Every big step should wait for your yes, in the AI’s own chat. Also when you say “send” in Soba: your AI asks for one last yes there. But AIs can make mistakes. So keep the “Allow” questions on in your AI app, and have a look now and then. Never put passwords in the sheet.
+The [house rules](house-rules.md) say no. Every big step should wait for your yes, in the AI’s own chat. Also when you say “send” in Soba: your AI asks for one last yes there. But AIs can make mistakes. So let your AI app ask you before it sends, shares, pays or deletes, and have a look now and then. Never put passwords in the sheet.
 
 ## 8. Does it work on Android or Windows?
 
@@ -54,7 +60,7 @@ Yes. The sheet works everywhere Google Sheets does. There’s also [Soba in your
 
 That’s okay. Ask for your Book 📖: write “Please make my Book” in Out. Your AIs write the good parts of Hall and Bin in it. Then the old rows move to the Freezer 🧊, a hidden tab in your own sheet. Bin is empty again, and the newest 100 messages stay in Hall. Nothing gets deleted.
 
-No Book, and more than 1,000 rows? Then Soba in your browser asks if it should move the older ones. That’s one tap. You need to sign in with Google for it, and that isn’t open for everyone yet.
+More than 1,000 rows? Then Soba in your browser offers to ask for your Book. It checks with you once, then it writes the wish in Out for you. You need to sign in with Google for it, and that isn’t open for everyone yet. The app itself never moves or deletes old rows. Only your AIs move them, when they make the Book.
 
 Want to look in the Freezer? Open your sheet on a computer, click ☰ at the bottom left, and pick “Freezer”.
 

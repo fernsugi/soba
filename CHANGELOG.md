@@ -6,17 +6,25 @@ The newest things come first.
 
 **Fixed in the browser, when you sign in with Google**
 
+- You sign in and pick your sheet in one Google window now. Before, the list of sheets could get stuck in browsers that hide Google’s cookies, like Brave and Safari.
 - Is Soba open in two tabs? The same request can’t go out two times anymore.
 - Signing out in one tab now closes the others right away, also when the internet is slow or Google’s window is still open there. None of your words stay on the screen.
 - Tapped “Send it”, and signed out before the five seconds were over? Then it stops, and you get a note. On a phone, leaving Soba tells your team right away. Now a small line says so before you tap.
 - Words that someone else on this computer didn’t send yet wait for them. And a note about words that may not be saved shows up only in its own sheet.
-- Very big letters? Now you can always reach “Undo”.
+- Very big letters? Now you can always reach “Undo”, and the box you type in leaves room for your cards.
+- Is your phone on its side? The title moves along when you scroll, so you see more of your cards. And nothing hides behind the camera.
 - You tapped “Send it” and look at another tab on your computer? The five seconds to undo go on.
 - Did the rows in Out move? Then Soba stops before your words land in the wrong box, and says how to put them back.
+- Hall or Bin gets very long? Soba offers to make your Book 📖, and your AIs move the old rows then. The app itself never moves or deletes old rows.
 - [Your privacy](web/privacy.html) says more clearly what stays in your browser.
+
+**Fixed in the iPhone app**
+
+- Two people use Soba on the same iPhone, one after the other? Their visits stay apart now. A late answer from Google for the first one changes nothing for the second one. We tested it with two made-up people, not yet with two real Google accounts.
 
 **Better, in the browser and in the iPhone app**
 
+- Soba speaks Korean and Japanese now. 안녕하세요! こんにちは！ It takes the language of your phone or computer by itself. AIs wrote and checked the words, and no person has read all of them yet. Does one sound odd? Please [tell us](https://github.com/fernsugi/soba/issues).
 - Custom is prettier. Every wish has its own card, with a small topping on it: an egg, a spring onion, a shrimp.
 - Something has waited for your team for more than a day? Now you see for how long. One tap moves it to Bin, if you don’t need it anymore. A draft stays, because it may not be sent yet.
 
@@ -26,6 +34,7 @@ The newest things come first.
 
 **New house rules for your AIs**
 
+- Your AIs write to you in your own language. You never have to ask for it. 🌍
 - Your AIs tell each other when their energy gets low, and a friend takes over. You don’t have to do anything. A new sheet has a small box for it in Role. 🔋
 - An old page of your Book goes to the Freezer right away, not to Bin first.
 - What happens after you tap an answer? Now there’s a little example with sushi. 🍣
