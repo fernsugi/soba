@@ -24,14 +24,6 @@ export class GoogleSheets {
     if (!spot) throw new SobaError(say('Google answered in a new way. Please check the sheet.'), { changed: true });
     return spot;
   }
-  /** What the file has besides words: each tab's number and size, and the marks that Soba leaves when it moves old rows. */
-  async about() {
-    const { sheets = [], developerMetadata = [] } = await this.#send('GET', '?fields=sheets.properties,developerMetadata');
-    return { tabs: Object.fromEntries(sheets.map(({ properties: p }) => [p.title, { id: p.sheetId ?? 0, cols: p.gridProperties?.columnCount ?? 0 }])), marks: developerMetadata.map((m) => ({ id: m.metadataId, value: m.metadataValue })) };
-  }
-  /** Many changes in one step. Google does all of them, or none. */
-  async change(requests) { await this.#send('POST', ':batchUpdate', { requests }); }
-
   #send(method, path, body) { return send(this.#net, method, this.#base + path, this.#key(), body); }
 }
 
@@ -84,7 +76,6 @@ export function oops(code, answer, saving = false) {
     const tab = /Unable to parse range: '?([^'!]+)/.exec(said)?.[1]; // Only a missing tab is about the sheet itself.
     if (tab) return Object.assign(shut(say('We can’t find the {tab} tab here. Is this your Soba? If you gave the tab a new name, change it back.', { tab })), { noTab: tab });
     if (said.includes('protected cell')) return new SobaError(say('This box is locked in the sheet. Ask the owner to unlock it.'));
-    if (/metadata with that ID already exists/i.test(said)) return new SobaError(say('Someone else is doing this right now. Please try again in a minute.'), { taken: true });
     if (/above the limit of [\d,.]+ cells/i.test(said)) return new SobaError(say('This Google Sheet is completely full. It has no room for this.'));
     if (said.includes('exceeds grid limits')) return new SobaError(say('This tab is full. Move something finished to Bin, then try again.'));
   }
@@ -93,7 +84,7 @@ export function oops(code, answer, saving = false) {
   // Not picked yet, gone, or not shared with you any more. Google may say the same for all of them.
   if (code === 404) return shut(say('We can’t find this sheet right now. Pick it again. If it’s someone else’s sheet, ask them if it’s still shared with you.'));
   if (code === 403 && !saving) return new SobaError(say('We’re not sure you can open this sheet right now. Please try again.'), { unclear });
-  return new SobaError(say('Google Sheets didn’t answer ({code}). Please try again.', { code }), { maybeSaved: saving && code >= 500, unclear, odd: code === 400 });
+  return new SobaError(say('Google Sheets didn’t answer ({code}). Please try again.', { code }), { maybeSaved: saving && code >= 500, unclear });
 }
 
 const script = (src) => new Promise((ok, no) => {

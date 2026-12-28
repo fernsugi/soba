@@ -13,6 +13,7 @@ The newest things come first.
 - Very big letters? Now you can always reach “Undo”.
 - You tapped “Send it” and look at another tab on your computer? The five seconds to undo go on.
 - Did the rows in Out move? Then Soba stops before your words land in the wrong box, and says how to put them back.
+- Hall or Bin gets very long? Soba offers to make your Book 📖, and your AIs move the old rows then. The app itself never moves or deletes old rows.
 - [Your privacy](web/privacy.html) says more clearly what stays in your browser.
 
 **Better, in the browser and in the iPhone app**

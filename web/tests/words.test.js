@@ -149,7 +149,7 @@ test('Arabic and Hebrew start on the right, everything else on the left', { skip
 test('words in many languages inside the cards', { skip }, async () => {
   const STEPS = [['Home', async (p, w) => { await p.tap(w('Open my Soba')); await p.tap('Miso'); await p.tap('My Soba'); await p.until(() => store.data?.needs > 0); }],
     ...FRIENDS.flatMap((f) => [[`the card ${f[2].slice(0, 9)}`, async (p, w, menu) => { await menu('Home'); await only(p, f); }], [`the page ${f[2].slice(0, 9)}`, (p) => p.run(() => document.querySelector('.focus .open')?.click())]]),
-    ['a long Hall', async (p, w, menu) => { await tell('long', { Hall: 1740, Bin: 1240 }); await p.run(() => store.refresh()); await menu('Hall'); await p.tap(w('Hall is getting long')); }], ['the Freezer window, away', (p, w) => p.tap(w('Not now'))],
+    ['a long Hall', async (p, w, menu) => { await tell('long', { Hall: 1740, Bin: 1240 }); await p.run(() => store.refresh()); await menu('Hall'); await p.tap(w('Hall is getting long')); }], ['the Book window, away', (p, w) => p.tap(w('Not now'))],
     ['no connection', async (p, w, menu) => { await menu('Home'); await tell('trouble', { kind: 'noNet' }); await p.run(() => store.refresh()); }]];
   const found = [];
   for (const size of [SIZES[0], SIZES[3], SIZES[7]]) for (const kind of ['plain', 'long']) { await tell('trouble', null); await tell('again', {}); found.push(...(await walk(size, kind, STEPS)).filter((x) => !x.includes('ERR_EMPTY_RESPONSE')).map((x) => `${size[0]}, letters ${size[2]}, ${kind}: ${x}`)); }

@@ -2,8 +2,8 @@
 import { bowl, face, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
-import { around, filled, FULL, has, hint, KINDS, NO_NAME, PRIORITIES, saysSend, short, STATUSES, STAY, shown as label, voices, when } from './sheet.js';
-import { count, days, say } from './words.js';
+import { around, filled, FULL, has, hint, KINDS, NO_NAME, PRIORITIES, saysSend, short, STATUSES, shown as label, voices, when } from './sheet.js';
+import { days, say } from './words.js';
 
 const TABS = [['home', say('Home')], ['hall', say('Hall')], ['tasks', say('Tasks')], ['more', say('More')]];
 /** What's behind “More”: its place, its name and its picture. On a computer they're in the menu on the left. */
@@ -307,11 +307,10 @@ export function start(store, root) {
     ghost.animate([{}, { transform: 'translateX(-60%)', opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).finished.finally(() => ghost.remove());
   }
 
-  /** Hall or Bin got very long? Then one quiet line offers to put the older ones away. It waits while your AIs read them for your Book. */
+  /** Hall or Bin got very long? Then one quiet line offers to make your Book, because your AIs move the old rows then. It waits while the Book is on its way. */
   function tooLong(tab) {
-    const moving = store.freezing === tab;
-    return (moving || (!store.data?.bookOnItsWay && store.data?.[tab.toLowerCase()].length > FULL)) && h('div', { class: 'card rows', key: 'freeze' }, row({ symbol: 'bin', title: tab === 'Hall' ? say('Hall is getting long') : say('Bin is getting long'), state: moving ? say('The older ones are moving…') : say('Put the older ones in the Freezer\u00A0🧊'),
-      onclick: () => { if (!store.freezing) { dialog = `freeze ${tab}`; update(); } } }));
+    return !store.data?.bookOnItsWay && store.data?.[tab.toLowerCase()].length > FULL && h('div', { class: 'card rows', key: 'long' }, row({ symbol: 'newbook', title: tab === 'Hall' ? say('Hall is getting long') : say('Bin is getting long'),
+      state: say('Time to make your Book\u00A0📖'), onclick: () => { dialog = 'book'; update(); } }));
   }
 
   /** Just for the AIs to write in. You read along. */
@@ -575,12 +574,6 @@ export function start(store, root) {
     if (dialog === 'book') return store.data?.bookOnItsWay ? box('book', shut, title(say('Your Book is on its way 📖')), h('p', {}, say('Your AIs are writing it. Look again a bit later.')), button(say('OK'), shut, 'gold'))
       : box('book', shut, title(say('Make your Book? 📖')), h('p', {}, say('Your AIs write the good parts of Hall and Bin in your Book. Then the old rows move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.')),
         button(say('Make my Book'), () => { dialog = null; store.makeBook(); }, 'gold'), button(say('Not now'), shut));
-    if (dialog?.startsWith('freeze ')) {
-      const tab = dialog.slice(7), n = store.data?.[tab.toLowerCase()].length ?? 0;
-      if (n > FULL) return box('freeze', shut, title(tab === 'Hall' ? say('Put old messages in the Freezer?\u00A0🧊') : say('Put old things in the Freezer?\u00A0🧊')),
-        h('p', {}, say('The newest {stay} stay here. The other {n} move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.', { stay: STAY, n: count(n - STAY) })), button(say('Move them'), () => { dialog = null; store.freeze(tab); }, 'gold'), button(say('Not now'), shut));
-      dialog = null; // Someone else did it already.
-    }
     if (dialog !== 'leave') return null;
     const words = store.unsentWords.join('\n\n'), leave = () => { dialog = null; store.leave(); update(); };
     const copy = async (e) => { try { await navigator.clipboard.writeText(words); leave(); } catch { e.target.textContent = say('Copying didn’t work'); } };

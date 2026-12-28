@@ -68,7 +68,7 @@ Google also asks for a page with your privacy words. Ours is `privacy.html`. Rea
 
 - It looks for news every 30 seconds while the page is open. When Google says “slow down”, it waits longer each time, up to about 10 minutes.
 - Two people write at the same moment? Soba looks before it writes and looks again after. When something changed, it stops, tells you, and gives you your words back. Google Sheets has no real lock, so a tiny gap stays.
-- Each time your AIs make your Book, they move the old rows of Hall and Bin to the Freezer, a hidden tab in your sheet. No Book, and more than 1,000 rows? Then Soba asks if it should move the older ones. The newest 500 stay. It’s one single step for Google: all of it happens, or nothing. A small number in the sheet, which you never see, makes sure that two phones don’t do it twice. Nothing gets deleted. Does anything look different than Soba knows it? Then nothing moves, and Soba says why. One thing it can’t see: a note or a picture on an empty cell next to an old row. That one goes away with the row.
+- Each time your AIs make your Book, they move the old rows of Hall and Bin to the Freezer, a hidden tab in your sheet. Soba itself never moves or deletes old rows. More than 1,000 rows in Hall or Bin? Then a quiet line there offers to make your Book.
 - You always see who wrote it. Your own words sit in a green box. A helper’s words have a face and a name, read from the last line, like “— Mochi”. No name there? Then it says “Your team”. A name is only a label, not a proof, so it never allows anything.
 - Home is for what needs you. “With the team” below it means: you wrote something, and your AIs still have to deal with it. So it has a clock, never a check mark.
 - Has nothing changed on something under “With the team” for more than a day? Then it says for how long, and its page has a “Move to Bin” button. Never for a draft: it may not be sent yet. The sheet has no time for a card, so this browser counts from the moment it first saw these words, up to the last news from the sheet. So it may say too little, but never too much.
@@ -92,8 +92,7 @@ Google also asks for a page with your privacy words. Ours is `privacy.html`. Rea
 ## Still to check 🔎
 
 - [x] The real Google with a practice sheet: sign in, pick it, ask, answer, send, undo. A sheet we didn’t pick stayed closed.
-- [x] The Freezer’s exact words to Google, in a practice sheet. The same move sent twice: the second one was told “already done”, and no row came twice. With a filter on, with hidden rows and with notes in the cells, everything arrived.
-- [ ] The Freezer button itself with the real Google, and a sheet where you may only look.
+- [ ] A sheet where you may only look, with the real Google.
 - [ ] “Start new” with the real Google.
 - [ ] Coming back after one day.
 - [ ] A real iPhone, and Safari on a Mac with the real Google.
@@ -101,4 +100,4 @@ Google also asks for a page with your privacy words. Ours is `privacy.html`. Rea
 - [ ] Listening to it with a real screen reader, like VoiceOver.
 - [x] The blank sheet, put into a new Google Sheet with File → Import. Every tab, menu, color and rule arrived, and the Freezer stayed hidden.
 
-Coming next: a second file for the Freezer when one sheet gets too full, and reading only the newest part of Hall and Bin. Today each look reads all of both.
+Coming next: reading only the newest part of Hall and Bin. Today each look reads all of both.

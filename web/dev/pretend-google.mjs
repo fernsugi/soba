@@ -1,8 +1,7 @@
 // A pretend Google Sheets for trying Soba and for the tests. It lives only in this server's memory, with made-up data.
 // It answers like the real one: empty ends are left out, and every kind of “no” has Google's own shape.
-import { DemoSheet } from '../js/demo.js';
+import { DemoSheet, sample } from '../js/demo.js';
 import { area } from '../js/sheet.js';
-import { PretendSheet } from './pretend-sheet.mjs';
 
 const no = (code, status, message, more = {}) => ({ code, body: { error: { code, status, message, ...more } } });
 const why = (reason) => ({ details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason }] });
@@ -17,9 +16,13 @@ export const TROUBLES = {
   sick: () => no(500, 'INTERNAL', 'Internal error encountered.'),
 };
 
+/** A whole Soba, with the two tabs that the app never opens. */
+const soba = () => new DemoSheet({ ...sample(), Soba: [[], ['', '🍜  Soba']],
+  Freezer: [['🕒  When', '📦  What', '🧊  Frozen', '📍  Old place', '👋  From', '💌  To'], ['2026-12-20 09:00 JST', 'Hello from long ago', '2026-12-24 09:00 JST', 'Hall 4', 'Mochi', 'Everyone']] });
+
 export function pretend() {
   const google = {
-    sheets: { 'my-soba': new PretendSheet(), 'shopping-list': new DemoSheet({ Food: [['Eggs']] }) },
+    sheets: { 'my-soba': soba(), 'shopping-list': new DemoSheet({ Food: [['Eggs']] }) },
     /** What's wrong right now, and only for saving if you like: { kind: 'gone', saving: true } */
     trouble: null,
     calls: [],
@@ -32,7 +35,7 @@ export function pretend() {
       if (url.pathname === '/pretend/friend') { friend(google.sheets['my-soba'], JSON.parse(body)); return say(200, {}); }
       if (url.pathname === '/pretend/long') { grow(google.sheets['my-soba'], JSON.parse(body)); return say(200, {}); }
       if (url.pathname === '/pretend/sheet') return say(200, google.sheets[url.searchParams.get('id') ?? 'my-soba'].tabs);
-      if (url.pathname === '/pretend/again') { google.sheets['my-soba'] = new PretendSheet(); google.trouble = null; google.calls = []; return say(200, {}); }
+      if (url.pathname === '/pretend/again') { google.sheets['my-soba'] = soba(); google.trouble = null; google.calls = []; return say(200, {}); }
 
       const [, id, rest] = /^\/pretend\/v4\/spreadsheets(?:\/([^/:]+)(?:\/values)?(.*))?$/.exec(url.pathname) ?? [];
       const saving = ask.method !== 'GET', { kind, saving: only, ms = 4000 } = google.trouble ?? {};
@@ -57,8 +60,7 @@ export function pretend() {
 }
 
 /** A new sheet with the words Google was asked to write. */
-const made = ({ sheets }) => Object.assign(new PretendSheet(Object.fromEntries(sheets.map(({ properties, data }) => [properties.title, data[0].rowData.map((r) => r.values.map((v) => v.userEnteredValue?.stringValue ?? ''))]))), {
-  ids: Object.fromEntries(sheets.map(({ properties: p }) => [p.title, p.sheetId])), cols: Object.fromEntries(sheets.map(({ properties: p }) => [p.title, p.gridProperties.columnCount])) });
+const made = ({ sheets }) => new DemoSheet(Object.fromEntries(sheets.map(({ properties, data }) => [properties.title, data[0].rowData.map((r) => r.values.map((v) => v.userEnteredValue?.stringValue ?? ''))])));
 
 /** Empty boxes at the end of a row, and empty rows at the end, are left out. Just like Google does it. */
 function trim(grid) {
@@ -70,11 +72,9 @@ const place = (range) => area(range) ?? { tab: range.replace(/^'|'$/g, '').repla
 
 async function work(sheet, method, rest, url, body) {
   try {
-    if (rest === ':batchUpdate') { await sheet.change(JSON.parse(body).requests); return { code: 200, body: { replies: [] } }; }
-    if (method === 'GET' && !rest) {
-      const { tabs, marks } = await sheet.about();
-      return { code: 200, body: { sheets: Object.entries(tabs).map(([title, { id: sheetId, cols: columnCount }], index) => ({ properties: { sheetId, title, index, gridProperties: { rowCount: 1000, columnCount } } })),
-        ...(marks.length && { developerMetadata: marks.map(({ id, value }) => ({ metadataId: id, metadataKey: 'soba.freezer', metadataValue: value, location: { locationType: 'SPREADSHEET', spreadsheet: true }, visibility: 'DOCUMENT' })) }) } };
+    if (rest === ':batchUpdate') { // The real one can do much more here, like moving or deleting rows. Soba only paints a fresh sheet, so anything else is a mistake.
+      const other = JSON.parse(body).requests.find((r) => r.repeatCell?.fields !== 'userEnteredFormat');
+      return other ? no(400, 'INVALID_ARGUMENT', `Soba never asks for this: ${Object.keys(other)}`) : { code: 200, body: { replies: [] } };
     }
     if (method === 'GET') {
       const ranges = url.searchParams.getAll('ranges');
@@ -93,7 +93,7 @@ async function work(sheet, method, rest, url, body) {
     return { code: 200, body: { updatedRange: range } };
   } catch (e) {
     const tab = /The (.+) tab/.exec(e.message)?.[1];
-    return no(400, 'INVALID_ARGUMENT', tab ? `Unable to parse range: '${tab}'` : e.google ?? e.message);
+    return no(400, 'INVALID_ARGUMENT', tab ? `Unable to parse range: '${tab}'` : e.message);
   }
 }
 

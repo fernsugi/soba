@@ -4,9 +4,9 @@ import { serve } from '../dev/server.mjs';
 import { chrome, open } from './browser.mjs';
 
 export const skip = chrome ? false : 'Chrome isn’t here';
-export let browser, address;
+export let browser, address, google;
 let server;
-before(async () => { if (chrome) [{ server, address }, browser] = await Promise.all([serve(), open()]); });
+before(async () => { if (chrome) [{ server, address, google }, browser] = await Promise.all([serve(), open()]); });
 after(async () => { await browser?.close(); server?.close(); server?.closeAllConnections(); });
 
 export const PHONE = {}, HALF = { phone: false, scale: 1, width: 860, height: 760 }, WIDE = { phone: false, scale: 1, width: 1440, height: 860 };

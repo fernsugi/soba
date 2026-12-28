@@ -1,6 +1,6 @@
 // Everything the page knows and does. It shows each change at once, and saves in order behind the scenes.
 import { BOOK_WISH, filled, number, shown, Soba, SobaError } from './sheet.js';
-import { count, say } from './words.js';
+import { say } from './words.js';
 
 const SHEET = 'soba.sheet', WORDS = 'soba.words', UNSENT = 'soba.unsent', SINCE = 'soba.since';
 const PAUSED = say('Google lets us in for one hour at a time.');
@@ -45,8 +45,6 @@ export class Store {
   /** Goes up with every Undo, so Home can bring the last card back. */
   undone = 0;
   undoTime = 5000;
-  /** Old rows of this tab are on their way to the Freezer. */
-  freezing = '';
 
   /** The sheet as we last read it. */
   #real = null;
@@ -431,11 +429,11 @@ export class Store {
     return this.#line;
   }
   async #run(c) {
-    let trouble = null, got;
+    let trouble = null;
     // Its sheet closed while it was waiting, or you signed out in another tab? Then it isn't sent any more, and you get a note. So it looks after the wait, and once more right before each write.
     const { soba } = c, check = () => { if (c.visit !== this.#visit || this.#over) throw new SobaError(say('This sheet is closed.')); };
     try {
-      got = await oneByOne(() => {
+      await oneByOne(() => {
         check();
         soba.beforeWrite = check;
         return c.work(soba);
@@ -451,7 +449,7 @@ export class Store {
       // The sheet has it now, so it stays, even if the next reading fails.
       this.#turn += 1;
       for (const s of [this.#real, this.#held]) if (s) c.show(s);
-      if (c.done && !this.#undoable) this.say(typeof c.done === 'function' ? c.done(got) : c.done);
+      if (c.done && !this.#undoable) this.say(c.done);
     } else if (trouble) {
       if (this.#over) this.sync(); // You signed out in another tab, and this one only hears of it now. So first what the browser still keeps, then the note for this one.
       if (here) this.#show();
@@ -500,8 +498,8 @@ export class Store {
     this.#lostOnes = [...this.#lostOnes.filter((x) => x.id !== c.id), c];
     this.#tell();
   }
-  /** Yours, and about this sheet. A note from an older Soba has no sheet with it. Signing out counts all of yours, because then they're gone. */
-  #mine(x) { return x.who === this.#me && (this.leaving || !x.sheet || x.sheet === this.sheetID); }
+  /** Yours, and about this sheet. A note from our very first tests has no sheet with it, so its words never show up in a wrong one. Signing out counts all of yours, because then they're gone. */
+  #mine(x) { return x.who === this.#me && (this.leaving || x.sheet === this.sheetID); }
   /** Shows your own notes. Someone else's wait until that person is back, and the ones about another sheet until you open that one. You signed out in another tab? Then that one tells you about what the browser kept. What it couldn't keep, only this one knows, so nothing gets lost in silence. */
   #tell() {
     const mine = this.#lostOnes.filter((x) => this.#mine(x) && !(this.#over && this.#notes.has(x.id)));
@@ -524,13 +522,6 @@ export class Store {
   makeBook() { return this.ask(BOOK_WISH, say('Sent to the team 📖')); }
   ask(words, done = say('Sent to the team 📮')) {
     return this.save(say('Your request: {words}', { words }), { done, typed: true, show: (s) => s.ask(words.trim()) }, async (soba) => this.#sentNow(soba, await soba.ask(words)));
-  }
-  /** Old rows of Hall or Bin go to the Freezer, a hidden tab in your sheet. */
-  async freeze(tab) {
-    if (this.freezing) return;
-    this.freezing = tab;
-    await this.save(say('Moving old messages to the Freezer'), { done: (n) => (n ? say('Done! {n} old ones are in the Freezer 🧊', { n: count(n) }) : say('Someone else just did it 🧊')) }, (soba) => soba.freeze(tab));
-    this.freezing = ''; this.changed();
   }
   finish(item) { this.soon(item.tab === 'Out' && item.needsYou ? say('Done! Moving to Bin…') : say('Moving to Bin…'), { show: (s) => s.remove(item) }, (soba) => soba.moveToBin(item)); }
   sendDraft(item, who) {

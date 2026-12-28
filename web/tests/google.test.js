@@ -39,6 +39,7 @@ test('every “no” has a next step', () => {
   assert.match(say(403, 'New words', 'PERMISSION_DENIED', 'SERVICE_DISABLED').message, /turn on the Google Sheets API/);
   assert.match(say(403, 'The caller does not have permission').message, /ask the owner to share it/);
   assert.match(say(404, 'Requested entity was not found.').message, /Pick it again/);
+  assert.match(say(400, 'This action would increase the number of cells in the workbook above the limit of 10000000 cells.').message, /completely full/);
   for (const e of [say(403, 'The caller does not have permission', 'X', '', true), say(400, 'You are trying to edit a protected cell or object.', 'X', '', true), say(400, 'Range (Out!AA3) exceeds grid limits. Max rows: 1000, max columns: 26', 'X', '', true)]) assert.ok(!e.wrongSheet && !e.message.includes('didn’t answer'), e.message);
 });
 test('a clear no, an unclear no, and “slow down” are three different things', () => {

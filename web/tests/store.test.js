@@ -351,8 +351,12 @@ test('a note belongs to its own sheet', async () => {
   store.keep('For the second one'); assert.doesNotMatch(store.notice, /first/);
   store.seen(); await open('one'); assert.match(store.notice, /For the first sheet/);
   const old = JSON.parse(memory.m.get('soba.unsent')); assert.deepEqual(old.map((x) => x.sheet), ['one']);
-  delete old[0].sheet; memory.m.set('soba.unsent', JSON.stringify(old)); // An older Soba didn't write the sheet down.
-  const { store: next } = await make({ memory, pick: 'two' }); assert.match(next.notice, /For the first sheet/);
+  // Our very first tests didn't write the sheet down. Such a note never shows its words, because it could be the wrong sheet. Signing out says so, without them.
+  delete old[0].sheet; memory.m.set('soba.unsent', JSON.stringify(old));
+  const { store: next } = await make({ memory, pick: 'two' }); assert.equal(next.notice, null);
+  next.keep('For the second one'); assert.doesNotMatch(next.notice, /first/); next.seen();
+  assert.deepEqual(JSON.parse(memory.m.get('soba.unsent')).map((x) => x.note), ['For the first sheet'], 'it stays until you sign out');
+  await next.leave(); assert.deepEqual([next.notice, memory.m.size], [UNSURE, 0]);
 });
 test('signing out tells you about notes from all your sheets, because then they’re gone', async () => {
   const { store, memory } = await make();
