@@ -7,7 +7,7 @@ const [kind, lang] = ['words', 'lang'].map((name) => new URLSearchParams(locatio
 if (lang) await speak([lang], [lang]);
 if (kind) { const list = await (await fetch('../lang/en.json')).json(), code = kind === 'signs' ? 'ja' : 'de'; await speak([code], [code], async () => Object.fromEntries(Object.keys(list).map((s) => [s, madeUp[kind](s)]))); }
 document.documentElement.lang = language;
-const [{ start }, { DemoSheet }, { GoogleSheets, makeSheet }, { SobaError }, { memory, Store }] = await Promise.all([import('../js/app.js'), import('../js/demo.js'), import('../js/google.js'), import('../js/sheet.js'), import('../js/store.js')]);
+const [{ start }, { DemoSheet }, { GoogleSheets, makeSheet }, { SobaError }, { memory, Store }, { Tabs }] = await Promise.all([import('../js/app.js'), import('../js/demo.js'), import('../js/google.js'), import('../js/sheet.js'), import('../js/store.js'), import('../js/tabs.js')]);
 
 /** A plain little window: [words on the button, answer]. */
 function ask(title, choices) {
@@ -38,6 +38,8 @@ class PretendGoogle {
     return sheet;
   }
   pick() { return this.signIn({ pick: true }); }
+  lend() { return this.who && !this.over ? { key: 'pretend', until: Date.now() + 60000, who: this.who } : null; }
+  borrow({ who }) { this.who = who; this.over = false; return true; }
   create() { return makeSheet(`pretend-${this.who}`, net); }
   sheet(id) {
     const mine = this.#round;
@@ -52,6 +54,8 @@ class PretendGoogle {
 
 const google = new PretendGoogle(), store = new Store({ google, demo: () => new DemoSheet(), memory: memory() });
 start(store, document.getElementById('soba'));
+/** ?share: a new tab asks the open ones for the key, like the real page does. */
+if (new URLSearchParams(location.search).has('share')) new Tabs({ store, channel: new BroadcastChannel('soba') }).join();
 if (new URLSearchParams(location.search).has('test')) Object.assign(window, { store, google });
 
 const post = (to, words) => fetch(`/pretend/${to}`, { method: 'POST', body: JSON.stringify(words) });

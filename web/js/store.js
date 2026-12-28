@@ -232,6 +232,24 @@ export class Store {
     } catch (e) { if (!e.cancelled) this.say(kind(e), 8); }
     finally { this.signingIn = false; this.changed(); }
   }
+  /** What a new tab needs to come in, too. Only a tab that shows the sheet this browser remembers gives it, and never after you signed out. */
+  pass() {
+    const { id, mark } = this.#saved;
+    if (this.phase !== 'open' || this.isDemo || this.leaving || this.paused || !this.#mark || mark !== this.#mark || id !== this.#sheet) return null;
+    const key = this.google.lend();
+    return key && { ...key, id, mark };
+  }
+  /** A new tab comes in with the pass of an open one. Did you sign out, or tap something else in the meantime? Then the pass is worth nothing. */
+  async join(ask) {
+    const { id, mark } = this.#saved, visit = this.#visit;
+    if (this.phase !== 'welcome' || this.signingIn || !this.google.ready || !id || !mark) return;
+    this.signingIn = true; this.changed();
+    try {
+      const pass = await ask(), now = this.#saved;
+      if (pass?.id !== id || pass.mark !== mark || now.id !== id || now.mark !== mark || visit !== this.#visit || this.phase !== 'welcome') return;
+      if (this.google.borrow(pass)) await this.#openReal(id);
+    } finally { this.signingIn = false; this.changed(); }
+  }
   async openDemo() { if (this.leaving) return; this.isDemo = true; this.#demoWords = {}; await this.open(this.demo()); }
   async #openReal(id = this.sheetID) {
     this.isDemo = false; this.#sheet = id;
