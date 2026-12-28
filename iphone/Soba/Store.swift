@@ -66,6 +66,9 @@ import SwiftUI
     private static let unsent = "unsent"
     private var hiding: Task<Void, Never>?
     private var away = false
+    /// You're signed out. Until a sheet opens again, no words go back into a box or into a note, so the next person never sees them.
+    @ObservationIgnored private var left = false
+    @ObservationIgnored private var missing = say("Some words weren’t saved. After you sign in, please look if it’s all there.")
     /// Your real words, kept safe while you look at the made-up data.
     private var realWords: [String: String] = [:]
     var undoTime: Duration = .seconds(5)
@@ -95,10 +98,14 @@ import SwiftUI
             return
         }
         #endif
-        if auth.ready, auth.signedIn { await openReal() } else if phase == .starting { phase = .welcome }
+        if auth.ready, auth.signedIn { await openReal() } else if phase == .starting {
+            phase = .welcome
+            if memory.string(forKey: Self.unsent) != nil { forget(); tellMissing() }
+        }
     }
     func open(_ backend: Backend) async {
         soba = Soba(backend: backend, onlyNewest: onlyNewest); doubts = []
+        if !isDemo { left = false }
         visit += 1; saving = false; refreshing = false // A slow reading from before must not keep this page empty.
         real = nil; data = nil; problem = ""; phase = .open
         times = isDemo ? [:] : memory.dictionary(forKey: Self.since) as? [String: Date] ?? [:]
@@ -117,16 +124,20 @@ import SwiftUI
     }
     /// Writes down what isn't in the sheet yet, in case the phone stops the app.
     private func remember() {
-        let list = lostOnes + changes.filter { !$0.demo }.map(\.text)
+        let list = left ? [] : lostOnes + changes.filter { !$0.demo }.map(\.text)
         if list.isEmpty { memory.removeObject(forKey: Self.unsent) } else { memory.set(list.joined(separator: "\n"), forKey: Self.unsent) }
     }
     private func lose(_ c: Change) {
         guard !c.demo else { return }
+        if left { tellMissing(); return }
         lostOnes.append(c.text)
-        notice = Self.lost(lostOnes.joined(separator: "\n"))
+        noteLost()
     }
+    /// Your words only show on your own open page. Signed out, or in the made-up data, they wait.
+    private func noteLost() { if phase == .open, !isDemo { notice = Self.lost(lostOnes.joined(separator: "\n")) } }
     /// Not saved? Then your words go back into their box at once.
     func putBack(_ text: String, _ key: String, _ version: String) {
+        guard !left else { return }
         words[key] = text; versions[key] = version
         freeWords()
     }
@@ -147,9 +158,9 @@ import SwiftUI
     func settled(_ item: Item) { words[item.id] = nil; versions[item.id] = nil }
     /// Words that came back while you were typing the next ones. They get their own note, so nothing is lost.
     func giveBack(_ words: String) {
-        guard !isDemo, !lostOnes.contains(where: { $0.contains(words.trimmed) }) else { return }
+        guard !isDemo, !left, !lostOnes.contains(where: { $0.contains(words.trimmed) }) else { return }
         lostOnes.append(words.trimmed)
-        notice = Self.lost(lostOnes.joined(separator: "\n")); remember()
+        noteLost(); remember()
     }
 
     /// What you sent in the last two minutes. A sheet has no lock: two phones can write into the same box in the same second, and the first words would be gone without a sound.
@@ -208,24 +219,55 @@ import SwiftUI
         if phase == .open, data != nil { Bell.shared.clear(); await Bell.shared.ask() }
     }
 
-    func signIn() async {
+    /// `google` is only for the tests: they never open the real sign-in page.
+    func signIn(with google: (() async throws -> Void)? = nil) async {
         guard !signingIn else { return }
         signingIn = true; problem = ""
         defer { signingIn = false }
-        do { try await auth.signIn(); await openReal() }
+        _ = await line?.value // An old save ends first, so it never goes out with the new sign-in.
+        forget() // Whatever is left could be someone else's.
+        do {
+            if let google { try await google() } else { try await auth.signIn() }
+            await openReal()
+        }
         catch is CancellationError {}
         catch { problem = Self.words(error) }
     }
+    /// Google wants a new sign-in. The next person could be someone else, and Soba can't know. So nothing you wrote stays on the phone.
+    private func expired(_ e: SobaError) {
+        let stopped = stopWaiting() // It never goes out with someone else's sign-in.
+        let unsaved = stopped || !lostOnes.isEmpty || changes.contains { !$0.demo } || words.values.contains(where: \.filled)
+        close(); forget()
+        missing = say("Some words weren’t saved. After you sign in, please look if it’s all there.")
+        problem = e.text; if unsaved { tellMissing() }
+    }
+    /// Your words are gone from every box and note, and from the phone's memory.
+    private func forget() {
+        left = true; noteWaits = false; notice = nil
+        lostOnes = []; sent = []; doubts = []; words = [:]; realWords = [:]; versions = [:]
+        remember()
+    }
+    /// Only says that something is missing, never what.
+    private func tellMissing() {
+        guard phase == .welcome else { show(missing, for: 8); return }
+        if !problem.contains(missing) { problem = [problem, missing].filter(\.filled).joined(separator: "\n\n") }
+    }
     func leave() async {
         let demo = isDemo
-        away = true; defer { away = false } // A save that fails now leaves a note, because this page is about to go.
-        commit() // What you did last still counts.
-        _ = await line?.value
-        // Also when Google closed the page during that last save: signing out means everything goes.
-        if !demo { await auth.signOut(); words = [:]; versions = [:]; forgetSeen(); Bell.shared.stop() }
+        away = true; defer { away = false } // A save that fails now leaves a note, because this page is gone.
+        // Signing out means stop: a tap you can still undo doesn't go out. It loses no words, because its card is back next time.
+        let stopped = stopWaiting() && !demo
+        // The page goes first, so nothing new can start. What was decided before still gets to the sheet.
         if phase == .open { close() } else { problem = "" }
+        if stopped { problem = say("You signed out, so your last tap stopped. Its card is back on Home next time.") }
+        guard !demo else { return }
+        forget()
+        missing = say("You signed out before everything was saved. Next time, please look if it’s all there.")
+        signingIn = true; defer { signingIn = false } // A new sign-in waits until the old one is really gone.
+        _ = await line?.value
+        await auth.signOut(); forget(); forgetSeen(); Bell.shared.stop()
     }
-    /// Words you were typing stay, so a new Google sign-in never loses them.
+    /// Back to the start page.
     private func close() {
         if isDemo { words = realWords; realWords = [:] }
         visit += 1; saving = false
@@ -271,23 +313,25 @@ import SwiftUI
             if noteWaits { noteWaits = false; if !lostOnes.isEmpty { notice = Self.lost(lostOnes.joined(separator: "\n")) } }
         } catch is CancellationError {
         } catch let e as URLError where e.code == .cancelled {
-        } catch let e as SobaError where e.signedOut { if mine == turn, phase == .open { close(); problem = e.text } }
+        } catch let e as SobaError where e.signedOut { if mine == turn, phase == .open { expired(e) } }
         catch { if mine == turn, phase == .open { problem = Self.words(error) } }
     }
     /// The connection dropped right after a “send”? As soon as the sheet answers again, we look: is it still the same draft? If not, “send” comes out.
     private func settleDoubts(_ soba: Soba) async {
-        let list = doubts; doubts = []
+        let list = doubts, now = visit; doubts = []
         var out = false
         for d in list {
-            do { if try await soba.settle(d) { out = true } } catch { doubts.append(d) }
+            do { if try await soba.settle(d) { out = true } } catch { if now == visit { doubts.append(d) } }
         }
+        guard now == visit else { return } // Signed out while we looked? Then this belongs to a page that is gone.
         if out { show(SobaError.changed.text, for: 8); await load(soba) }
     }
     /// “Show older” in Hall and Bin.
     func older(_ tab: String) async {
         guard let soba else { return }
+        let now = visit
         await soba.more(tab)
-        await load(soba)
+        if now == visit { await load(soba) }
     }
 
     /// Shows the change at once and saves it. Returns true when the sheet has it.
@@ -362,11 +406,11 @@ import SwiftUI
         }
         remember()
         guard here else { return trouble == nil }
-        if let e = trouble as? SobaError, e.signedOut { close(); problem = e.text; return false }
+        if let e = trouble as? SobaError, e.signedOut { expired(e); return false }
         // Read the sheet once, after the last change in line. With bad net that can take long, so your words don't wait for it.
         if trouble == nil || (trouble as? SobaError)?.changed == true {
             if !busy { await load(c.soba) }
-        } else if !busy { Task { await load(c.soba) } }
+        } else if !busy { Task { if c.visit == visit { await load(c.soba) } } }
         if c.visit == visit { saving = busy }
         return trouble == nil
     }

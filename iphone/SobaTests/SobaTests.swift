@@ -261,10 +261,15 @@ final class SobaTests: XCTestCase {
         let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
         await store.open(sheet)
         store.putBack("Half a wish", "ask", "")
-        store.quick(try XCTUnwrap(store.data?[.inbox].first), "Blue bowl")
+        let item = try XCTUnwrap(store.data?[.inbox].first)
+        await sheet.slowDown(.milliseconds(100))
+        let last = Task { await store.save("You said “Blue bowl”") { try await $0.reply(item, "Blue bowl") } }
+        try await Task.sleep(for: .milliseconds(30))
         await sheet.signOut(); await store.leave()
+        let ok = await last.value; XCTAssertFalse(ok)
         XCTAssertEqual(store.phase, .welcome); XCTAssertTrue(store.words.isEmpty); XCTAssertTrue(store.versions.isEmpty)
-        XCTAssertTrue(store.notice?.contains("Blue bowl") == true, "you still hear about the one that didn't work")
+        XCTAssertTrue(store.problem.contains("before everything was saved"), "you still hear that one didn't work")
+        XCTAssertFalse(store.problem.contains("Blue bowl")); XCTAssertNil(store.notice)
     }
     /// The worst moment: the draft changes, “send” lands under it, and the connection drops before we can look.
     @MainActor func testSendComesOutAgainWhenTheNetIsBack() async throws {
@@ -888,6 +893,145 @@ final class SobaTests: XCTestCase {
         XCTAssertNil(store.notice)
     }
 
+    /// Signing out means stop. The card is back next time, and nothing goes out by itself.
+    @MainActor func testSigningOutStopsATapYouCanUndo() async throws {
+        let memory = Self.memory(), sheet = DemoSheet(), store = Store(info: [:], memory: memory)
+        store.undoTime = .milliseconds(150)
+        await store.open(sheet)
+        let draft = store.data![.draft][0]
+        store.sendDraft(draft)
+        XCTAssertEqual(store.toast?.undo, true)
+        await store.leave()
+        XCTAssertEqual(store.phase, .welcome)
+        XCTAssertTrue(store.problem.contains("your last tap stopped"))
+        XCTAssertFalse(store.problem.contains(draft.cells[1]), "no name on the page of someone who is signed out")
+        XCTAssertNil(store.notice); XCTAssertNil(memory.string(forKey: "unsent"))
+        try await Task.sleep(for: .milliseconds(300))
+        let said = await sheet.tabs["Draft"]!.at(7, 3)
+        XCTAssertEqual(said, "", "nothing goes out later, too")
+        await store.open(sheet)
+        XCTAssertTrue(store.data![.draft].contains { $0.id == draft.id && !$0.said.filled }, "the card is back")
+        XCTAssertNil(store.notice)
+    }
+    /// Miso's save fails after signing out. Taro signs in next on the same phone, and sees none of Miso's words.
+    @MainActor func testTheNextPersonNeverSeesYourWords() async throws {
+        let memory = Self.memory(), miso = DemoSheet(), store = Store(info: [:], memory: memory)
+        await store.open(miso)
+        await miso.slowDown(.milliseconds(150))
+        let last = Task { await store.save("Your request: Miso's secret") { try await $0.ask("Miso's secret") } }
+        try await Task.sleep(for: .milliseconds(30))
+        await miso.signOut()
+        let out = Task { await store.leave() }
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertNil(memory.string(forKey: "unsent"), "also when the app stops right now")
+        await out.value; let ok = await last.value
+        XCTAssertFalse(ok); XCTAssertNil(store.notice); XCTAssertNil(memory.string(forKey: "unsent"))
+        XCTAssertFalse(store.problem.isEmpty); XCTAssertFalse(store.problem.contains("secret"))
+        store.giveBack("Miso's secret"); store.putBack("Miso's secret", "ask", "")
+        await store.open(DemoSheet())
+        XCTAssertNotNil(store.data); XCTAssertNil(store.notice); XCTAssertNil(store.words["ask"]); XCTAssertEqual(store.problem, "")
+        for later in [store, Store(info: [:], memory: memory)] { await later.open(DemoSheet()); XCTAssertNil(later.notice) }
+    }
+    /// Google ended Miso's sign-in by itself, with a save on its way and half words in a box. Nobody sees any of them again, and you only hear that something is missing.
+    @MainActor func testAnEndedSignInLeavesNoWords() async throws {
+        let memory = Self.memory(), miso = DemoSheet(), store = Store(info: [:], memory: memory)
+        await store.open(miso)
+        store.words["ask"] = "Half a secret"; store.versions["ask"] = ""; store.giveBack("An old secret")
+        await miso.slowDown(.milliseconds(150))
+        let last = Task { await store.save("Your request: Miso's secret") { try await $0.ask("Miso's secret") } }
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertTrue(memory.string(forKey: "unsent")?.contains("secret") == true)
+        await miso.signOut()
+        let ok = await last.value
+        XCTAssertFalse(ok); XCTAssertEqual(store.phase, .welcome)
+        XCTAssertTrue(store.words.isEmpty); XCTAssertTrue(store.versions.isEmpty)
+        XCTAssertNil(store.notice); XCTAssertNil(memory.string(forKey: "unsent"))
+        XCTAssertTrue(store.problem.contains("weren’t saved")); XCTAssertFalse(store.problem.contains("secret"))
+        store.putBack("Miso's secret", "ask", ""); store.giveBack("Miso's secret") // A box that closes late.
+        XCTAssertTrue(store.words.isEmpty); XCTAssertNil(store.notice); XCTAssertNil(memory.string(forKey: "unsent"))
+        for next in [store, Store(info: [:], memory: memory)] {
+            await next.open(DemoSheet())
+            XCTAssertNotNil(next.data); XCTAssertNil(next.notice); XCTAssertTrue(next.words.isEmpty); XCTAssertEqual(next.problem, "")
+        }
+    }
+    /// The app was closed with something unsaved, and Google ends the sign-in before it opens again.
+    @MainActor func testOldWordsAreGoneAfterARestartToo() async throws {
+        let memory = Self.memory(), sheet = DemoSheet()
+        func leaveSome() { memory.set("Your request: Miso's secret", forKey: "unsent") }
+        leaveSome(); await sheet.signOut()
+        let ended = Store(info: [:], memory: memory); await ended.open(sheet)
+        XCTAssertEqual(ended.phase, .welcome); XCTAssertTrue(ended.problem.contains("weren’t saved")); XCTAssertFalse(ended.problem.contains("secret"))
+        XCTAssertNil(ended.notice); XCTAssertNil(memory.string(forKey: "unsent"))
+        leaveSome()
+        let out = Store(info: [:], memory: memory); await out.start() // Nobody is signed in.
+        XCTAssertEqual(out.phase, .welcome); XCTAssertTrue(out.problem.contains("weren’t saved")); XCTAssertNil(memory.string(forKey: "unsent"))
+        leaveSome()
+        let new = Store(info: [:], memory: memory); await new.signIn { XCTAssertNil(memory.string(forKey: "unsent"), "gone before Google is asked") ; throw CancellationError() }
+        await new.open(DemoSheet()); XCTAssertNil(new.notice)
+        leaveSome()
+        let same = Store(info: [:], memory: memory); await same.open(DemoSheet())
+        XCTAssertTrue(same.notice?.contains("Miso's secret") == true, "still signed in? Then it's still you, and nothing gets lost")
+    }
+    /// A tap you can still undo stops, so it never goes out with the next person's sign-in.
+    @MainActor func testAnEndedSignInStopsATapYouCanUndo() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory()); var went = false
+        await store.open(sheet); store.undoTime = .milliseconds(100)
+        store.soon("Telling the team to send it") { _ in await MainActor.run { went = true } }
+        await sheet.signOut(); await store.refresh()
+        XCTAssertEqual(store.phase, .welcome); XCTAssertTrue(store.problem.contains("weren’t saved"))
+        await store.open(DemoSheet())
+        try await Task.sleep(for: .milliseconds(250))
+        XCTAssertFalse(went); XCTAssertNil(store.notice)
+    }
+    /// A slow save fails only after Google ended the sign-in. The next sign-in waits for it, so it never goes out for someone else.
+    @MainActor func testANewSignInWaitsForAnOldSave() async throws {
+        let miso = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(miso)
+        await miso.slowDown(.milliseconds(300))
+        let last = Task { await store.save("Your request: Miso's secret") { try await $0.ask("Miso's secret") } }
+        try await Task.sleep(for: .milliseconds(30))
+        await miso.signOut()
+        var endedFirst = false
+        await store.signIn { endedFirst = store.failed == 1; throw CancellationError() } // A made-up sign-in that you close again.
+        _ = await last.value; XCTAssertTrue(endedFirst, "the old save ends before Google is asked"); XCTAssertNil(store.notice)
+        await store.open(DemoSheet())
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertNil(store.notice); XCTAssertTrue(store.words.isEmpty)
+    }
+    /// “Show older” was still looking when you signed out. The next page keeps its own sheet.
+    @MainActor func testALateLookNeverReachesTheNextPage() async throws {
+        let miso = DemoSheet(), taro = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(miso)
+        try await Soba(backend: miso).ask("Miso's secret")
+        await miso.slowDown(.milliseconds(150))
+        let old = Task { await store.older("Hall") }
+        try await Task.sleep(for: .milliseconds(30))
+        await store.leave(); await store.open(taro); await old.value
+        XCTAssertFalse(store.data?[.out].contains { $0.cells[0].contains("secret") } ?? true)
+    }
+    /// A slow save is still on its way? The page is empty at once, nothing new starts, and the old save arrives.
+    @MainActor func testSigningOutEmptiesThePageAtOnce() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        store.undoTime = .milliseconds(20)
+        await store.open(sheet)
+        let draft = store.data![.draft][0]
+        await sheet.slowDown(.milliseconds(300))
+        let save = Task { await store.save("Your request: Noodles?") { try await $0.ask("Noodles?") } }
+        try await Task.sleep(for: .milliseconds(50))
+        let out = Task { await store.leave() }
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertNil(store.data); XCTAssertEqual(store.phase, .welcome)
+        XCTAssertTrue(store.signingIn, "a new sign-in waits for the old one to end")
+        store.sendDraft(draft)
+        XCTAssertNil(store.toast)
+        await out.value; let ok = await save.value
+        XCTAssertTrue(ok); XCTAssertFalse(store.signingIn); XCTAssertNil(store.data); XCTAssertNil(store.notice)
+        store.putBack("Half words", "ask", ""); XCTAssertNil(store.words["ask"], "the next person never sees your words")
+        let said = await sheet.tabs["Draft"]!.at(7, 3), asked = await sheet.tabs["Out"]!
+        XCTAssertEqual(said, "")
+        XCTAssertTrue((3...asked.width).contains { asked.at(3, $0) == "Noodles?" }, "what you sent before still arrives")
+    }
+
     @MainActor func testAKilledAppTellsYouNextTime() async throws {
         let memory = Self.memory(), sheet = DemoSheet()
         let first = Store(info: [:], memory: memory)
@@ -1056,18 +1200,18 @@ final class SobaTests: XCTestCase {
         let fresh = try XCTUnwrap(store.data?[.out].first { $0.cells[0] == "Buy eggs" })
         XCTAssertNil(store.quietDays(fresh)); store.times = [:]; XCTAssertNil(store.quietDays(tea))
     }
-    @MainActor func testANewSignInKeepsYourWords() async throws {
+    @MainActor func testHalfWordsGoWithTheSignIn() async throws {
         let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
         await store.open(sheet)
         store.words["ask"] = "Noodles?"
         await sheet.signOut()
         await store.refresh()
         XCTAssertEqual(store.phase, .welcome)
-        XCTAssertEqual(store.words["ask"], "Noodles?")
+        XCTAssertNil(store.words["ask"]); XCTAssertTrue(store.problem.contains("weren’t saved")); XCTAssertFalse(store.problem.contains("Noodles"))
         await store.openDemo()
         XCTAssertNil(store.words["ask"])
         await store.leave()
-        XCTAssertEqual(store.words["ask"], "Noodles?")
+        XCTAssertNil(store.words["ask"])
     }
 
     func testALostAnswerSaysLookFirst() async throws {

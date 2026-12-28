@@ -147,7 +147,7 @@ struct FocusCard: View {
                 switch item.tab {
                 case .inbox: if !item.quick.isEmpty { QuickReplies(item: item) }
                 case .out: if item.quick.isEmpty { Button("All done") { store.finish(item) }.buttonStyle(SobaButton(gold: true)) } else { QuickReplies(item: item) }
-                default: if item.canSend { Button("Send it") { store.sendDraft(item) }.buttonStyle(SobaButton(gold: true)) } else { Quiet(Soba.noName) }
+                default: if item.canSend { Button("Send it") { store.sendDraft(item) }.buttonStyle(SobaButton(gold: true)).accessibilityHint(Store.undoFirst); Under(text: Store.undoFirst).accessibilityHidden(true) } else { Quiet(Soba.noName) }
                 }
                 if item.tab == .inbox, item.quick.isEmpty {
                     NavigationLink(value: ItemRoute(item: item, typing: true)) { Text("Write a reply") }.buttonStyle(SobaButton(gold: true))
@@ -359,8 +359,8 @@ struct ItemPage: View {
             Button("All done") { bin() }.buttonStyle(SobaButton(gold: true))
         }
         if item.tab == .draft, item.needsYou {
-            Button("Send it") { store.sendDraft(item); dismiss() }.buttonStyle(SobaButton(gold: true)).disabled(!item.canSend)
-            if !item.canSend { Quiet(Soba.noName) }
+            Button("Send it") { store.sendDraft(item); dismiss() }.buttonStyle(SobaButton(gold: true)).disabled(!item.canSend).accessibilityHint(item.canSend ? Store.undoFirst : "")
+            if item.canSend { Under(text: Store.undoFirst).accessibilityHidden(true) } else { Quiet(Soba.noName) }
         }
         if item.tab == .task, item.cells[2] == "Done" {
             Button("Move to Bin") { bin() }.buttonStyle(SobaButton())

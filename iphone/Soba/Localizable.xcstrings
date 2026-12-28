@@ -1,6 +1,8 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Some words weren’t saved. After you sign in, please look if it’s all there." : {},
+    "5 seconds to undo, if you stay in Soba." : {},
     "\nShow less" : {},
     "\nShow more" : {},
     "%@ %lld" : {
@@ -244,6 +246,8 @@
     "You replied" : {},
     "You said send" : {},
     "You said “%@”" : {},
+    "You signed out before everything was saved. Next time, please look if it’s all there." : {},
+    "You signed out, so your last tap stopped. Its card is back on Home next time." : {},
     "Your AIs are writing it. Look again a bit later." : {},
     "Your AIs read Hall and Bin and write the good parts in your Book. Nothing gets deleted." : {},
     "Your Book is on its way" : {},
