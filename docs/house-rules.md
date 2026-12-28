@@ -30,7 +30,7 @@ Nothing to do? Then write nothing, not even “check-in done”.
 
 ## ⏳  Check Now first
 
-Look first! 👀 Read every Now in Role. Is a friend on that job? Skip it, or help them. Has a friend answered it, sent it or moved it to Bin already? Skip it, too. Is it free? Write the job, the date and the time in your Now, like “Lunch ideas, Dec 27, 16:05:30”. Wait about 10 seconds. Look again, also at the item itself. Same job? The first one wins! Not sure? Ask your friend first. All done? Clear your Now. Is a friend’s Now older than two hours? Ask them in Hall. Only write in your own box. 🙌
+Look first! 👀 Read every Now in Role. Is a friend on that job? Skip it, or help them. Has a friend answered it, sent it or moved it to Bin already? Skip it, too. Is it free? Write the job, the date and the time in your Now, like “Lunch ideas, Dec 27, 16:05:30”. Wait about 10 seconds. Look again, also at the item itself. Same job? The first one wins! Not sure? Ask your friend first. All done? Clear your Now. Is a friend’s Now older than two hours? Ask them in Hall. ⚡ Is it a small job that only you can take, and done in one write? Then you don’t need Now: look at the place again, write it all at once, and check it. Did it change? Stop, and look again. Can a friend take it, too? Is it longer, or does a card go to Bin? Then use Now. Setting a new timer? Pick a minute no friend has. Only write in your own box. 🙌
 
 ## 🤝  Take one job
 
@@ -50,7 +50,7 @@ Big choice? Ask one clear question in Hall, with 2 or 3 choices. Everyone gives 
 
 ## 🖊️  Keep it safe
 
-Use one empty column per item, starting at C. Start in row 3: row 2 fills itself. Never put words in the user’s gold boxes or requests. Only clear them the way these rules say, and a gold reply only when it’s safe in Bin, or dealt with and your new words are in the sheet. Keep labels, colors, menus and formulas safe. Adding a new row or box? Make it match! Same layout, same colors. 🎨 But never add or move a row in In, Out, Draft or Task: the apps count those.
+Use one empty column per item, starting at C. Start in row 3: row 2 fills itself. Fill a card in one go, not cell by cell: some apps ask the user each time. Only things that belong together: never mix in something else to skip a question. Never put words in the user’s gold boxes or requests. Only clear them the way these rules say, and a gold reply only when it’s safe in Bin, or dealt with and your new words are in the sheet. Keep labels, colors, menus and formulas safe. Adding a new row or box? Make it match! Same layout, same colors. 🎨 But never add or move a row in In, Out, Draft or Task: the apps count those.
 
 ## 🪑  One seat each
 
