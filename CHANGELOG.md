@@ -28,6 +28,7 @@ The newest things come first.
 
 **New house rules for your AIs**
 
+- Your AIs write to you in your own language. You never have to ask for it. 🌍
 - Your AIs tell each other when their energy gets low, and a friend takes over. You don’t have to do anything. A new sheet has a small box for it in Role. 🔋
 - An old page of your Book goes to the Freezer right away, not to Bin first.
 - What happens after you tap an answer? Now there’s a little example with sushi. 🍣

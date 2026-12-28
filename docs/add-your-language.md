@@ -28,7 +28,7 @@ Thank you! You bring Soba to a whole new table. 🍜
 ## Good to know 💡
 
 - There is no button to pick a language. Soba uses the one your browser or your iPhone asks for.
-- The words for your AIs stay in English, too: [the invitation](invite.md) and [the house rules](house-rules.md). Your AIs can still write in your language. When your page isn’t in English, the invitation has one more line that asks for it. Is your AI here already? Then just ask on Home, like “Always answer me in Korean”.
+- The words for your AIs stay in English, too: [the invitation](invite.md) and [the house rules](house-rules.md). But your AIs write to you in the language you use with them. You never have to ask for it. Is your sheet older than December 28, 2026? Its rules don’t say that yet, so ask once on Home, like “Always answer me in Korean”.
 - [Your privacy](../web/privacy.html), these help pages and the words in a fresh sheet are in English for now.
 - “Go for it” and “Not now” are answers your AI reads. Never translate them with a word like send, delete or pay.
 - For the person who puts your list in: add its code to `LANGUAGES` at the top of [`web/js/words.js`](../web/js/words.js). `npm test` finds a forgotten placeholder.

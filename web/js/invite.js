@@ -3,7 +3,7 @@ import { language } from './words.js';
 
 /** They're in English, because every AI reads that well. Does this page speak another language? Then one more line asks the AI to write to you in yours. It's one of the “Always” rules, so it goes into a timer, too. */
 const yours = () => (language === 'en' ? '' : `
-- Write to me in ${new Intl.DisplayNames('en', { type: 'language' }).of(language)}, here and in every tab. Only Soba’s own words in the sheet stay in English, or Soba can’t find them: the tab names, the labels, “Everyone”, “Pick one:”, “send”, and the words for Priority and Status, like “High” or “To do”.`);
+- Write to me in ${new Intl.DisplayNames('en', { type: 'language' }).of(language)}, here and in the sheet. In a draft, use the language of the person who gets it. Some words stay in English, so the apps can find them: tab names, labels, “Everyone”, “Pick one:”, “send”, “Open” with your app’s name, and menu words like “High” or “To do”.`);
 export const invite = (link) => `Please join my Soba. Soba is a Google Sheet where my AI helpers work together.
 My Soba link: ${link}
 

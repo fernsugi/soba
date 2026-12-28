@@ -11,8 +11,10 @@ import { days, language, LANGUAGES, pick, say, speak } from '../js/words.js';
 import { address, browser, sheet, skip, tell } from './kitchen.mjs';
 
 const holes = (s) => (s.match(/\{\w+\}/g) ?? []).sort().join();
-/** Emojis, line breaks, and the spaces that keep two words together. */
-const signs = (s) => (s.match(/\p{Extended_Pictographic}\uFE0F?|[\n\u00A0]/gu) ?? []).join('');
+/** Emojis and line breaks. */
+const signs = (s) => (s.match(/\p{Extended_Pictographic}\uFE0F?|\n/gu) ?? []).join('');
+/** The spaces that keep two words together. A language may need more of them. */
+const ties = (s) => s.split('\u00A0').length - 1;
 /** Every list we have, by its code. */
 const LISTS = Object.fromEntries(readdirSync(new URL('../lang', import.meta.url)).filter((f) => f.endsWith('.json') && f !== 'en.json').map((f) => [f.slice(0, -5), JSON.parse(readFileSync(new URL(`../lang/${f}`, import.meta.url), 'utf8'))]));
 
@@ -30,12 +32,13 @@ test('every language: known sentences only, and the same things in curly bracket
       if (!mine.trim()) continue;
       assert.equal(holes(mine), holes(english), `${code}: the curly brackets in “${mine}”`);
       assert.equal(signs(mine), signs(english), `${code}: the emojis and line breaks in “${mine}”`);
+      assert.ok(ties(mine) >= ties(english), `${code}: the space that never breaks in “${mine}”`);
     }
     assert.equal(new Set(KINDS.map((kind) => list[kind] || kind)).size, KINDS.length, `${code}: every button in Bin needs its own name`);
   }
 });
 test('Korean and Japanese have every sentence, in their own letters', () => {
-  const NAMES = /\b(My Soba|Soba|Google Sheets API|Google|AI|Claude|ChatGPT|Excel|Freezer|OK)(?![a-z])/gi;
+  const NAMES = /\b(My Soba|Soba|Google Sheets API|Google Sheets(?=[(（])|Google|AI|Claude|ChatGPT|Excel|Freezer|OK)(?![a-z])/gi;
   for (const [code, letter] of [['ko', /\p{Script=Hangul}/u], ['ja', /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u]]) {
     assert.deepEqual(Object.keys(LISTS[code]), Object.keys(written()), code);
     for (const mine of Object.values(LISTS[code])) {
@@ -58,7 +61,7 @@ test('the invitation is in English, and asks your AI to write in your language',
   assert.doesNotMatch(english, /Write to me in/);
   for (const [code, name] of [['ko', 'Korean'], ['ja', 'Japanese']]) {
     await speak([code], [code], async () => LISTS[code]);
-    const lines = invite('my link').split('\n'), more = lines.findIndex((l) => l.startsWith(`- Write to me in ${name}, here and in every tab. Only Soba’s own words in the sheet stay in English`));
+    const lines = invite('my link').split('\n'), more = lines.findIndex((l) => l.startsWith(`- Write to me in ${name}, here and in the sheet. In a draft, use the language of the person who gets it.`));
     assert.ok(more > lines.indexOf('Always:') && more < lines.findIndex((l) => l.startsWith('- If you set a timer')), 'one of the rules that go into a timer, too');
     assert.equal(lines.toSpliced(more, 1).join('\n'), english);
   }

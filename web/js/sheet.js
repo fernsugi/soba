@@ -112,9 +112,9 @@ const PICK = /^[^\p{L}\p{N}_\r\n]*pick one[^\p{L}\p{N}_\r\n]*[:：](.*)$/gimu;
 const BIG = new RegExp([
   // English, then Japanese, Chinese and Korean.
   String.raw`\b(?:(?:re-?)?(?:send|sent|share|publish|delete|erase|wipe|pay|buy|purchase|submit)(?:s|d|ed)?|(?:re-?)?(?:send|shar|publish|delet|eras|wip|pay|buy|purchas|submitt)ing|(?:post|order) (?:it|this|now))\b`,
-  '送信|送る|送って|送付|共有|シェア|公開|投稿|削除|消去|消す|消して|支払|払う|払って|購入|買う|買って|設定を',
+  '送信|(?<!見)送(?:る|っ|り|付|金)|提出|共有|シェア|公開|投稿|削除|消(?:す|去|して)|(?<!取り)消し|支払|払(?:う|っ|い)|振り?込|購入|買(?:う|っ|い(?!物))|注文|設定を', // 見送る is only “not this time”.
   '发送|發送|寄出|寄给|分享|共享|公开|发布|發布|删除|刪除|删掉|支付|付款|购买|購買|转账|轉帳',
-  '보내|전송|공유|게시|공개|삭제|결제|지불|송금|구매',
+  '보(?:내|낼|낸|냄|냅)|발송|전송|제출|공유|게시|공개|올(?:려|리기|릴)|삭제|지(?:우기|워|울)|결제|지불|송금|이체|구매|구입|주문|설정을',
   // Whole words in Spanish, Portuguese, Italian, French, German, Dutch, Indonesian, Turkish, Vietnamese and Filipino.
   String.raw`(?<!\p{L})(?:${[
     'env[ií](?:a|o|e|ar|al[oa]|en|ado)', 'm[aá]nd(?:a|ar|are|al[oa]|e)', 'invi(?:a|o|are|al[oa])', 'compart(?:e|ir|a|o)', 'compartilh(?:a|e|ar)', 'partilh(?:a|e|ar)', 'condivid(?:i|ere|o)',
@@ -127,6 +127,9 @@ const BIG = new RegExp([
   'отправ|пошл|поделит|опублик|удал|сотри|оплат|заплат|купи|ส่ง|แชร์|ลบ|จ่าย|ซื้อ|เผยแพร่|भेज|साझा|हटा|मिटा|भुगतान|खरीद|ارسل|أرسل|إرسال|شارك|مشاركة|احذف|حذف|ادفع|دفع|شراء|اشتر|انشر|نشر',
 ].join('|'), 'iu');
 const big = (words) => BIG.test(words.normalize('NFKC'));
+/** “Which one?” and “Write your name” need your own words, so “Go for it” is no answer there. In English, Korean and Japanese. */
+const OPEN_WHAT = /^[^\p{L}\p{N}_]*(?:which|what|when|where|who|how)\b|언제(?!든|나)|어디|누구|누가|무엇|무슨|뭐|뭘|어느|어떤|어떻게|몇|얼마|왜|(?:いつ|どこ|誰|だれ|何|なに)(?![かも])|どの|どれ|どちら|どっち|どう(?![かぞ])|いくつ|いくら|なぜ/iu;
+const OPEN_HOW = /\b(?:write|type|reply|say|tell|pick|choose|which)\b|(?:써|적어|골라|알려|답해|말해|정해|선택해|입력해) ?(?:줘|주|봐)|(?:書い|答え|教え|決め|選択し|入力し|返事し|伝え)て|選んで/iu;
 
 /**
  * Who wrote what: splits words at their signs, like a last line “— Mochi”. Only the name of a helper in Role counts, so a quote keeps its “— Somebody”.
@@ -223,7 +226,7 @@ export class Item {
     const { 1: rest, over } = this.#pick;
     if (over) return [];
     // With spaces around the slashes, a date like 1/9 stays in one piece.
-    const list = rest.split(rest.includes(' / ') ? ' / ' : '/').map((x) => x.replace(/^[\s“”"*_`]+|[\s“”"*_`]+$/g, '')).filter(filled);
+    const line = rest.replaceAll('／', '/'), list = line.split(line.includes(' / ') ? ' / ' : '/').map((x) => x.replace(/^[\s“”「」"*_`]+|[\s“”「」"*_`]+$/g, '')).filter(filled);
     const fine = list.length >= 2 && list.length <= 4 && list.every((x) => split(x).length < 23) && new Set(list.map((x) => x.toLowerCase())).size === list.length;
     return fine ? list : [];
   }
@@ -267,8 +270,7 @@ export class Item {
     const seen = new Set(), own = list.filter((x) => filled(x) && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
     if (own.length) return own.some(big) ? [] : own.slice(0, 4);
     // “Ok” is no answer to “Reply with a name”, so then you write your own.
-    const asks = /\b(write|type|reply|say|tell|pick|choose|which)\b/i.test(this.cells[2]) || /^[^\p{L}\p{N}_]*(which|what|when|where|who|how)\b/iu.test(this.cells[0]);
-    return asks ? [] : [say('Go for it'), say('Not now')];
+    return OPEN_HOW.test(this.cells[2]) || OPEN_WHAT.test(this.cells[0]) ? [] : [say('Go for it'), say('Not now')];
   }
 
   get title() {
