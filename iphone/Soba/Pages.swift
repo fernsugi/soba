@@ -327,7 +327,7 @@ private struct BinList: View {
     var body: some View {
         let q = find.trimmed
         let kinds = Binned.Kind.allCases.filter { k in all.contains { $0.kind == k } }
-        let list = Array(all.filter { (kind == nil || $0.kind == kind) && (q.isEmpty || $0.words.has(q)) }.reversed())
+        let list = Array(all.filter { (kind == nil || $0.kind == kind) && (q.isEmpty || $0.has(q)) }.reversed())
         let today = String(Soba.stamp(Date()).prefix(10))
         if all.isEmpty { Quiet(say("Bin is empty.")) } else { SearchBox(find: $find).onChange(of: find) { shown = 40 } }
         if kinds.count > 1 {
@@ -438,6 +438,8 @@ extension Soba {
         let months = say("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec").split(separator: " ").map(String.init)
         guard let m = t.wholeMatch(of: /(\d{4})-(\d\d)-(\d\d)(?: (.+))?/), let month = Int(m.2), let day = Int(m.3), (1...12).contains(month), months.count == 12 else { return t }
         let name = months[month - 1], date = m.1 == today.prefix(4) ? say("\(name) \(day)") : say("\(name) \(day) \(String(m.1))")
-        return date + (m.4.map { ", \($0)" } ?? "")
+        // “Dec 28, 21:10”, but “12월 28일 21:10”.
+        let gap = ["ko", "ja"].contains(Bundle.main.preferredLocalizations.first ?? "") ? " " : ", "
+        return date + (m.4.map { gap + $0 } ?? "")
     }
 }

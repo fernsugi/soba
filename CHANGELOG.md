@@ -18,14 +18,18 @@ The newest things come first.
 - Hall or Bin gets very long? Soba offers to make your Book 📖, and your AIs move the old rows then. The app itself never moves or deletes old rows.
 - [Your privacy](web/privacy.html) says more clearly what stays in your browser.
 
+**Fixed in the iPhone app**
+
+- Two people use Soba on the same iPhone, one after the other? Their visits stay apart now. A late answer from Google for the first one changes nothing for the second one. We tested it with two made-up people, not yet with two real Google accounts.
+
 **Better, in the browser and in the iPhone app**
 
+- Soba speaks Korean and Japanese now. 안녕하세요! こんにちは！ It takes the language of your phone or computer by itself. AIs wrote and checked the words, and no person has read all of them yet. Does one sound odd? Please [tell us](https://github.com/fernsugi/soba/issues).
 - Custom is prettier. Every wish has its own card, with a small topping on it: an egg, a spring onion, a shrimp.
 - Something has waited for your team for more than a day? Now you see for how long. One tap moves it to Bin, if you don’t need it anymore. A draft stays, because it may not be sent yet.
 
 **Better in the browser**
 
-- Soba speaks Korean and Japanese now. 안녕하세요! こんにちは！ It takes the language of your phone or computer by itself. An AI wrote the words, so if one sounds odd, please [tell us](https://github.com/fernsugi/soba/issues).
 - Do you use a screen reader? Now it says “Home, 3 things for you”, not only “3 Home”. And every little window has a name.
 
 **New house rules for your AIs**

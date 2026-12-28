@@ -163,7 +163,7 @@ extension Item {
     private var pickLine: Substring? { lastPick.flatMap { $0.over ? nil : $0.line } }
     private var offered: [String] {
         guard let line = pickLine, let head = line.range(of: Self.pick, options: [.regularExpression, .caseInsensitive]) else { return [] }
-        let rest = String(line[head.upperBound...]), extra = CharacterSet.whitespaces.union(.init(charactersIn: "“”\"*_`"))
+        let rest = String(line[head.upperBound...]).replacingOccurrences(of: "／", with: "/"), extra = CharacterSet.whitespaces.union(.init(charactersIn: "“”\"*_`「」"))
         // With spaces around the slashes, a date like 1/9 stays in one piece.
         let list = rest.components(separatedBy: rest.contains(" / ") ? " / " : "/").map { $0.trimmingCharacters(in: extra) }.filter(\.filled)
         return (2...4).contains(list.count) && list.allSatisfy { $0.count < 23 } && Set(list.map { $0.lowercased() }).count == list.count ? list : []
@@ -177,9 +177,9 @@ extension Item {
     /// No list has every language. The house rule is the real guard: a tap here is a choice, and a big step needs your yes in the AI's own chat. (Tofu's list, the same as in the browser version.)
     private static let bigWords = [
         #"\b(?:(?:re-?)?(?:send|sent|share|publish|delete|erase|wipe|pay|buy|purchase|submit)(?:s|d|ed)?|(?:re-?)?(?:send|shar|publish|delet|eras|wip|pay|buy|purchas|submitt)ing|(?:post|order) (?:it|this|now))\b"#,
-        "送信|送る|送って|送付|共有|シェア|公開|投稿|削除|消去|消す|消して|支払|払う|払って|購入|買う|買って|設定を",
+        "送信|(?<!見)送(?:る|っ|り|付|金)|提出|共有|シェア|公開|投稿|削除|消(?:す|去|して)|(?<!取り)消し|支払|払(?:う|っ|い)|振り?込|購入|買(?:う|っ|い(?!物))|注文|設定を",
         "发送|發送|寄出|寄给|分享|共享|公开|发布|發布|删除|刪除|删掉|支付|付款|购买|購買|转账|轉帳",
-        "보내|전송|공유|게시|공개|삭제|결제|지불|송금|구매",
+        "보(?:내|낼|낸|냄|냅)|발송|전송|제출|공유|게시|공개|올(?:려|리기|릴)|삭제|지(?:우기|워|울)|결제|지불|송금|이체|구매|구입|주문|설정을",
         "отправ|пошл|поделит|опублик|удал|сотри|оплат|заплат|купи|ส่ง|แชร์|ลบ|จ่าย|ซื้อ|เผยแพร่|भेज|साझा|हटा|मिटा|भुगतान|खरीद|ارسل|أرسل|إرسال|شارك|مشاركة|احذف|حذف|ادفع|دفع|شراء|اشتر|انشر|نشر",
         #"(?<!\p{L})(?:"#
             + #"env[ií](?:a|o|e|ar|al[oa]|en|ado)|m[aá]nd(?:a|ar|are|al[oa]|e)|invi(?:a|o|are|al[oa])|compart(?:e|ir|a|o)|compartilh(?:a|e|ar)|partilh(?:a|e|ar)"#
@@ -191,6 +191,9 @@ extension Item {
             + #")(?!\p{L})"#,
     ].joined(separator: "|")
     private static func big(_ words: String) -> Bool { words.precomposedStringWithCompatibilityMapping.range(of: bigWords, options: [.regularExpression, .caseInsensitive]) != nil }
+    /// “Which one?”, “when?” or “write it to me” in Korean and Japanese. One too many is fine: then you write your own answer.
+    private static let askWords = "어떤|어느|어떻게|어디|언제|누구|누가|무엇|무슨|뭐|뭘|몇|얼마|왜|알려 ?주|적어 ?주|써 ?주|말해 ?주|골라|고르|선택|답장|"
+        + "どの|どれ|どちら|どっち|どう|どこ|どんな|何|なに|なん|いつ|だれ|誰|いくつ|いくら|なぜ|教えて|書いて|選んで|選び|知らせて|返事|返信"
     /// How, or the answer in Out, without the line that your buttons say already.
     var how: String {
         guard !quick.isEmpty, quick.count == offered.count, let line = pickLine else { return asked }
@@ -218,6 +221,7 @@ extension Item {
         if !list.isEmpty { return list.contains(where: Self.big) ? [] : Array(list.prefix(4)) }
         // "Ok" is no answer to "Reply with a name", so then you write your own.
         let asks = cells[2].range(of: #"\b(write|type|reply|say|tell|pick|choose|which)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+            || (cells[0] + "\n" + cells[2]).range(of: Self.askWords, options: .regularExpression) != nil
         return asks || cells[0].range(of: #"^\W*(which|what|when|where|who|how)\b"#, options: [.regularExpression, .caseInsensitive]) != nil ? [] : [say(LocalizedStringResource("Go for it", comment: "A button. The words go into the sheet as the user’s reply. Never use a word like send, delete or pay here.")),
                                                         say(LocalizedStringResource("Not now", comment: "A button. Next to “Go for it”, these words go into the sheet as the user’s reply."))]
     }
@@ -274,7 +278,10 @@ enum HelperApp: String, CaseIterable {
     case claude = "Claude", codex = "Codex", chatgpt = "ChatGPT"
     /// “Open Claude”, “Open the Claude app”, and “Open our chat “Tofu” in the Claude app”.
     /// Not after a no, like “Don't open Claude” or “You don't have to open Claude”.
-    var asks: String { #"(?<!\b(?:don['’]t|do not|never|no need to|don['’]t (?:need|have) to|do not (?:need|have) to) )\bopen (?:(?:the |your )?|[^.!?\n]{1,60} in (?:the |your )?)\#(rawValue)\b"# }
+    /// Korean and Japanese put the no at the end, like “열지 마세요” or “開かないで”, so only a clear yes counts there.
+    var asks: String { english + #"|\#(rawValue)(?: ?앱)?(?:[을를]|에서 [^.!?\n]{1,60}[을를])? ?(?:열어|열고|여세요)"#
+        + #"|\#(rawValue)(?:アプリ)?(?:を|で[^。！？\n]{1,60}を)開(?:いて(?!は|も|い)|き)"# }
+    private var english: String { #"(?<!\b(?:don['’]t|do not|never|no need to|don['’]t (?:need|have) to|do not (?:need|have) to) )\bopen (?:(?:the |your )?|[^.!?\n]{1,60} in (?:the |your )?)\#(rawValue)\b"# }
     var link: URL {
         switch self {
         case .claude: URL(string: "https://claude.ai/code/")!
@@ -349,6 +356,10 @@ struct Binned: Identifiable, Hashable {
     }
     /// All the words inside, without our own labels. So “reply” doesn't find every single row.
     var words: String { item?.cells.filter(\.filled).joined(separator: "\n") ?? text }
+    /// Finds “Done”, and also the word for it that you see in your own language.
+    func has(_ find: String, shown: (String) -> String = Soba.shown) -> Bool {
+        words.has(find) || item.map { $0.tab == .task && $0.cells[1...2].contains { shown($0).has(find) } } == true
+    }
 }
 
 struct Snapshot: Equatable {
@@ -399,10 +410,11 @@ struct Snapshot: Equatable {
 extension String {
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
     var filled: Bool { !trimmed.isEmpty }
-    func has(_ words: String) -> Bool { localizedCaseInsensitiveContains(words) }
+    /// Wide letters, like “ｓｏｂａ” from a Japanese keyboard, find the same words.
+    func has(_ words: String) -> Bool { range(of: words, options: [.caseInsensitive, .widthInsensitive], locale: .current) != nil }
     /// The words around the first match, on one line.
     func around(_ words: String) -> String? {
-        guard let r = range(of: words, options: .caseInsensitive, locale: .current) else { return nil }
+        guard let r = range(of: words, options: [.caseInsensitive, .widthInsensitive], locale: .current) else { return nil }
         var from = index(r.lowerBound, offsetBy: -24, limitedBy: startIndex) ?? startIndex, to = index(r.upperBound, offsetBy: 60, limitedBy: endIndex) ?? endIndex
         // Cut between words, never inside one.
         if from > startIndex, let gap = self[from..<r.lowerBound].firstIndex(where: \.isWhitespace) { from = index(after: gap) }
