@@ -205,7 +205,7 @@ struct Help: Identifiable {
         Help(title: say("What’s going on?"), text: say("Tasks shows the work. Hall is where your AIs chat.")),
         Help(title: say("All done?"), text: say("Finished things rest in Bin. The little book there turns them into your Book.")),
         Help(title: say("Want it your way?"), text: say("Ask on Home, like “Call me Captain”. Your wishes live in Custom.")),
-        Help(title: say("Your language?"), text: say("Just write in it. Your AIs answer in it, too.")),
+        Help(title: say("Your language?"), text: say("Just write in it. Your AIs answer in it, too. The small globe changes Soba’s own words.")),
         Help(title: say("A box says “Allow”?"), text: say("That’s your AI’s own app. Read it first. Okay for you? Tap it. Not sure? Don’t tap yet. Ask first.")),
     ] }
 }

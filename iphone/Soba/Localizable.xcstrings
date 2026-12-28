@@ -3199,18 +3199,18 @@
         }
       }
     },
-    "Just write in it. Your AIs answer in it, too." : {
+    "Just write in it. Your AIs answer in it, too. The small globe changes Soba’s own words." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "その言語で書くだけです。AIも、同じ言語で答えます。"
+            "value" : "その言語で書くだけです。AIも、同じ言語で答えます。小さな地球のマークで、Sobaの表示言語も変えられます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "그 언어로 쓰기만 하면 돼요. AI도 같은 언어로 답해요."
+            "value" : "그 언어로 쓰기만 하면 돼요. AI도 같은 언어로 답해요. 작은 지구본을 누르면 Soba의 언어도 바꿀 수 있어요."
           }
         }
       }
