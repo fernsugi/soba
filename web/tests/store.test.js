@@ -5,6 +5,9 @@ import { DemoSheet } from '../js/demo.js';
 import { SobaError } from '../js/sheet.js';
 import { Store } from '../js/store.js';
 
+// Node 24 has locks of its own, and here every pretend browser would share them. So they're off, until a test brings its own. The real ones, in Chrome, are in tabs.test.js.
+Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
+
 const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 const box = (start = {}) => { const m = new Map(Object.entries(start)); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 const offline = () => { throw new SobaError('No connection right now. Please try again.'); };
