@@ -27,8 +27,8 @@ Thank you! You bring Soba to a whole new table. 🍜
 
 ## Good to know 💡
 
-- Soba uses the language your browser or your iPhone asks for. On the iPhone, you can also pick one under More.
+- Soba uses the language your browser or your iPhone asks for. You can also pick one at “Language”, under More. On a computer it’s on the left side.
 - The words for your AIs stay in English, too: [the invitation](invite.md) and [the house rules](house-rules.md). But your AIs write to you in the language you use with them. You never have to ask for it. Is your sheet older than December 28, 2026? Its rules don’t say that yet, so ask once on Home, like “Always answer me in Korean”.
 - [Your privacy](../web/privacy.html), these help pages and the words in a fresh sheet are in English for now.
 - “Go for it” and “Not now” are answers your AI reads. Never translate them with a word like send, delete or pay.
-- For the person who puts your list in: for the browser, add its code to `LANGUAGES` at the top of [`web/js/words.js`](../web/js/words.js). For the iPhone, add it to `CFBundleLocalizations` in [`iphone/project.yml`](../iphone/project.yml) and to `choices` in [`iphone/Soba/Words.swift`](../iphone/Soba/Words.swift). The tests find a forgotten placeholder.
+- For the person who puts your list in: for the browser, add its code and its own name to `choices` at the top of [`web/js/words.js`](../web/js/words.js). For the iPhone, add it to `CFBundleLocalizations` in [`iphone/project.yml`](../iphone/project.yml) and to `choices` in [`iphone/Soba/Words.swift`](../iphone/Soba/Words.swift). The tests find a forgotten placeholder.

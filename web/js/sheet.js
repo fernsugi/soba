@@ -13,8 +13,8 @@ export const FIELDS = {
 export const PRIORITIES = ['High', 'Medium', 'Low'];
 export const STATUSES = ['To do', 'In progress', 'Waiting', 'Stuck', 'Done'];
 /** In the sheet these words are always English, or Soba can't find things. On the page they may be in your language. */
-const SHOWN = { High: say('High'), Medium: say('Medium'), Low: say('Low'), 'To do': say('To do'), 'In progress': say('In progress'), Waiting: say('Waiting'), Stuck: say('Stuck'), Done: say('Done') };
-export const shown = (word) => (Object.hasOwn(SHOWN, word) ? SHOWN[word] : word);
+const SHOWN = { High: () => say('High'), Medium: () => say('Medium'), Low: () => say('Low'), 'To do': () => say('To do'), 'In progress': () => say('In progress'), Waiting: () => say('Waiting'), Stuck: () => say('Stuck'), Done: () => say('Done') };
+export const shown = (word) => (Object.hasOwn(SHOWN, word) ? SHOWN[word]() : word);
 /** What “Make my Book” writes in Out for you. Your AIs know these words, so they stay in English. The end may change one day, so only the start counts. */
 export const BOOK_WISH = 'Please make my Book 📖 Write the good parts of Hall and Bin in it.';
 const BOOK_START = 'Please make my Book 📖';
@@ -163,7 +163,7 @@ export function voices(text, names) {
 }
 /** Words that only mean “send it”. In a draft's box they are the same as the button: never without a name, and with time to undo. */
 export const saysSend = (words) => /^[^\p{L}\p{N}]*(?:(?:yes|ok|okay|please|just|now)[^\p{L}\p{N}]+)*send(?: (?:it|this))?(?:[^\p{L}\p{N}]+(?:now|please|thanks|thank you))*[^\p{L}\p{N}]*$/iu.test(words);
-export const NO_NAME = say('There’s no name on this draft yet, so it can’t be sent.');
+export const noName = () => say('There’s no name on this draft yet, so it can’t be sent.');
 /** Plain web links: they open the app when it's there, and the website when it isn't. */
 const HELPERS = [['Claude', 'https://claude.ai/code/'], ['Codex', 'https://chatgpt.com/codex/open-app'], ['ChatGPT', 'https://chatgpt.com/']];
 
@@ -298,7 +298,9 @@ export class Item {
 
 /** The small buttons on top of Bin, one for each tab, and one for the rest. */
 const TABS_IN_BIN = ['In', 'Out', 'Task', 'Draft'];
-export const KINDS = [say('Questions'), say('Requests'), say('Tasks'), say('Drafts'), say('Other')];
+// Stable filter IDs keep a selected Bin category across language changes.
+export const KINDS = ['Questions', 'Requests', 'Tasks', 'Drafts', 'Other'];
+export const kindNames = () => [say('Questions'), say('Requests'), say('Tasks'), say('Drafts'), say('Other')];
 /** One finished row in Bin. */
 export class Binned {
   constructor(row, time, text) { this.row = row; this.time = time; this.text = text; this.item = Binned.#read(text); }
@@ -450,7 +452,7 @@ export class Soba {
     text = need(text, say('Write your reply first.'));
     if (item.tab === 'Task') throw new SobaError(say('You can’t reply there.'));
     if (item.sending) throw new SobaError(say('The team may be sending it already.'));
-    if (item.tab === 'Draft' && saysSend(text) && !filled(item.cells[1])) throw new SobaError(NO_NAME);
+    if (item.tab === 'Draft' && saysSend(text) && !filled(item.cells[1])) throw new SobaError(noName());
     await this.#same(item);
     await this.#put({ tab: item.tab, row: 2 + FIELDS[item.tab].length, col: item.col }, text);
   }

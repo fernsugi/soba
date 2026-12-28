@@ -1,6 +1,6 @@
 # Questions? 🙋
 
-Ten short answers.
+Short answers.
 
 ## 1. Can I try it first?
 
