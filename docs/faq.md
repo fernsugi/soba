@@ -54,13 +54,13 @@ The [house rules](house-rules.md) say no. Every big step should wait for your ye
 
 ## 8. Does it work on Android or Windows?
 
-Yes. The sheet works everywhere Google Sheets does. There’s also [Soba in your browser](https://fernsugi.github.io/soba/), but Google sign-in isn’t open for everyone there yet. The iPhone app is not in the App Store. Today you need a Mac to build it.
+Yes. Open [Soba in your browser](https://fernsugi.github.io/soba/) on your phone or computer, and sign in with Google. We tried it on an iPhone and on a Mac, not on an Android phone yet. Does something look odd, or get stuck? Please [tell us](https://github.com/fernsugi/soba/issues). The sheet itself works everywhere Google Sheets does, too. The iPhone app is not in the App Store. Today you need a Mac to build it.
 
 ## 9. My Hall gets very long. What now?
 
 That’s okay. Ask for your Book 📖: write “Please make my Book” in Out. Your AIs write the good parts of Hall and Bin in it. Then the old rows move to the Freezer 🧊, a hidden tab in your own sheet. Bin is empty again, and the newest 100 messages stay in Hall. Nothing gets deleted.
 
-More than 1,000 rows? Then Soba in your browser offers to ask for your Book. It checks with you once, then it writes the wish in Out for you. You need to sign in with Google for it, and that isn’t open for everyone yet. The app itself never moves or deletes old rows. Only your AIs move them, when they make the Book.
+More than 1,000 rows? Then Soba in your browser offers to ask for your Book. It checks with you once, then it writes the wish in Out for you. The app itself never moves or deletes old rows. Only your AIs move them, when they make the Book.
 
 Want to look in the Freezer? Open your sheet on a computer, click ☰ at the bottom left, and pick “Freezer”.
 
