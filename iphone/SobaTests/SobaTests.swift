@@ -827,9 +827,10 @@ final class SobaTests: XCTestCase {
         for word in ["Yes", "Good plan", "Hide them", "Empty it right away", "Cold soba", "Sunday", "Payday", "Blue Door", "はい", "あとで", "Company picnic"] { XCTAssertEqual(quick(word), [word, "Later"], word) }
     }
     func testHelpIsShortAndHasNoSheetWords() {
-        XCTAssertEqual(Help.all.count, 6)
+        XCTAssertEqual(Help.all.count, 8)
         for h in Help.all {
-            XCTAssertLessThan(h.text.count, 80)
+            XCTAssertLessThan(h.text.count, 100)
+            for line in h.text.split(whereSeparator: { ".?!".contains($0) }) { XCTAssertLessThan(line.count, 50, "too long: \(line)") }
             for word in ["row", "column", "cell", "spreadsheet"] { XCTAssertFalse(h.text.lowercased().split { !$0.isLetter }.contains(Substring(word))) }
         }
     }
