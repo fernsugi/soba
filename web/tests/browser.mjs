@@ -9,8 +9,9 @@ export const chrome = [process.env.CHROME, '/Applications/Google Chrome.app/Cont
 
 export async function open() {
   const profile = await mkdtemp(join(tmpdir(), 'soba-test-'));
-  // The last three keep the page awake. Without them the Mac may count this window as hidden, and Soba then acts like a closed page.
-  const app = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--disable-background-networking', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-sync', '--disable-extensions', '--mute-audio', '--lang=en-US', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  // Some computers have no mouse, like the ones at GitHub. The line with “Pointer” gives them one, so a big window is a computer there, too.
+  // The three with “disable-background” keep the page awake. Without them the Mac may count this window as hidden, and Soba then acts like a closed page.
+  const app = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--disable-background-networking', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-sync', '--disable-extensions', '--mute-audio', '--lang=en-US', '--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const address = await new Promise((ok, no) => {
     let said = '';
     app.stderr.on('data', (d) => { said += d; const m = /DevTools listening on (ws:\S+)/.exec(said); if (m) ok(m[1]); });
