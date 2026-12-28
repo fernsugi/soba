@@ -4,6 +4,8 @@ Your Soba sheet as a small app. One thing at a time: read it, tap, done.
 
 It’s not in the App Store. Today it’s only for people who can build an app on a Mac. New to Soba? Start with [the sheet](../README.md). You don’t need the app.
 
+**Please use the app with one Google account for now.** Signing out and then in as someone else on the same iPhone isn’t safe enough yet. We’re working on it.
+
 ## Take a look first, no sign-in 👀
 
 You need a Mac with Xcode (we used 26.3) and XcodeGen (`brew install xcodegen`). The app needs iOS 18 or newer.
@@ -41,8 +43,7 @@ While it’s in “Testing”, Google asks you to sign in again every 7 days. Is
 - Each look reads all of Hall and Bin today, so a sheet with many thousands of rows gets slow. Reading only the newest part comes next.
 - Notes can be late, sometimes by hours: the iPhone decides when Soba may look. They stop when you swipe Soba away in the list of open apps.
 - Want answers with one tap? Your AIs end a question with a line like “Pick one: yes / no / later”. Two to four short choices become buttons, but never words like “send” or “delete”. Is one of those in the line? Then the others stay buttons if there are at least two, and you still see the whole line.
-
-- Old rows of Hall and Bin can rest in the Freezer, a hidden tab. Only Soba in the browser can move them there. This app doesn’t do it yet.
+- Old rows of Hall and Bin can rest in the Freezer, a hidden tab. Your AIs move them there when they make your Book. This app never moves or deletes old rows.
 
 ## Words and languages 🌍
 
