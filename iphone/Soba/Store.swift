@@ -65,7 +65,7 @@ import SwiftUI
     let memory: UserDefaults
     private static let unsent = "unsent"
     private var hiding: Task<Void, Never>?
-    private var away = false
+    private(set) var away = false
     /// You're signed out. Until a sheet opens again, no words go back into a box or into a note, so the next person never sees them.
     @ObservationIgnored private var left = false
     @ObservationIgnored private var missing = say("Some words weren’t saved. After you sign in, please look if it’s all there.")
@@ -98,6 +98,11 @@ import SwiftUI
             return
         }
         #endif
+        if stillLeaving {
+            // The phone stopped Soba in the middle of a sign-out. It ends now, before anything opens.
+            if !away { await finishLeaving(); phase = .welcome; missing = Self.leftEarly; tellMissing() }
+            return
+        }
         if auth.ready, auth.signedIn { await openReal() } else if phase == .starting {
             phase = .welcome
             if memory.string(forKey: Self.unsent) != nil { forget(); tellMissing() }
@@ -252,8 +257,17 @@ import SwiftUI
         guard phase == .welcome else { show(missing, for: 8); return }
         if !problem.contains(missing) { problem = [problem, missing].filter(\.filled).joined(separator: "\n\n") }
     }
+    private static let leaving = "leaving"
+    private static var leftEarly: String { say("You signed out before everything was saved. Next time, please look if it’s all there.") }
+    /// You tapped “Sign out”, and it isn't finished yet. It's written down, so it counts even when the phone stops the app.
+    var stillLeaving: Bool { memory.bool(forKey: Self.leaving) }
+    func finishLeaving() async {
+        await auth.signOut(); forget(); forgetSeen(); Bell.shared.stop()
+        memory.removeObject(forKey: Self.leaving)
+    }
     func leave() async {
         let demo = isDemo
+        if !demo { memory.set(true, forKey: Self.leaving) }
         away = true; defer { away = false } // A save that fails now leaves a note, because this page is gone.
         // Signing out means stop: a tap you can still undo doesn't go out. It loses no words, because its card is back next time.
         let stopped = stopWaiting() && !demo
@@ -262,10 +276,10 @@ import SwiftUI
         if stopped { problem = say("You signed out, so your last tap stopped. Its card is back on Home next time.") }
         guard !demo else { return }
         forget()
-        missing = say("You signed out before everything was saved. Next time, please look if it’s all there.")
+        missing = Self.leftEarly
         signingIn = true; defer { signingIn = false } // A new sign-in waits until the old one is really gone.
         _ = await line?.value
-        await auth.signOut(); forget(); forgetSeen(); Bell.shared.stop()
+        await finishLeaving()
     }
     /// Back to the start page.
     private func close() {

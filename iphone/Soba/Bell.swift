@@ -84,6 +84,7 @@ extension Store {
 
     /// The phone woke Soba for a moment. It only reads.
     func wakeUp() async {
+        if stillLeaving { if !away { await finishLeaving() }; return } // Nothing to look at for someone who has signed out.
         guard !isDemo, let backend = realSheet else { return }
         Bell.shared.next()
         if let words = await look(backend) { await Bell.shared.ring(words) }

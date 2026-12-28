@@ -130,6 +130,50 @@ final class TwoPeopleTests: XCTestCase {
         let now = sheet(auth), empty = Task { try await now.read([area]) }
         let out = await signedOut(empty); XCTAssertTrue(out)
     }
+    /// Many small jobs of Miso at once, some in the middle of two steps, while Taro signs in. Not one of them goes out as Taro.
+    func testManyJobsAtOnce() async throws {
+        for wait in [0.0, 0.05, 0.15] {
+            Keychain.save("miso"); TwoGoogles.reset(); TwoGoogles.slow = ["miso": 0.1, "sheet": 0.1]
+            let auth = GoogleAuth(clientID: "test.apps.googleusercontent.com"), old = sheet(auth), area = area
+            let jobs = (0..<20).map { n in Task { for _ in 0..<3 { if n % 2 == 0 { _ = try await old.read([area]) } else { try await old.write(area, [["Miso \(n)"]]) } } } }
+            try await Task.sleep(for: .seconds(wait))
+            await auth.signOut(); try await auth.finish(["code": "taro"])
+            let start = TwoGoogles.used.count
+            for j in jobs { _ = await j.result }
+            XCTAssertFalse(TwoGoogles.used.contains("taro"), "after \(wait) s"); XCTAssertEqual(Keychain.read(), "taro")
+            XCTAssertLessThanOrEqual(TwoGoogles.used.count - start, 20, "nothing new starts after the sign-out")
+            _ = try await sheet(auth).read([area]); XCTAssertEqual(TwoGoogles.used.last, "taro")
+        }
+    }
+    @MainActor private func app(_ memory: UserDefaults) -> Store { Store(info: ["GoogleClientID": "test.apps.googleusercontent.com", "SheetID": "test"], memory: memory) }
+    /// Miso signs out while a save is on its way, and the phone stops the app right then. The next start, or the next look in the background, ends the sign-out first.
+    @MainActor func testTheAppStopsInTheMiddleOfASignOut() async throws {
+        for background in [false, true] {
+            Keychain.save("miso"); TwoGoogles.reset()
+            let memory = UserDefaults(suiteName: "stop-\(UUID().uuidString)")!, store = app(memory)
+            await store.start(); XCTAssertEqual(store.phase, .open)
+            let saving = Task { await store.save("Miso's words") { _ in try await Task.sleep(for: .seconds(1)) } }
+            try await Task.sleep(for: .milliseconds(100))
+            let leaving = Task { await store.leave() }
+            try await Task.sleep(for: .milliseconds(200))
+            XCTAssertEqual(store.phase, .welcome); XCTAssertEqual(Keychain.read(), "miso", "Miso's save still needs it")
+            await store.wakeUp(); XCTAssertEqual(Keychain.read(), "miso", "a look in the same app doesn't cut the save off")
+            let seen = TwoGoogles.used.count, next = app(memory)
+            if background { await next.wakeUp() } else { await next.start(); XCTAssertEqual(next.phase, .welcome); XCTAssertTrue(next.problem.contains("before everything was saved")) }
+            XCTAssertNil(Keychain.read()); XCTAssertEqual(TwoGoogles.used.count, seen, "nobody looks at Miso's sheet any more")
+            _ = await saving.value; await leaving.value
+        }
+    }
+    /// A sign-out that ended well leaves nothing behind. The next start opens Taro's sheet, not the start page.
+    @MainActor func testAfterAGoodSignOutTheNextStartOpens() async throws {
+        let memory = UserDefaults(suiteName: "good-\(UUID().uuidString)")!, store = app(memory)
+        await store.start(); await store.leave(); XCTAssertNil(Keychain.read()); XCTAssertFalse(store.stillLeaving)
+        await store.signIn { try await store.auth.finish(["code": "taro"]) }
+        let next = app(memory); await next.start()
+        XCTAssertEqual(next.phase, .open); XCTAssertEqual(Keychain.read(), "taro")
+        // The made-up data has no sign-in to end.
+        await next.openDemo(); await next.leave(); XCTAssertFalse(next.stillLeaving); XCTAssertEqual(Keychain.read(), "taro")
+    }
     /// The same through the whole app: a slow start as Miso, sign out, and Taro signs in.
     @MainActor func testTheWholeAppKeepsThemApart() async throws {
         TwoGoogles.slow = ["miso": 0.4]
