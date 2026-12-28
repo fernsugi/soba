@@ -3167,38 +3167,6 @@
         }
       }
     },
-    "Automatic uses your device’s language." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自動は、お使いの端末の言語に合わせます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "자동은 기기 언어를 따라요."
-          }
-        }
-      }
-    },
-    "This changes Soba’s own words, not your messages." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "変わるのはSobaの言葉だけです。あなたのメッセージは変わりません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "바뀌는 건 Soba의 말뿐이에요. 내 메시지는 그대로예요."
-          }
-        }
-      }
-    },
     "Write it on Home. An AI sees it on its next visit." : {
       "localizations" : {
         "ja" : {
