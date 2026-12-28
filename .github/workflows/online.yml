@@ -1,15 +1,36 @@
-# Puts the browser version online. It never starts by itself: someone who runs this project presses “Run workflow”.
+# Puts the browser version online. It starts by itself when a change in “web” is merged into main. Someone who runs this project can also press “Run workflow”.
+# First all tests run. Is one red? Then nothing goes online, and the old page stays. In a pull request only the tests run.
 name: Put Soba online
-on: workflow_dispatch
+on:
+  push:
+    branches: [main]
+    paths: ['web/**']
+  pull_request:
+    paths: ['web/**', '.github/workflows/online.yml']
+  workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: pages
 jobs:
-  online:
+  tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm test
+        working-directory: web
+  online:
+    needs: tests
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
     environment:
       name: github-pages
       url: ${{ steps.done.outputs.page_url }}
