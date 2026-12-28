@@ -162,14 +162,15 @@ struct Linked: View {
     private let text: Text
     private let pick: Bool
     /// Words you can select are slower to draw, so long lists leave `pick` off.
-    init(_ s: String, pick: Bool = false, cut: Bool = false, exact: Bool = false, title: Bool = false) {
-        text = Looks.text(s, .init(heads: pick, cut: cut, exact: exact, title: title)); self.pick = pick
+    init(_ s: String, pick: Bool = false, cut: Bool = false, exact: Bool = false, size: Font.TextStyle = .body, weight: Font.Weight = .regular) {
+        text = Looks.text(s, .init(heads: pick, cut: cut, exact: exact, size: size, weight: weight)); self.pick = pick
     }
     var body: some View {
-        let t = text.lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+        let t = text.fontDesign(nil).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
         if pick { t.textSelection(.enabled) } else { t }
     }
 }
+/// Every piece brings its own letters. So the view around it needs `.fontDesign(nil)`: else the round letters of the app win, and code and slanted words look like all the others.
 /// Reads the Markdown once per text and remembers the result, so scrolling back costs nothing.
 @MainActor enum Looks {
     struct How: Hashable {
@@ -179,8 +180,8 @@ struct Linked: View {
         var cut = false
         /// A message you send keeps every sign, so you see what the other person gets.
         var exact = false
-        /// A title is big already.
-        var title = false
+        /// How big and how bold the plain words are. A title is bold already.
+        var size = Font.TextStyle.body, weight = Font.Weight.regular
         /// No links: the card on Home is one big button.
         var flat = false
     }
@@ -195,12 +196,15 @@ struct Linked: View {
         for m in Marks.read(s, heads: how.heads, cut: how.cut, exact: how.exact) {
             var a = AttributedString(m.words), look: InlinePresentationIntent = []
             if m.bold { look.insert(.stronglyEmphasized) }
-            if m.slanted { look.insert(.emphasized) }
+            if m.slanted { look.insert(.emphasized) } // For VoiceOver and copying.
             if m.code { look.insert(.code); a.backgroundColor = Color.primary.opacity(0.08) }
             if !look.isEmpty { a.inlinePresentationIntent = look }
             if m.gone { a.strikethroughStyle = .single }
             if m.soft { a.foregroundColor = Theme.soft }
-            if m.big, !how.title { a.font = .title3.bold() }
+            let big = m.big && how.weight == .regular, size = big ? Font.TextStyle.title3 : how.size, weight = m.bold || big ? .bold : how.weight
+            if m.code { a.font = .system(size, design: .monospaced, weight: weight) }
+            else if m.slanted { a.font = .system(size, design: .default, weight: weight).italic() } // The round letters have no slanted ones.
+            else { a.font = .system(size, design: .rounded, weight: weight) }
             if let url = m.url, !how.flat { a.link = url; a.underlineStyle = .single }
             all += a
         }
@@ -221,16 +225,17 @@ struct Linked: View {
 /// Long words start short, so a page stays easy to look over. Tap them to see the rest.
 struct Fold: View {
     var text: String
+    var size = Font.TextStyle.body
     @State private var open = false
     var body: some View {
         if let short = text.short(260, lines: 5) {
-            let more = Text(open ? "\nShow less" : "\nShow more").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.word)
+            let more = Text(open ? "\nShow less" : "\nShow more").font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(Theme.word)
             // One text instead of a text and a button: that draws much faster in long lists.
-            Text("\(Looks.text(open ? text : short, .init(cut: !open)))\(more)").lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+            Text("\(Looks.text(open ? text : short, .init(cut: !open, size: size)))\(more)").fontDesign(nil).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 .contentShape(.rect).onTapGesture { open.toggle() }
                 .accessibilityAction(named: open ? "Show less" : "Show more") { open.toggle() }
         } else {
-            Linked(text)
+            Linked(text, size: size)
         }
     }
 }

@@ -16,6 +16,12 @@ The newest things come first.
 - The language switch is a small globe now. You find it at the bottom of More. On a computer it’s at the bottom left. “How Soba works” tells you about it, too.
 - The small line “5 seconds to undo” is back in the middle, right under its button.
 
+**Better, on the iPhone**
+
+- `**Bold**` words, lists, and links with a name look the way they’re meant here, too, just like in the browser. A message you send keeps every sign.
+- The search finds “bold word”, even when stars stand around one of the words.
+- A message in Hall for everyone doesn’t list all the names anymore.
+
 ## December 28, 2026
 
 **Fixed in the browser, when you sign in with Google**

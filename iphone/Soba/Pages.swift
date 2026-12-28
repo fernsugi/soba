@@ -224,7 +224,7 @@ struct RoomPage: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(b.name).font(.headline)
                             Linked(b.now.filled ? b.now : say("Free right now")).foregroundStyle(b.now.filled ? Theme.goldInk : Theme.soft)
-                            if b.role.filled { Fold(text: b.role).font(.subheadline).padding(.top, 4) }
+                            if b.role.filled { Fold(text: b.role, size: .subheadline).padding(.top, 4) }
                         }.besides(56) { Face(color: store.color(b.name), size: 42, resting: !b.now.filled) }.padding(16)
                     }
                 case .book:
@@ -241,7 +241,7 @@ struct RoomPage: View {
                     } else {
                         // Only the wish, no time. Each one is a card of its own, with a small topping.
                         ForEach(d.custom.reversed()) { w in
-                            Linked(w.text, title: true).font(.headline).frame(minHeight: 44).besides(58) { Topping(row: w.row) }
+                            Linked(w.text, size: .headline, weight: .semibold).frame(minHeight: 44).besides(58) { Topping(row: w.row) }
                                 .padding(16).background(Theme.card, in: .rect(cornerRadius: 22))
                         }
                         Quiet(say("Your team does it your way. Want to change something? Just ask on Home."))
@@ -307,7 +307,7 @@ struct LeafPage: View {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 12) {
                     Tag(text: p.chapter)
-                    Linked(p.title, title: true).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Linked(p.title, size: .title2, weight: .bold).accessibilityAddTraits(.isHeader)
                     if p.from.filled { Text(p.from).font(.footnote).foregroundStyle(Theme.soft) }
                 }
                 if p.text.filled { Part(nil, p.text) }
@@ -396,7 +396,7 @@ struct BinnedPage: View {
                         YouBox { Asked(text: old.title) }
                     } else {
                         if let it = old.item, it.tab != .task { NameTag(name: by?.name) }
-                        Linked(by?.name != nil && old.item?.tab == .inbox ? by!.cells[0].trimmed : old.title, pick: true, exact: old.item?.tab == .draft, title: true).font(old.title.count > 90 ? .title3.bold() : .title2.bold())
+                        Linked(by?.name != nil && old.item?.tab == .inbox ? by!.cells[0].trimmed : old.title, pick: true, exact: old.item?.tab == .draft, size: old.title.count > 90 ? .title3 : .title2, weight: .bold)
                     }
                     Text(Soba.short(old.when, today: String(Soba.stamp(Date()).prefix(10)))).font(.footnote).foregroundStyle(Theme.soft)
                 }

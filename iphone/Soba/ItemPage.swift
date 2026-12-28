@@ -123,13 +123,13 @@ struct FocusCard: View {
                     }
                     let by = item.signed(store.names)
                     if item.tab == .out {
-                        YouBox { start(item.title, 110, 3, title: true).font(.title3.bold()).multilineTextAlignment(.leading) }
+                        YouBox { start(item.title, 110, 3, size: .title3, .bold).multilineTextAlignment(.leading) }
                     } else {
                         NameTag(name: by.name)
-                        start(item.title, 110, 3, title: true).font(.title2.bold()).multilineTextAlignment(.leading)
+                        start(item.title, 110, 3, size: .title2, .bold).multilineTextAlignment(.leading)
                     }
                     if item.tab == .draft, item.cells[0].filled {
-                        start(item.cells[0], 110, 3).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.soft).multilineTextAlignment(.leading)
+                        start(item.cells[0], 110, 3, size: .subheadline, .semibold).foregroundStyle(Theme.soft).multilineTextAlignment(.leading)
                     }
                     if item.tab == .out {
                         // Too long for the card? Then the first bro's words, and the page has them all.
@@ -166,9 +166,9 @@ struct FocusCard: View {
         .modifier(Calm(text: item.version))
     }
     /// The first part, the way it's meant. The whole card is one button, so a link in here is only words.
-    private func start(_ text: String, _ size: Int, _ lines: Int, title: Bool = false) -> Text {
-        let short = text.short(size, lines: lines)
-        return Looks.text(short ?? text.trimmed, .init(cut: short != nil, exact: item.tab == .draft, title: title, flat: true))
+    private func start(_ text: String, _ most: Int, _ lines: Int, size: Font.TextStyle = .body, _ weight: Font.Weight = .regular) -> some View {
+        let short = text.short(most, lines: lines)
+        return Looks.text(short ?? text.trimmed, .init(cut: short != nil, exact: item.tab == .draft, size: size, weight: weight, flat: true)).fontDesign(nil)
     }
     @ViewBuilder private func words(_ text: String) -> some View {
         if text.filled { start(text, 240, 7).lineSpacing(3).foregroundStyle(Color.primary.opacity(0.85)).multilineTextAlignment(.leading) }
@@ -258,7 +258,7 @@ struct Voices: View {
 struct Asked: View {
     var text: String
     var body: some View {
-        if text.count > 90 { LongRead(text: text) } else { Linked(text, pick: true, title: true).font(.title3.bold()) }
+        if text.count > 90 { LongRead(text: text) } else { Linked(text, pick: true, size: .title3, weight: .bold) }
     }
 }
 
@@ -343,7 +343,7 @@ struct ItemPage: View {
         VStack(alignment: .leading, spacing: 12) {
             if item.tab != .task || live == nil { StateTag(item: item) } // An open task shows its status just below.
             if item.tab != .task { NameTag(name: name) }
-            Linked(title, pick: true, exact: item.tab == .draft, title: true).font(title.count > 90 ? .title3.bold() : .title2.bold())
+            Linked(title, pick: true, exact: item.tab == .draft, size: title.count > 90 ? .title3 : .title2, weight: .bold)
         }
     }
     private func small(_ label: String, _ symbol: String, _ go: @escaping () -> Void) -> some View {
