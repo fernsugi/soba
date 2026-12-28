@@ -47,7 +47,7 @@ While it’s in “Testing”, Google asks you to sign in again every 7 days. Is
 
 ## Words and languages 🌍
 
-- Soba speaks English, Korean and Japanese. It follows the language of your phone. Want another one? Pick it under More. Only Soba's own words change, never your messages.
+- Soba speaks English, Korean and Japanese. It follows the language of your phone. Want another one? Tap the small globe under More. Only Soba's own words change, never your messages.
 - All words you see are in `Soba/Localizable.xcstrings`, in English. The English sentence is also the name of each line. In the code they go through `say("…")` or straight into SwiftUI.
 - Words of the sheet, like the tab names, “High” or “Pick one:”, never go in there. A test watches that.
 - Want to add your language? [This page](../docs/add-your-language.md) shows how. A missing word shows in English. Add your language to `CFBundleLocalizations` in `project.yml` and to `choices` in `Soba/Words.swift`, too: a test looks if every line is there.

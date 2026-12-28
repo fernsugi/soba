@@ -164,9 +164,11 @@ struct MorePage: View {
                     }.padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 62)
                 }.buttonStyle(RowPress())
             }
-            LanguageRow()
-            Button(store.isDemo ? "Close made-up data" : "Sign out") { leaving = true }
-                .frame(maxWidth: .infinity, minHeight: 48).foregroundStyle(Theme.soft).padding(.top, 12)
+            Button { leaving = true } label: {
+                Text(store.isDemo ? "Close made-up data" : "Sign out").frame(maxWidth: .infinity, minHeight: 48)
+            }
+                .padding(.horizontal, 48).overlay(alignment: .trailing) { LanguageGlobe() }
+                .foregroundStyle(Theme.soft).padding(.top, 12)
                 .confirmationDialog(store.isDemo ? "Close the made-up data?" : "Sign out of Google on this phone?", isPresented: $leaving, titleVisibility: .visible) {
                     Button(store.isDemo ? "Close" : "Sign out", role: .destructive) { Task { await store.leave() } }
                 }
@@ -174,34 +176,21 @@ struct MorePage: View {
     }
 }
 
-/// Soba's own words in another language, right away.
-struct LanguageRow: View {
+/// Soba's own words in another language, right away. You need it once, so it's the quietest thing on the page: a small globe with a big spot to tap.
+struct LanguageGlobe: View {
     @State private var language = Language.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Menu {
-                Picker("Language", selection: $language.picked) {
-                    Text("Automatic").tag(String?.none)
-                    ForEach(Language.choices, id: \.0) { Text(verbatim: $0.1).tag(String?.some($0.0)) }
-                }
-            } label: {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 14) { icon; name; Spacer(minLength: 8); value }
-                    HStack(spacing: 14) { icon; VStack(alignment: .leading, spacing: 4) { name; value }; Spacer(minLength: 0) }
-                }.padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 62).contentShape(.rect)
+        Menu {
+            Picker("Language", selection: $language.picked) {
+                Text("Automatic").tag(String?.none)
+                ForEach(Language.choices, id: \.0) { Text(verbatim: $0.1).tag(String?.some($0.0)) }
             }
-            .foregroundStyle(.primary).background(Theme.card, in: .rect(cornerRadius: 20))
-            .accessibilityElement(children: .ignore).accessibilityLabel(say("Language")).accessibilityValue(chosen).accessibilityAddTraits(.isButton)
-            Text(say("Automatic uses your device’s language.") + "\n" + say("This changes Soba’s own words, not your messages."))
-                .font(.footnote).foregroundStyle(Theme.soft).padding(.horizontal, 16)
-        }.padding(.top, 12)
-    }
-    private var chosen: String { Language.choices.first { $0.0 == language.picked }?.1 ?? say("Automatic") }
-    private var icon: some View { Image(systemName: "globe").dynamicTypeSize(...DynamicTypeSize.xLarge).foregroundStyle(Theme.word).frame(width: 32) }
-    private var name: some View { Text("Language").fontWeight(.semibold) }
-    private var value: some View {
-        HStack(spacing: 6) { Text(verbatim: chosen); Image(systemName: "chevron.up.chevron.down").font(.footnote.bold()).opacity(0.6) }.foregroundStyle(Theme.soft)
+        } label: {
+            Image(systemName: "globe").dynamicTypeSize(...DynamicTypeSize.xLarge).frame(width: 48, height: 48).contentShape(.rect)
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(say("Language")).accessibilityAddTraits(.isButton)
+        .accessibilityValue(Language.choices.first { $0.0 == language.picked }?.1 ?? say("Automatic"))
     }
 }
 
