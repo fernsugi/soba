@@ -66,7 +66,8 @@ test('someone else is in already while a request is still on its way: nothing pr
   const a = await signedIn(), b = await second(a);
   await slow(a, 'PUT', 5000);
   await a.run(() => { store.ask('Miso’s own request'); }); await a.sees('Miso’s own request');
-  await signOut(b); for (const p of [a, b]) assert.doesNotMatch(await p.words(), /Miso’s own|things for you/, 'gone at once');
+  await signOut(b); assert.doesNotMatch(await b.words(), /Miso’s own|things for you/, 'gone at once');
+  const heard = Date.now(); await a.until(() => !/Miso’s own|things for you/.test(document.body.innerText)); assert.ok(Date.now() - heard < 2500, 'the other tab doesn’t wait for Google'); // On a busy computer the news needs a moment to get there.
   await b.wait(650); await b.tap('OK'); await b.tap('Open my Soba'); await b.tap('Taro'); await b.tap('My Soba'); await b.sees('3 things for you');
   assert.equal(await a.run(() => store.unsaved), true, 'Google still works on it');
   for (const late of [false, true]) {

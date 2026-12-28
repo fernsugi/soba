@@ -3,7 +3,7 @@ import { BOOK_WISH, filled, number, shown, Soba, SobaError } from './sheet.js';
 import { say } from './words.js';
 
 const SHEET = 'soba.sheet', WORDS = 'soba.words', UNSENT = 'soba.unsent', SINCE = 'soba.since';
-const PAUSED = say('Google lets us in for one hour at a time.');
+const paused = () => say('Google lets us in for one hour at a time.');
 
 /** This browser's own small memory, or one that only lasts while the page is open. */
 export function memory() {
@@ -16,8 +16,8 @@ export const kind = (e) => (e instanceof SobaError ? e.message : say('Something 
 const oneByOne = (work) => globalThis.navigator?.locks?.request('soba', work) ?? work();
 const lost = (text) => say('This may not be saved:\n\n“{words}”\n\nPlease check if it’s there. If not, do it again.', { words: text });
 /** After you signed out, someone else may look at the screen. So these two never show your words or a name. */
-const STOPPED = say('You signed out, so your last tap stopped. Its card is back on Home next time.');
-const UNSURE = say('You signed out before everything was saved. Next time, please look if it’s all there.');
+const tapStopped = () => say('You signed out, so your last tap stopped. Its card is back on Home next time.');
+const notSure = () => say('You signed out before everything was saved. Next time, please look if it’s all there.');
 const kept = (typed) => (typed.length ? `\n\n${say('The words you typed are still here.')}` : '');
 const newID = () => Math.random().toString(36).slice(2);
 /** A short code for the words of a card. Nobody can read the words in it. */
@@ -353,7 +353,7 @@ export class Store {
       sent.forEach((c) => this.#lose(c)); this.#remember();
     }
   }
-  #pause() { this.paused = true; this.problem = PAUSED; }
+  #pause() { this.paused = true; this.problem = paused(); }
   /** Is what you just sent still there? If someone wrote over it, you get a note with your words. */
   #lookFor(fresh) {
     const flat = (words) => words.replace(/\s+/g, ' ').trim();
@@ -505,7 +505,7 @@ export class Store {
     const mine = this.#lostOnes.filter((x) => this.#mine(x) && !(this.#over && this.#notes.has(x.id)));
     if (!mine.length) return;
     const out = this.leaving || this.#over;
-    this.notice = !out ? lost(mine.map((x) => x.note).join('\n')) : mine.every((x) => x.stopped) ? STOPPED : UNSURE;
+    this.notice = !out ? lost(mine.map((x) => x.note).join('\n')) : mine.every((x) => x.stopped) ? tapStopped() : notSure();
     this.changed();
   }
   /** The note is only forgotten once you have seen it. */

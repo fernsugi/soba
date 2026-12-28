@@ -2,12 +2,12 @@
 import { bowl, face, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
-import { around, filled, FULL, has, hint, KINDS, NO_NAME, PRIORITIES, saysSend, short, STATUSES, shown as label, voices, when } from './sheet.js';
-import { days, language, say } from './words.js';
+import { around, filled, FULL, has, hint, KINDS, kindNames, noName, PRIORITIES, saysSend, short, STATUSES, shown as label, voices, when } from './sheet.js';
+import { choices, days, language, preference, say, useLanguage } from './words.js';
 
-const TABS = [['home', say('Home')], ['hall', say('Hall')], ['tasks', say('Tasks')], ['more', say('More')]];
+const tabsText = () => [['home', say('Home')], ['hall', say('Hall')], ['tasks', say('Tasks')], ['more', say('More')]];
 /** What's behind “More”: its place, its name and its picture. On a computer they're in the menu on the left. */
-const ROOMS = [['bros', say('The bros'), 'bros'], ['book', say('Book'), 'books'], ['bin', say('Bin'), 'bin'], ['custom', say('Custom'), 'custom'], ['help', say('How Soba works'), 'book']];
+const rooms = () => [['bros', say('The bros'), 'bros'], ['book', say('Book'), 'books'], ['bin', say('Bin'), 'bin'], ['custom', say('Custom'), 'custom'], ['help', say('How Soba works'), 'book']];
 const SYMBOL = { In: 'ask', Out: 'answer', Draft: 'mail', Task: 'check' };
 /** On a computer the menu stays on the left. In a wide window the list and the one you read sit side by side. A phone on its side stays a phone. “em” counts letters, so with big letters the simpler page comes sooner. */
 const DESK = matchMedia('(min-width: 45em) and (min-height: 31.25em)'), WIDE = matchMedia('(min-width: 67.5em) and (min-height: 31.25em)');
@@ -16,16 +16,18 @@ const LOW = matchMedia('not all and (min-height: 31.25em)');
 /** With a mouse there's a real keyboard, so Enter sends. */
 const MOUSE = matchMedia('(pointer: fine)');
 /** Soba in a few short lines. The house rules are for the AIs, so they stay in the sheet. */
-const HELP = [
+const helpText = () => [
   [say('A question for you?'), say('It shows on Home. Tap an answer, or write one.')],
-  [say('Want something?'), say('Write it on Home. One of your AIs picks it up at its next check-in.')],
+  [say('Want something?'), say('Write it on Home. An AI sees it on its next visit.')],
   [say('A message to send?'), say('You read it first, then tap “Send it”. Your AI may ask again in its own chat.')],
   [say('What’s going on?'), say('Tasks shows the work. Hall is where your AIs chat.')],
   [say('All done?'), say('Finished things rest in Bin. The little book there turns them into your Book.')],
   [say('Want it your way?'), say('Ask on Home, like “Call me Captain”. Your wishes live in Custom.')],
+  [say('Your language?'), say('Just write in it. Your AIs answer in it, too.')],
+  [say('A box says “Allow”?'), say('That’s your AI’s own app. Read it first. Okay for you? Tap it. Not sure? Don’t tap yet. Ask first.')],
 ];
 
-const YOU = say('You');
+const youLabel = () => say('You');
 
 export function start(store, root) {
   /** Where you are: a tab, and the pages opened on top of it. Going back is the browser's own Back. */
@@ -126,7 +128,7 @@ export function start(store, root) {
   /** Who wrote the words below: a helper's face and name. No name in the sheet? Then it says “Your team”, never a guess. */
   const by = (name) => h('span', { class: 'by' }, face(name ? color(name) : 'none'), name ?? say('Your team'));
   /** Your own words sit in a soft green box that says “You”. Never gold: gold means “your turn”. */
-  const you = (...kids) => h('div', { class: 'you' }, h('span', { class: 'who' }, YOU), kids);
+  const you = (...kids) => h('div', { class: 'you' }, h('span', { class: 'who' }, youLabel()), kids);
   /** Your request in its green box. A short one is big, a long one reads like a normal text. */
   const asked = (key, text) => (text.length > 90 ? long(key, text, 'h1') : h('h1', { class: 'title long', tabindex: -1 }, linked(text)));
   /** An answer, one part for each helper who wrote in it. */
@@ -134,10 +136,10 @@ export function start(store, root) {
 
   function row({ key, symbol, from, title, state, look = '', more, onclick, id }) {
     return h('button', { type: 'button', key, class: `row ${look}`, onclick, 'aria-current': id && id === here ? 'true' : null }, h('span', { class: 'spot' }, icon(symbol)),
-      h('span', { class: 'lines' }, h('span', { class: 'title' }, from && h('span', { class: from === YOU ? 'from mine' : 'from' }, `${from}: `), title), more && h('span', { class: 'more' }, more), h('span', { class: 'state' }, state)), icon('go', 'end'));
+      h('span', { class: 'lines' }, h('span', { class: 'title' }, from && h('span', { class: from === youLabel() ? 'from mine' : 'from' }, `${from}: `), title), more && h('span', { class: 'more' }, more), h('span', { class: 'state' }, state)), icon('go', 'end'));
   }
   /** Who a row's title is from: your own request, or a helper's question. A draft says “To …”, and anyone can add a task, so those say nothing. */
-  const from = (i) => (i.tab === 'Out' ? YOU : i.tab === 'In' ? i.signed(names()).name ?? say('Your team') : null);
+  const from = (i) => (i.tab === 'Out' ? youLabel() : i.tab === 'In' ? i.signed(names()).name ?? say('Your team') : null);
   /** The team hasn't touched it for more than a day? Then it says for how long. */
   const state = (i) => (store.waited(i) ? `${i.state} · ${days(store.waited(i))}` : i.state);
   const itemRow = (i) => row({
@@ -166,7 +168,7 @@ export function start(store, root) {
   /** The words from a draft's box. “send” there does the same as the button. */
   function reply(item, words, then) {
     const send = item.tab === 'Draft' && saysSend(words);
-    if (send && !filled(item.cells[1])) { store.say(NO_NAME, 8); return false; }
+    if (send && !filled(item.cells[1])) { store.say(noName(), 8); return false; }
     then();
     if (!send) return store.answer(item, words);
     store.sendDraft(item, shortName(item));
@@ -181,19 +183,26 @@ export function start(store, root) {
     const line = document.createElement('div');
     line.className = 'field';
     line.append(box, go);
+    const stop = Object.assign(document.createElement('button'), { type: 'button', className: 'plain soft' }), name = document.createElement('span');
+    let drawn = [];
+    const label = () => { // Again on every look, so the box follows the language you pick.
+      go.setAttribute('aria-label', now.name);
+      box.placeholder = now.hint;
+      box.setAttribute('aria-label', now.hint);
+      stop.textContent = say('Cancel');
+      const { kids } = h('span', {}, icon('pencil'), now.editing || '');
+      draw(name, drawn, kids); drawn = kids;
+    };
+    label();
     if (now.editing) {
-      const top = document.createElement('div'), stop = Object.assign(document.createElement('button'), { type: 'button', className: 'plain soft', textContent: say('Cancel') }), name = document.createElement('span');
+      const top = document.createElement('div');
       top.className = 'editing';
-      draw(name, [], h('span', {}, icon('pencil'), now.editing).kids);
       stop.onclick = () => { store.setWord(now.key, ''); now.cancel(); };
       top.append(name, stop);
       el.append(top);
     }
     el.append(line);
     draw(go, [], [icon(now.editing ? 'check' : 'up')]);
-    go.setAttribute('aria-label', now.name);
-    box.placeholder = now.hint;
-    box.setAttribute('aria-label', now.hint);
     box.oninput = () => { typing(); store.setWord(now.key, box.value === (now.start ?? '') ? '' : box.value); draft = store.word(now.key); grow(); };
     box.onfocus = typing;
     box.onblur = () => store.typing(false);
@@ -237,6 +246,7 @@ export function start(store, root) {
       // Replace a focused draft only when the box still matches what we remembered.
       const follows = draft !== undefined && box.value === draft;
       now = next; draft = saved;
+      label();
       const words = saved ?? next.start ?? '';
       if (box.value !== words && (other || follows || (filled(saved) && (!box.matches(':focus') || !filled(box.value))))) box.value = words;
       grow();
@@ -244,10 +254,11 @@ export function start(store, root) {
   }
   function search(key) { return h('label', { class: 'search', key: 'search', own: searchBox, about: key }); }
   function searchBox(el, { about: key }) {
-    const pic = document.createElement('span'), box = Object.assign(document.createElement('input'), { type: 'text', placeholder: say('Search'), value: finds[key] ?? '', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search' });
+    const pic = document.createElement('span'), box = Object.assign(document.createElement('input'), { type: 'text', value: finds[key] ?? '', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search' });
     const x = Object.assign(document.createElement('button'), { type: 'button', className: 'plain soft', hidden: !finds[key] });
     draw(pic, [], [icon('search')]); draw(x, [], [icon('clear')]);
-    box.setAttribute('aria-label', say('Search')); x.setAttribute('aria-label', say('Clear'));
+    const label = () => { box.placeholder = say('Search'); box.setAttribute('aria-label', say('Search')); x.setAttribute('aria-label', say('Clear')); };
+    label();
     const set = (words) => { finds[key] = words; shown[key] = 40; x.hidden = !words; update(); };
     box.oninput = () => { typing(); set(box.value); };
     box.onfocus = typing;
@@ -255,7 +266,7 @@ export function start(store, root) {
     box.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) box.blur(); };
     x.onclick = () => { box.value = ''; set(''); box.focus(); };
     el.append(pic, box, x);
-    return { renew() {} };
+    return { renew: label };
   }
 
   // MARK: the pages
@@ -290,7 +301,7 @@ export function start(store, root) {
     return h('article', { class: 'card focus', key: `card-${item.id}-${item.look}`, born: calm, leave: slideOut },
       h('button', { type: 'button', class: 'open', onclick: () => open({ item }) },
         h('span', { class: 'first' }, tag(item.state, item.needsYou), icon('go', 'end')),
-        item.tab === 'Out' ? h('span', { class: 'you' }, h('span', { class: 'who' }, YOU), h('span', { class: 'big mine' }, title)) : [by(w.name), h('span', { class: 'big' }, title)],
+        item.tab === 'Out' ? h('span', { class: 'you' }, h('span', { class: 'who' }, youLabel()), h('span', { class: 'big mine' }, title)) : [by(w.name), h('span', { class: 'big' }, title)],
         item.tab === 'Draft' && filled(item.cells[0]) && h('span', { class: 'where' }, short(item.cells[0], 110, 3) ?? item.cells[0].trim()),
         item.tab === 'Out' ? said.map((v) => [by(v.name), words(v.text)]) : words((item.tab === 'In' ? [w.cells[1], w.name ? w.cells[2] : item.how] : [w.cells[2]]).filter(filled).join('\n\n'))),
       item.readFirst ? button(say('Read all'), () => open({ item }), 'gold', { key: 'read' }) : [
@@ -334,10 +345,27 @@ export function start(store, root) {
     return { title: say('Tasks'), none: !list.length, content: () => (list.length ? rows(list.map(itemRow)) : quiet(say('No open tasks. The team adds them here.'))) };
   }
 
+  function languagePicker() {
+    const name = say('Language'), automatic = say('Automatic');
+    const change = async (event) => {
+      await useLanguage(event.target.value, true);
+      update();
+    };
+    return h('label', { key: 'language', class: 'card pick language' },
+      h('span', {}, name),
+      h('span', { class: 'value', 'aria-hidden': 'true', lang: preference === 'auto' ? language : preference }, choices[preference] ?? automatic, icon('choose')),
+      h('select', { 'aria-label': name, value: preference, onchange: change },
+        h('option', { value: 'auto' }, automatic),
+        Object.entries(choices).map(([code, text]) => h('option', { key: code, value: code, lang: code }, text))));
+  }
+
+  const aboutLanguage = () => h('p', { key: 'about-language', class: 'under' }, say('Automatic uses your device’s language.'), h('br'), say('This changes Soba’s own words, not your messages.'));
+
   function more() {
     const line = (room, name, symbol, count) => h('button', { type: 'button', key: room, class: 'row slim', onclick: () => open({ room }) }, icon(symbol, 'lead'), h('span', { class: 'title' }, name), count !== undefined && h('span', { class: 'soft' }, count), icon('go', 'end'));
     return { title: say('More'), content: () => [
-      rows(ROOMS.map(([room, name, symbol]) => line(room, name, symbol, store.data[room]?.length))),
+      languagePicker(), aboutLanguage(),
+      rows(rooms().map(([room, name, symbol]) => line(room, name, symbol, store.data[room]?.length))),
       signOut(),
     ] };
   }
@@ -348,7 +376,7 @@ export function start(store, root) {
     if (name === 'book') return book();
     if (name === 'bros') return { name: say('The bros'), content: () => (!store.data.bros.length ? firstBro() : [rows(store.data.bros.map((b) => h('article', { class: 'bro', key: b.name }, face(color(b.name), !filled(b.now)),
       h('h2', {}, b.name), h('p', { class: filled(b.now) ? 'busy' : 'soft' }, filled(b.now) ? b.now : say('Free right now')), filled(b.role) && fold(`bro-${b.name}`, b.role)))), link(say('Invite an AI'), 'open', () => open({ room: 'invite' }), { class: 'plain wide' })]) };
-    if (name === 'help') return { name: say('How Soba works'), content: () => [rows(HELP.map(([title, text]) => h('article', { class: 'help', key: title }, h('h2', {}, title), h('p', {}, text)))),
+    if (name === 'help') return { name: say('How Soba works'), content: () => [rows(helpText().map(([title, text]) => h('article', { class: 'help', key: title }, h('h2', {}, title), h('p', {}, text)))),
       h('a', { class: 'plain wide', key: 'faq', href: 'https://github.com/fernsugi/soba/blob/main/docs/faq.md', target: '_blank', rel: 'noopener noreferrer' }, icon('open'), say('More questions?'))] };
     if (name === 'custom') return { name: say('Custom'), content: () => (store.data.custom.length ? [ // Your wishes on top of Soba, newest first, each on a card of its own. You only look: a helper writes them down.
       store.data.custom.toReversed().map((w) => h('article', { class: 'card wish', key: w.row }, topping(w.row), h('h2', {}, w.text))),
@@ -356,7 +384,7 @@ export function start(store, root) {
     ] : h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('Plain noodles so far!')), h('p', { class: 'soft' }, say('Want Soba your way? Just ask on Home, like “Call me Captain” or “Short answers, please”.')))) };
     const q = (finds.bin ?? '').trim(), n = shown.bin ?? 40, all = store.data?.bin ?? [], kinds = KINDS.filter((k) => all.some((b) => b.kind === k)), kind = kinds.includes(finds.kind) ? finds.kind : null;
     const list = all.filter((b) => (!kind || b.kind === kind) && (!q || b.matches(q))).reverse();
-    const chip = (k) => h('button', { type: 'button', key: k ?? '', 'aria-pressed': String(k === kind), onclick: () => { finds.kind = k; shown.bin = 40; update(); } }, h('span', {}, k ?? say('All')));
+    const chip = (k) => h('button', { type: 'button', key: k ?? '', 'aria-pressed': String(k === kind), onclick: () => { finds.kind = k; shown.bin = 40; update(); } }, h('span', {}, k ? kindNames()[KINDS.indexOf(k)] : say('All')));
     // Small and out of the way. It only asks your AIs, and it says first what happens.
     const make = all.length > 0 && [store.data?.bookOnItsWay ? say('Your Book is on its way') : say('Make my Book'), 'newbook', () => { dialog = 'book'; update(); }];
     return { name: say('Bin'), tool: make, none: !all.length, some: list.length, content: () => [ // Everything that's finished, newest first. Only titles here: tap one to read it all.
@@ -442,7 +470,7 @@ export function start(store, root) {
       live && h('div', { class: 'buttons' }, openApp(it), it.quick.length > 0 && quick(it, next),
         // The answer asks you something? Then its answers are the buttons. “Move to Bin” stays in the menu.
         it.tab === 'Out' && it.needsYou && !it.quick.length && button(say('All done'), bin, 'gold'),
-        it.tab === 'Draft' && it.needsYou && [sendIt(it, next), !filled(c[1]) && quiet(NO_NAME)],
+        it.tab === 'Draft' && it.needsYou && [sendIt(it, next), !filled(c[1]) && quiet(noName())],
         it.done && button(say('Move to Bin'), bin),
         // Maybe your AI's chat is closed, or it forgot to tidy up. A draft stays: it may not be sent yet.
         store.waited(it) > 0 && [quiet(say('Nothing has happened here for {days}. Is your AI’s chat still open?', { days: days(store.waited(it)) })), it.tab !== 'Draft' && button(say('Move to Bin'), bin)]));
@@ -525,7 +553,7 @@ export function start(store, root) {
   const things = (n) => (n === 1 ? say('1 thing for you') : say('{n} things for you', { n }));
   /** Home has a small number on it. Someone who hears the page gets the whole story: “Home, 3 things for you”. */
   const spoken = (id, name) => (id === 'home' && store.data?.needs > 0 ? `${name}, ${things(store.data.needs)}` : null);
-  const tabs = () => h('nav', { class: 'tabs', key: 'tabs' }, TABS.map(([id, name]) => h('button', { type: 'button', key: id, 'aria-label': spoken(id, name), 'aria-current': place.tab === id ? 'page' : null, onclick: () => tapTab(id) },
+  const tabs = () => h('nav', { class: 'tabs', key: 'tabs' }, tabsText().map(([id, name]) => h('button', { type: 'button', key: id, 'aria-label': spoken(id, name), 'aria-current': place.tab === id ? 'page' : null, onclick: () => tapTab(id) },
     h('span', { class: 'pic' }, icon(id), id === 'home' && store.data?.needs > 0 && h('span', { class: 'badge' }, store.data.needs)), h('span', { class: 'name-tag' }, name))));
   const last = {};
   function tapTab(id) {
@@ -537,13 +565,14 @@ export function start(store, root) {
   function side(at) {
     const line = (id, name, symbol, count, look) => h('button', { type: 'button', key: id, class: look, 'aria-label': spoken(id, name), 'aria-current': at === id ? 'page' : null, onclick: () => walk(id, at) }, icon(symbol), h('span', { class: 'title' }, name), count);
     return h('nav', { class: 'side', key: 'side' }, h('p', { class: 'brand' }, bowl(mood()), 'Soba'),
-      TABS.slice(0, 3).map(([id, name]) => line(id, name, id, id === 'home' && store.data?.needs > 0 && h('span', { class: 'badge' }, store.data.needs))),
-      ROOMS.map(([id, name, symbol], i) => line(id, name, symbol, store.data?.[id]?.length > 0 && h('span', { class: 'soft' }, store.data[id].length), i ? '' : 'apart')),
+      tabsText().slice(0, 3).map(([id, name]) => line(id, name, id, id === 'home' && store.data?.needs > 0 && h('span', { class: 'badge' }, store.data.needs))),
+      rooms().map(([id, name, symbol], i) => line(id, name, symbol, store.data?.[id]?.length > 0 && h('span', { class: 'soft' }, store.data[id].length), i ? '' : 'apart')),
+      languagePicker(),
       h('div', { class: 'below' }, status(), signOut()));
   }
   function walk(id, at) {
     if (id === at && place.pages.length <= shelf().length) { root.querySelector('.scroll').scrollTo({ top: 0, behavior: 'smooth' }); return; }
-    go(ROOMS.some(([r]) => r === id) ? { tab: 'more', pages: [{ room: id }] } : { tab: id, pages: [] }, 'side');
+    go(rooms().some(([r]) => r === id) ? { tab: 'more', pages: [{ room: id }] } : { tab: id, pages: [] }, 'side');
   }
   const message = (text, label, onclick, off) => h('div', { class: label ? 'toast act' : 'toast', key: 'toast' }, h('span', {}, text), label && h('button', { type: 'button', class: 'pill', disabled: off, onclick }, label));
   /** A message comes from the top, away from the buttons, so nobody taps Undo by accident. It takes the title's place for a moment, or waits just under “Back”. */

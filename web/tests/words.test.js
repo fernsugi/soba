@@ -194,6 +194,7 @@ const forgotten = (sheet) => {
   const out = [];
   const check = (text) => { for (const part of text.replace(/⟦[^⟦⟧]*(?:⟦[^⟦⟧]*⟧[^⟦⟧]*)*⟧/g, '\n').split('\n')) { const s = part.replace(/\s+/g, ' ').replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ''); if (/\p{L}{2}/u.test(s) && !sheet.includes(s) && !/^(Soba|Dez|Tage|(Chat|Wish) \d+.*)$/.test(s)) out.push(s.slice(0, 80)); } };
   for (const e of document.querySelectorAll('#soba *')) {
+    if (e.matches('.language option[lang]')) continue; // Language names always use their own alphabet.
     if ([...e.childNodes].some((n) => n.nodeType === 3) && !e.closest('.line')) check([...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(''));
     for (const a of ['aria-label', 'placeholder', 'title', 'alt']) if (e.hasAttribute(a)) check(e.getAttribute(a));
   }
@@ -244,4 +245,64 @@ test('words in many languages inside the cards', { skip }, async () => {
   const found = [];
   for (const size of [SIZES[0], SIZES[3], SIZES[7]]) for (const kind of ['plain', 'long']) { await tell('trouble', null); await tell('again', {}); found.push(...(await walk(size, kind, STEPS)).filter((x) => !x.includes('ERR_EMPTY_RESPONSE')).map((x) => `${size[0]}, letters ${size[2]}, ${kind}: ${x}`)); }
   assert.deepEqual(found, []);
+});
+
+test('no sentence is picked only once, at the start: all of them follow the language button', () => {
+  for (const file of readdirSync(new URL('../js', import.meta.url))) assert.doesNotMatch(readFileSync(new URL(`../js/${file}`, import.meta.url), 'utf8'), /^(export )?(const|let) \w+ = (\[*|\{[^=]*?)say\(/m, file);
+});
+
+test('More switches language in place and remembers it on this browser', { skip }, async () => {
+  const p = await browser.page();
+  try {
+    await p.tell('Emulation.setUserAgentOverride', { userAgent: await p.run(() => navigator.userAgent), acceptLanguage: 'ja-JP,ja' });
+    await p.go(address + '/');
+    await p.tap('ちょっと見てみる'); await p.wait(700); await p.tap('その他', '.tabs');
+    await p.until(() => document.querySelector('.language select'));
+    assert.equal(await p.run(() => document.querySelector('.language select').value), 'auto');
+    const edges = () => p.run(() => [...document.querySelectorAll('.language > span:first-child, .under')].map((e) => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(r.getBoundingClientRect().left); }));
+    const first = await edges(); assert.equal(first[0], first[1], 'the small line begins right under the name');
+    await p.tap('Sobaの使い方'); await p.wait(650); await p.tap('戻る'); await p.wait(650);
+    assert.deepEqual(await edges(), first, 'also when you come back from another page');
+    for (const [value, lang, label] of [['en', 'en', 'Language'], ['ja', 'ja', '言語'], ['ko', 'ko', '언어'], ['auto', 'ja', '言語']]) {
+      await p.run((v) => {
+        const el = document.querySelector('.language select');
+        el.value = v; el.dispatchEvent(new Event('change', { bubbles: true }));
+      }, value);
+      await p.until((code) => document.documentElement.lang === code, lang);
+      assert.deepEqual(await p.run(() => {
+        const el = document.querySelector('.language select');
+        return [el.value, el.getAttribute('aria-label'), localStorage.getItem('soba.language')];
+      }), [value, label, value === 'auto' ? null : value]);
+      if (value === 'ko') {
+        await p.go(address + '/'); await p.tap('그냥 둘러보기'); await p.wait(700); await p.tap('더보기', '.tabs');
+        await p.until(() => document.querySelector('.language select')?.value === 'ko');
+      }
+    }
+    assert.deepEqual(p.errors, []);
+  } finally { await p.close(); }
+});
+
+test('on a computer the button sits on the left. A card you read keeps its own words, and the boxes to type in follow', { skip }, async () => {
+  const p = await browser.page({ width: 1280, height: 860, scale: 1, phone: false });
+  try {
+    await p.go(address + '/'); await p.tap('Just look around'); await p.wait(700); await p.tap('Which cover');
+    const boxes = () => p.run(() => [...document.querySelectorAll('textarea, .search input')].map((e) => [e.placeholder, e.ariaLabel]));
+    const switchTo = async (code, mine) => {
+      await p.run((v) => { const el = document.querySelector('.side .language select'); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, code);
+      await p.until((w) => document.querySelector('.side').innerText.includes(w), mine('Tasks'));
+    };
+    const cards = () => p.run(() => [...document.querySelectorAll('main .big, main .words')].map((e) => e.innerText).join('\n')), before = await cards();
+    assert.match(before, /The upload needs one picture/);
+    await p.run(() => { const el = document.querySelectorAll('textarea')[1]; el.focus(); }); await p.type('Half a reply');
+    for (const code of ['ko', 'ja', 'en']) {
+      const mine = (words) => LISTS[code]?.[words] ?? words;
+      await switchTo(code, mine);
+      assert.equal(await cards(), before, `${code}: the card stays as it is`);
+      assert.deepEqual(await boxes(), [mine('What do you need?'), mine('Your reply')].map((w) => [w, w]));
+      assert.equal(await p.run(() => document.querySelectorAll('textarea')[1].value), 'Half a reply', 'so do the words you’re typing');
+    }
+    await p.tap('Bin', '.side'); await p.wait(300);
+    for (const code of ['ja', 'en']) { const mine = (words) => LISTS[code]?.[words] ?? words; await switchTo(code, mine); assert.ok((await boxes()).some(([w, name]) => w === mine('Search') && name === w), `${code}: the search box`); }
+    assert.deepEqual(p.errors, []);
+  } finally { await p.close(); }
 });

@@ -65,13 +65,13 @@ Your own Soba lives in your own Google Sheet. You need a Google account, and one
 | [`docs/blank-soba.xlsx`](docs/blank-soba.xlsx) | The blank sheet, to start by hand. |
 | [`docs/invite.md`](docs/invite.md) | The words that invite an AI. |
 | [`docs/house-rules.md`](docs/house-rules.md) | The rules every AI reads first. |
-| [`docs/faq.md`](docs/faq.md) | Ten short answers to your questions. |
+| [`docs/faq.md`](docs/faq.md) | Short answers to your questions. |
 | [`docs/add-your-language.md`](docs/add-your-language.md) | How to bring Soba to your language. |
 | [`CHANGELOG.md`](CHANGELOG.md) | What’s new. |
 
 ## A little later 🌙
 
-**Questions?** [Here are ten short answers](docs/faq.md), like “My AI doesn’t answer. What now?” and “How do I stop?”
+**Questions?** [Here are short answers](docs/faq.md), like “My AI doesn’t answer. What now?” and “How do I stop?”
 
 **Ready for a second helper?** Add one at a time. Wait for its hello, then invite the next one with a new name. Their other jobs go on like before.
 
