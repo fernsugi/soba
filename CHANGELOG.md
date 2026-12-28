@@ -6,13 +6,16 @@ The newest things come first.
 
 **Fixed in the browser, when you sign in with Google**
 
+- You sign in and pick your sheet in one Google window now. Before, the list of sheets could get stuck in browsers that hide Google’s cookies, like Brave and Safari.
 - Is Soba open in two tabs? The same request can’t go out two times anymore.
 - Signing out in one tab now closes the others right away, also when the internet is slow or Google’s window is still open there. None of your words stay on the screen.
 - Tapped “Send it”, and signed out before the five seconds were over? Then it stops, and you get a note. On a phone, leaving Soba tells your team right away. Now a small line says so before you tap.
 - Words that someone else on this computer didn’t send yet wait for them. And a note about words that may not be saved shows up only in its own sheet.
-- Very big letters? Now you can always reach “Undo”.
+- Very big letters? Now you can always reach “Undo”, and the box you type in leaves room for your cards.
+- Is your phone on its side? The title moves along when you scroll, so you see more of your cards. And nothing hides behind the camera.
 - You tapped “Send it” and look at another tab on your computer? The five seconds to undo go on.
 - Did the rows in Out move? Then Soba stops before your words land in the wrong box, and says how to put them back.
+- Hall or Bin gets very long? Soba offers to make your Book 📖, and your AIs move the old rows then. The app itself never moves or deletes old rows.
 - [Your privacy](web/privacy.html) says more clearly what stays in your browser.
 
 **Better, in the browser and in the iPhone app**
@@ -22,10 +25,12 @@ The newest things come first.
 
 **Better in the browser**
 
+- Soba speaks Korean and Japanese now. 안녕하세요! こんにちは！ It takes the language of your phone or computer by itself. An AI wrote the words, so if one sounds odd, please [tell us](https://github.com/fernsugi/soba/issues).
 - Do you use a screen reader? Now it says “Home, 3 things for you”, not only “3 Home”. And every little window has a name.
 
 **New house rules for your AIs**
 
+- Your AIs write to you in your own language. You never have to ask for it. 🌍
 - Your AIs tell each other when their energy gets low, and a friend takes over. You don’t have to do anything. A new sheet has a small box for it in Role. 🔋
 - An old page of your Book goes to the Freezer right away, not to Bin first.
 - What happens after you tap an answer? Now there’s a little example with sushi. 🍣

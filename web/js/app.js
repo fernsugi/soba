@@ -2,8 +2,8 @@
 import { bowl, face, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
-import { around, filled, FULL, has, hint, KINDS, NO_NAME, PRIORITIES, saysSend, short, STATUSES, STAY, shown as label, voices, when } from './sheet.js';
-import { count, days, say } from './words.js';
+import { around, filled, FULL, has, hint, KINDS, NO_NAME, PRIORITIES, saysSend, short, STATUSES, shown as label, voices, when } from './sheet.js';
+import { days, language, say } from './words.js';
 
 const TABS = [['home', say('Home')], ['hall', say('Hall')], ['tasks', say('Tasks')], ['more', say('More')]];
 /** What's behind “More”: its place, its name and its picture. On a computer they're in the menu on the left. */
@@ -11,6 +11,8 @@ const ROOMS = [['bros', say('The bros'), 'bros'], ['book', say('Book'), 'books']
 const SYMBOL = { In: 'ask', Out: 'answer', Draft: 'mail', Task: 'check' };
 /** On a computer the menu stays on the left. In a wide window the list and the one you read sit side by side. A phone on its side stays a phone. “em” counts letters, so with big letters the simpler page comes sooner. */
 const DESK = matchMedia('(min-width: 45em) and (min-height: 31.25em)'), WIDE = matchMedia('(min-width: 67.5em) and (min-height: 31.25em)');
+/** A low page, like on a phone on its side. */
+const LOW = matchMedia('not all and (min-height: 31.25em)');
 /** With a mouse there's a real keyboard, so Enter sends. */
 const MOUSE = matchMedia('(pointer: fine)');
 /** Soba in a few short lines. The house rules are for the AIs, so they stay in the sheet. */
@@ -307,11 +309,10 @@ export function start(store, root) {
     ghost.animate([{}, { transform: 'translateX(-60%)', opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).finished.finally(() => ghost.remove());
   }
 
-  /** Hall or Bin got very long? Then one quiet line offers to put the older ones away. It waits while your AIs read them for your Book. */
+  /** Hall or Bin got very long? Then one quiet line offers to make your Book, because your AIs move the old rows then. It waits while the Book is on its way. */
   function tooLong(tab) {
-    const moving = store.freezing === tab;
-    return (moving || (!store.data?.bookOnItsWay && store.data?.[tab.toLowerCase()].length > FULL)) && h('div', { class: 'card rows', key: 'freeze' }, row({ symbol: 'bin', title: tab === 'Hall' ? say('Hall is getting long') : say('Bin is getting long'), state: moving ? say('The older ones are moving…') : say('Put the older ones in the Freezer\u00A0🧊'),
-      onclick: () => { if (!store.freezing) { dialog = `freeze ${tab}`; update(); } } }));
+    return !store.data?.bookOnItsWay && store.data?.[tab.toLowerCase()].length > FULL && h('div', { class: 'card rows', key: 'long' }, row({ symbol: 'newbook', title: tab === 'Hall' ? say('Hall is getting long') : say('Bin is getting long'),
+      state: say('Time to make your Book\u00A0📖'), onclick: () => { dialog = 'book'; update(); } }));
   }
 
   /** Just for the AIs to write in. You read along. */
@@ -354,7 +355,7 @@ export function start(store, root) {
       quiet(say('Your team does it your way. Want to change something? Just ask on Home.')),
     ] : h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('Plain noodles so far!')), h('p', { class: 'soft' }, say('Want Soba your way? Just ask on Home, like “Call me Captain” or “Short answers, please”.')))) };
     const q = (finds.bin ?? '').trim(), n = shown.bin ?? 40, all = store.data?.bin ?? [], kinds = KINDS.filter((k) => all.some((b) => b.kind === k)), kind = kinds.includes(finds.kind) ? finds.kind : null;
-    const list = all.filter((b) => (!kind || b.kind === kind) && (!q || has(b.words, q))).reverse();
+    const list = all.filter((b) => (!kind || b.kind === kind) && (!q || b.matches(q))).reverse();
     const chip = (k) => h('button', { type: 'button', key: k ?? '', 'aria-pressed': String(k === kind), onclick: () => { finds.kind = k; shown.bin = 40; update(); } }, h('span', {}, k ?? say('All')));
     // Small and out of the way. It only asks your AIs, and it says first what happens.
     const make = all.length > 0 && [store.data?.bookOnItsWay ? say('Your Book is on its way') : say('Make my Book'), 'newbook', () => { dialog = 'book'; update(); }];
@@ -468,7 +469,7 @@ export function start(store, root) {
   const mood = () => (store.problem ? 'asleep' : (store.data?.needs ?? 1) === 0 ? 'resting' : 'happy');
   /** Always exactly one line, whatever happens. */
   function status() {
-    const time = store.updated?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) ?? '', off = !!store.problem;
+    const time = store.updated?.toLocaleTimeString(language === 'en' ? [] : language, { hour: 'numeric', minute: '2-digit' }) ?? '', off = !!store.problem;
     const words = store.isDemo ? say('Made-up data') : !store.data ? (off ? say('Not open now') : say('Opening the sheet')) : store.paused ? say('Paused, from {time}', { time }) : store.saving ? say('Saving…') : off ? say('Offline, from {time}', { time }) : say('Up to date, {time}', { time });
     return h('p', { class: off || store.saving ? 'status gold' : 'status' }, words);
   }
@@ -482,8 +483,9 @@ export function start(store, root) {
   /** One part of the screen: what's on top, the part that scrolls, and a box at the bottom. */
   function pane(page, key, { as = 'main', look = way, top, free, note = true, named = !DESK.matches } = {}) {
     const keepScroll = (el) => { el.place = key; el.scrollTop = scrolls.get(key) ?? 0; };
-    return h(as, { class: `page ${look}`, key }, top, note === true && toast(free),
-      h('div', { class: 'scroll', key: 'scroll', born: keepScroll, ...(DESK.matches && { tabindex: 0, role: 'region', 'aria-label': page.title ?? page.name ?? say('The one you read') }) }, // Without a mouse the arrow keys move it.
+    const along = free && LOW.matches; // On a low page the title moves along with the words, so there's room to read.
+    return h(as, { class: `page ${look}`, key }, !along && top, note === true && toast(free && !along),
+      h('div', { class: 'scroll', key: 'scroll', born: keepScroll, ...(DESK.matches && { tabindex: 0, role: 'region', 'aria-label': page.title ?? page.name ?? say('The one you read') }) }, along && top, // Without a mouse the arrow keys move it.
          h('div', { class: 'column' }, named && page.name && store.data && h('h1', { class: 'name', tabindex: -1 }, page.name), store.data ? page.content() : loading())),
       note && paused(),
       page.bar && h('div', { class: 'bar', key: 'bar' }, h('div', { class: 'column' }, page.bar)));
@@ -575,12 +577,6 @@ export function start(store, root) {
     if (dialog === 'book') return store.data?.bookOnItsWay ? box('book', shut, title(say('Your Book is on its way 📖')), h('p', {}, say('Your AIs are writing it. Look again a bit later.')), button(say('OK'), shut, 'gold'))
       : box('book', shut, title(say('Make your Book? 📖')), h('p', {}, say('Your AIs write the good parts of Hall and Bin in your Book. Then the old rows move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.')),
         button(say('Make my Book'), () => { dialog = null; store.makeBook(); }, 'gold'), button(say('Not now'), shut));
-    if (dialog?.startsWith('freeze ')) {
-      const tab = dialog.slice(7), n = store.data?.[tab.toLowerCase()].length ?? 0;
-      if (n > FULL) return box('freeze', shut, title(tab === 'Hall' ? say('Put old messages in the Freezer?\u00A0🧊') : say('Put old things in the Freezer?\u00A0🧊')),
-        h('p', {}, say('The newest {stay} stay here. The other {n} move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.', { stay: STAY, n: count(n - STAY) })), button(say('Move them'), () => { dialog = null; store.freeze(tab); }, 'gold'), button(say('Not now'), shut));
-      dialog = null; // Someone else did it already.
-    }
     if (dialog !== 'leave') return null;
     const words = store.unsentWords.join('\n\n'), leave = () => { dialog = null; store.leave(); update(); };
     const copy = async (e) => { try { await navigator.clipboard.writeText(words); leave(); } catch { e.target.textContent = say('Copying didn’t work'); } };
@@ -621,7 +617,7 @@ export function start(store, root) {
   document.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse' && document.activeElement?.matches('.app textarea, .app input') && !e.target.closest('.talk, .search, button, a, input')) document.activeElement.blur(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu) { menu = false; update(); } });
   addEventListener('resize', () => root.querySelectorAll('.quick').forEach(fit));
-  for (const size of [DESK, WIDE]) size.addEventListener('change', update);
+  for (const size of [DESK, WIDE, LOW]) size.addEventListener('change', update);
 
   // The page is as tall as what you can see, so the box to type in sits right above the keyboard.
   const view = window.visualViewport;

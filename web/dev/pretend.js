@@ -1,11 +1,12 @@
 // Soba with a pretend Google, for testing. Everything here is made up, and none of it is part of the real page.
-import { speak } from '../js/words.js';
+import { language, speak } from '../js/words.js';
 import { madeUp } from './pretend-words.js';
 
 /** ?lang=ko shows your new list lang/ko.json. ?words=long shows a made-up language with very long words, for the tests. */
 const [kind, lang] = ['words', 'lang'].map((name) => new URLSearchParams(location.search).get(name));
 if (lang) await speak([lang], [lang]);
 if (kind) { const list = await (await fetch('../lang/en.json')).json(), code = kind === 'signs' ? 'ja' : 'de'; await speak([code], [code], async () => Object.fromEntries(Object.keys(list).map((s) => [s, madeUp[kind](s)]))); }
+document.documentElement.lang = language;
 const [{ start }, { DemoSheet }, { GoogleSheets, makeSheet }, { SobaError }, { memory, Store }] = await Promise.all([import('../js/app.js'), import('../js/demo.js'), import('../js/google.js'), import('../js/sheet.js'), import('../js/store.js')]);
 
 /** A plain little window: [words on the button, answer]. */
@@ -29,12 +30,14 @@ class PretendGoogle {
   who = '';
   #round = 0;
   over = false;
-  async signIn() {
+  async signIn({ pick = false } = {}) {
     const who = await ask('Pretend Google: who are you?', [['Miso', 'miso'], ['Taro', 'taro']]);
-    if (!who) throw stopped();
+    const sheet = who && pick && await ask('Pretend Google: which sheet may Soba open?', [['My Soba', 'my-soba'], ['Shopping list', 'shopping-list']]);
+    if (!who || (pick && !sheet)) throw stopped(); // With the real Google it's one window. Closed halfway means nothing happened.
     this.who = who; this.over = false;
+    return sheet;
   }
-  pick() { return ask('Pretend Google: which sheet may Soba open?', [['My Soba', 'my-soba'], ['Shopping list', 'shopping-list']]); }
+  pick() { return this.signIn({ pick: true }); }
   create() { return makeSheet(`pretend-${this.who}`, net); }
   sheet(id) {
     const mine = this.#round;

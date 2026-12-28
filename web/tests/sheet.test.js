@@ -285,11 +285,18 @@ test('one-tap replies', () => {
     ['Pick one: yes', []],
     ['Pick one: yes / no, and please also tell me the whole story', []],
     ['Pick one：はい / いいえ', ['はい', 'いいえ']],
+    ['Pick one: はい／いいえ／あとで', ['はい', 'いいえ', 'あとで']],
+    ['Pick one: 「1月9日」 / 「1月16日」', ['1月9日', '1月16日']],
+    ['Pick one: 네 / 아니요 / 나중에', ['네', '아니요', '나중에']],
     ['First idea. Pick one: a / b', []],
     ['Pick one: old / words\n\nPick one: new / ones', ['new', 'ones']],
     ['Pick one: yes / no\r\n— Yuzu', ['yes', 'no']],
   ]) same(quick(how), want, how);
   same(inbox('', { what: 'Which color?' }).quick, []);
+  // In Korean and Japanese the asking word may stand anywhere. “어때요?”, “いつもの” and “何か” still ask for a yes or a no.
+  const own = ['저녁은 언제가 좋아요?', '이 색 중 어느 게 좋아요?', '받는 사람은 누구예요?', '夕食は何時がいいですか？', '色はどれにしますか？', '次はどうしますか？'], either = ['오늘 저녁에 소바 어때요?', '언제든 바꿀 수 있어요. 시작할까요?', 'いつもの店でいいですか？', '何か食べに行きますか？'];
+  same([own.filter((what) => inbox('', { what }).quick.length), either.filter((what) => inbox('', { what }).quick.length !== 2)], [[], []]);
+  same(['이름을 써 주세요.', '하나만 골라 주세요.', '名前を書いてください。', 'ひとつ選んでください。'].filter((how) => quick(how).length), []);
   const how = 'The room is free on both days.\n\nPick one: 1/9 / 1/16\n\n— Yuzu';
   assert.equal(inbox(how).how, 'The room is free on both days.\n\n— Yuzu', 'the buttons say it already');
   assert.equal(inbox(how, { said: '1/9' }).how, how, 'after your answer all of it is there again');
@@ -335,10 +342,11 @@ test('a big step is never a button, also in other languages', () => {
   const quick = (first) => new Item('Out', 3, ['A?', `Hi!\nPick one: ${first} / no`, '']).quick;
   const never = ['Send it', 'Sent', 'Resend', 'Sharing', 'Delete all', 'Order now', 'Post it', 'Pay ¥500', 'ＳＥＮＤ',
     '送信する', '送って', '共有', '削除する', '支払う', '買う', '設定を変える', '发送', '删除', '付款', '购买', '보내기', '삭제', '결제하기',
+    '送ります', '送金', '提出する', '消します', '払います', '振り込む', '買います', '注文する', '보낼게요', '발송', '제출', '올려 주세요', '지우기', '지워 주세요', '이체하기', '구입', '주문하기', '설정을 바꾸기',
     'Enviar', 'Envíalo', 'Compartir', 'Publicar', 'Borrar todo', 'Eliminar', 'Pagar', 'Compartilhar', 'Apagar', 'Excluir', 'Invia', 'Condividi', 'Cancella', 'Paga ora',
     'Envoyer', 'Partager', 'Supprimer', 'Payer', 'Acheter', 'Senden', 'Abschicken', 'Löschen', 'Bezahlen', 'Teilen', 'Versturen', 'Verwijder', 'Betaal',
     'Kirim', 'Hapus', 'Bayar', 'Gönder', 'Sil', 'Satın al', 'Gửi', 'Xóa', 'Ipadala', 'Отправить', 'Удалить', 'Оплатить', 'ส่ง', 'ลบ', 'भेजें', 'हटाएं', 'إرسال', 'حذف'];
-  const fine = ['yes', 'later', 'Cold soba', 'I like it', 'はい', 'あとで', '買い物', '公園', '好', '以后再说', 'Sí', 'Oui', 'Ja', 'Später', 'Pagoda', 'Mandarin', 'Exclusive', 'Compromise', 'Borrow it', 'Public garden',
+  const fine = ['yes', 'later', 'Cold soba', 'I like it', 'はい', 'あとで', '買い物', '公園', '今回は見送る', '取り消し', 'お願いします', 'また今度', '네, 해 주세요', '나중에', '올리브', '지금은 괜찮아요', '好', '以后再说', 'Sí', 'Oui', 'Ja', 'Später', 'Pagoda', 'Mandarin', 'Exclusive', 'Compromise', 'Borrow it', 'Public garden',
     'Sender A', 'Poster', 'Post office', 'Paper', 'Payday', 'Teil 1', 'Silk', 'Envelope', 'Paglia', 'Order of days', 'One transfer', 'Компас', 'Border', 'Compote', 'Kopi', 'Machen wir'];
   same([never.filter((w) => quick(w).length), fine.filter((w) => !quick(w).length)], [[], []]);
 });
