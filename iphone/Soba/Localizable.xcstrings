@@ -2718,22 +2718,6 @@
         }
       }
     },
-    "Write it on Home. One of your AIs picks it up at its next check-in." : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "홈에 써 주세요. AI 친구가 다음에 들를 때 맡아 줘요."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ホームに書いてください。AIの仲間が、次に見に来たときに引き受けます。"
-          }
-        }
-      }
-    },
     "Write your reply first." : {
       "localizations" : {
         "ko" : {
@@ -3211,6 +3195,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "바뀌는 건 Soba의 말뿐이에요. 내 메시지는 그대로예요."
+          }
+        }
+      }
+    },
+    "Write it on Home. An AI sees it on its next visit." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホームに書いてください。AIが、次に来たときに見ます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "홈에 써 주세요. AI가 다음에 들를 때 봐요."
+          }
+        }
+      }
+    },
+    "Your language?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分の言語で使いたいときは"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 언어로 쓰고 싶으세요?"
+          }
+        }
+      }
+    },
+    "Just write in it. Your AIs answer in it, too." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その言語で書くだけです。AIも、同じ言語で答えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그 언어로 쓰기만 하면 돼요. AI도 같은 언어로 답해요."
+          }
+        }
+      }
+    },
+    "A box says “Allow”?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「許可」の画面が出たら"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“허용” 창이 뜨나요?"
+          }
+        }
+      }
+    },
+    "That’s your AI’s own app. Read it first. Okay for you? Tap it. Not sure? Don’t tap yet. Ask first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お使いのAIアプリの画面です。まず読んでください。大丈夫なら押してください。わからないときは、まだ押さないで、先に聞いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 AI 앱이 띄운 창이에요. 먼저 읽어 보세요. 괜찮으면 누르세요. 잘 모르겠으면 아직 누르지 말고, 먼저 물어보세요."
           }
         }
       }

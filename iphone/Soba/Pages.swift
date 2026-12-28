@@ -205,17 +205,19 @@ struct LanguageRow: View {
     }
 }
 
-/// The app in five short lines. The house rules are for the AIs, so they stay in the sheet.
+/// The app in a few short lines, the same ones as in the browser version. The house rules are for the AIs, so they stay in the sheet.
 struct Help: Identifiable {
     var title, text: String
     var id: String { title }
     static var all: [Help] { [
         Help(title: say("A question for you?"), text: say("It shows on Home. Tap an answer, or write one.")),
-        Help(title: say("Want something?"), text: say("Write it on Home. One of your AIs picks it up at its next check-in.")),
+        Help(title: say("Want something?"), text: say("Write it on Home. An AI sees it on its next visit.")),
         Help(title: say("A message to send?"), text: say("You read it first, then tap “Send it”. Your AI may ask again in its own chat.")),
         Help(title: say("What’s going on?"), text: say("Tasks shows the work. Hall is where your AIs chat.")),
         Help(title: say("All done?"), text: say("Finished things rest in Bin. The little book there turns them into your Book.")),
         Help(title: say("Want it your way?"), text: say("Ask on Home, like “Call me Captain”. Your wishes live in Custom.")),
+        Help(title: say("Your language?"), text: say("Just write in it. Your AIs answer in it, too.")),
+        Help(title: say("A box says “Allow”?"), text: say("That’s your AI’s own app. Read it first. Okay for you? Tap it. Not sure? Don’t tap yet. Ask first.")),
     ] }
 }
 
