@@ -121,7 +121,7 @@ export class Store {
     const kept = this.#keptWords, signedOut = this.#seenMark !== '' && mark !== this.#seenMark;
     this.#keptWords = words; this.#seenMark = mark;
     if (signedOut) {
-      this.#words = this.#stored(WORDS, {}); this.#own.clear(); this.#lostOnes = list; this.#notes = notes;
+      this.#words = this.#stored(WORDS, {}); this.#own.clear(); this.#lostOnes = list; this.#notes = new Set([...this.#notes, ...notes]);
       // Google's window may still be open here. Its answer comes too late now.
       if (this.phase === 'welcome') { this.#visit += 1; if (this.google.who) this.google.signOut(); }
     }
@@ -257,8 +257,9 @@ export class Store {
     this.#leaving = true;
     const real = !this.isDemo, mark = this.#mark;
     this.#away = true; // A save that fails now leaves a note, because this page is about to go.
-    this.#commit(); // What you did last still counts, also when another tab signs out.
-    await this.#line;
+    // Signing out means stop, here and in every tab. So a tap you could still undo never goes out. You see it as a note, and its card is still there next time.
+    if (this.#over) { this.sync(); this.#hide(); } else this.#stop(); // Signed out in another tab? Then your sheet leaves this screen at once, too.
+    await this.#line; // What you sent right here still gets there. After a sign-out in another tab, only what Google has already got.
     this.#away = false; this.#leaving = false;
     const first = !mark || this.#saved.mark === mark; // If not, another tab signed out already. Then what's in the browser now belongs to the next sign-in, and it stays.
     if (this.phase === 'open') this.#close(); // The last save may have closed it already.
@@ -267,10 +268,7 @@ export class Store {
       const kept = this.#stored(UNSENT, []), others = first ? kept.filter((x) => x.who === this.#me && !this.#lostOnes.some((l) => l.id === x.id)) : [];
       if (others.length) { this.#lostOnes.push(...others); this.#tell(); }
       if (first) this.#forgetMine();
-      else { // A note that the browser still keeps waits for its person. Only what it doesn't keep stays on this one screen, so it never gets lost.
-        const gone = this.#lostOnes.filter((x) => x.who === this.#me && !kept.some((k) => k.id === x.id));
-        this.notice = gone.length ? lost(gone.map((x) => x.note).join('\n')) : null;
-      }
+      else { this.notice = null; this.#tell(); }
       this.#words = {}; this.#own.clear(); this.problem = '';
       this.#lostOnes = this.#stored(UNSENT, []); this.#notes = new Set(this.#lostOnes.map((x) => x.id));
       this.google.signOut();
@@ -287,9 +285,7 @@ export class Store {
   #close() { this.#hide(); this.#remember(); this.phase = 'welcome'; this.#soba = null; this.isDemo = false; this.#sheet = ''; }
   /** Nothing of the sheet is on the screen any more, and what still waits is never sent. You get a note instead. */
   #hide() {
-    clearTimeout(this.#waiting);
-    const c = this.#undoable;
-    if (c) { this.#undoable = null; this.#drop(c); this.#lose(c); }
+    this.#stop();
     this.#visit += 1; this.#turn += 1; this.#refused = []; this.#real = null; this.#held = null; this.#typing = false;
     Object.assign(this, { data: null, saving: false, toast: null, paused: false });
   }
@@ -380,13 +376,13 @@ export class Store {
     return this.#enqueue(c);
   }
   /** Shows the change at once, but writes nothing until the Undo time is over. */
-  soon(text, { note = text, done, show = () => {} }, work) {
+  soon(text, { note = text, leaving, done, show = () => {} }, work) {
     const c = this.#make({ text, note, done, show, work });
     if (!c) return;
     this.#commit(); // The one before is decided now.
     this.#changes.push(c); this.#undoable = c; this.#remember();
     clearTimeout(this.#hiding);
-    this.toast = { text, undo: true };
+    this.toast = { text, undo: true, leaving };
     this.#show();
     this.#waiting = setTimeout(() => this.#commit(), this.undoTime);
   }
@@ -401,6 +397,13 @@ export class Store {
   }
   #make(c) { return this.#soba && !this.#over && { ...c, id: newID(), soba: this.#soba, demo: this.isDemo, who: this.#me, visit: this.#visit }; }
   #drop(c) { this.#changes = this.#changes.filter((x) => x !== c); }
+  /** The tap you could still undo never goes to the sheet, and you get a note. */
+  #stop() {
+    clearTimeout(this.#waiting);
+    const c = this.#undoable;
+    if (!c) return;
+    this.#undoable = null; this.toast = null; this.#drop(c); this.#lose(c);
+  }
   /** The Undo time is over: this one goes to the sheet. */
   #commit() {
     clearTimeout(this.#waiting);
@@ -419,8 +422,8 @@ export class Store {
   }
   async #run(c) {
     let trouble = null, got;
-    // Its sheet closed while it was waiting? Then it isn't sent any more, and you get a note. So it looks after the wait, and once more right before each write.
-    const { soba } = c, check = () => { if (c.visit !== this.#visit) throw new SobaError(say('This sheet is closed.')); };
+    // Its sheet closed while it was waiting, or you signed out in another tab? Then it isn't sent any more, and you get a note. So it looks after the wait, and once more right before each write.
+    const { soba } = c, check = () => { if (c.visit !== this.#visit || this.#over) throw new SobaError(say('This sheet is closed.')); };
     try {
       got = await oneByOne(() => {
         check();
@@ -440,14 +443,16 @@ export class Store {
       for (const s of [this.#real, this.#held]) if (s) c.show(s);
       if (c.done && !this.#undoable) this.say(typeof c.done === 'function' ? c.done(got) : c.done);
     } else if (trouble) {
+      if (this.#over) this.sync(); // You signed out in another tab, and this one only hears of it now. So first what the browser still keeps, then the note for this one.
       if (here) this.#show();
       // The Undo message of the next change stays, so this one asks for a look instead.
       // Someone changed it while you wrote? Then its box may be gone, so your words get a note, too.
-      if (this.#away || !here || (c.typed && trouble.changed && !c.demo) || (this.#undoable && !c.demo) || trouble.signedOut || (trouble.keyEnded && trouble.maybeSaved)) this.#lose(c);
+      if (this.#away || this.#over || !here || (c.typed && trouble.changed && !c.demo) || (this.#undoable && !c.demo) || trouble.signedOut || (trouble.keyEnded && trouble.maybeSaved)) this.#lose(c);
       else { this.say(trouble.keyEnded ? say('Google lets us in for one hour at a time. Tap “Go on”, then do it again.') : kind(trouble), 8); this.#refused.push(c); }
     }
     this.#remember();
-    if (here && trouble?.signedOut) { const typed = this.unsentWords; this.#close(); this.problem = kind(trouble) + kept(typed); }
+    if (here && this.#over) this.leave(); // Nobody waits here: it waits for this save itself.
+    else if (here && trouble?.signedOut) { const typed = this.unsentWords; this.#close(); this.problem = kind(trouble) + kept(typed); }
     else if (here && trouble?.keyEnded) this.#pause();
     else if (here && !this.#busy) { // Once, after the last change in line.
       const reading = this.#load(c.soba).then(() => this.changed());
@@ -485,9 +490,9 @@ export class Store {
     this.#lostOnes = [...this.#lostOnes.filter((x) => x.id !== c.id), c];
     this.#tell();
   }
-  /** Shows your own notes. Someone else's wait until that person is back. */
+  /** Shows your own notes. Someone else's wait until that person is back. You signed out in another tab? Then that one shows you what the browser kept. What it couldn't keep, only this one knows, so nothing gets lost without a word. */
   #tell() {
-    const mine = this.#lostOnes.filter((x) => x.who === this.#me);
+    const mine = this.#lostOnes.filter((x) => x.who === this.#me && !(this.#over && this.#notes.has(x.id)));
     if (mine.length) { this.notice = lost(mine.map((x) => x.note).join('\n')); this.changed(); }
   }
   /** The note is only forgotten once you have seen it. */
@@ -514,7 +519,7 @@ export class Store {
   }
   finish(item) { this.soon(item.tab === 'Out' && item.needsYou ? say('Done! Moving to Bin…') : say('Moving to Bin…'), { show: (s) => s.remove(item) }, (soba) => soba.moveToBin(item)); }
   sendDraft(item, who) {
-    this.soon(say('Telling the team to send it to {name}', { name: who }), { note: say('Telling the team to send a draft'), done: say('Your team knows 📨'), show: (s) => s.said(item, 'send') }, (soba) => this.#reply(soba, item, 'send'));
+    this.soon(say('Telling the team to send it to {name}', { name: who }), { note: say('Telling the team to send a draft'), leaving: say('Leave now, and your team knows right away.'), done: say('Your team knows 📨'), show: (s) => s.said(item, 'send') }, (soba) => this.#reply(soba, item, 'send'));
   }
   /** One tap, with time to undo. */
   quick(item, words) { this.soon(say('You said “{words}”', { words }), { show: (s) => s.said(item, words) }, (soba) => this.#reply(soba, item, words)); }

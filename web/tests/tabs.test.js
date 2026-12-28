@@ -38,13 +38,22 @@ test('sign-out forgets only the person who confirmed it', { skip }, async () => 
   assert.deepEqual([...a.errors, ...b.errors], []);
 });
 
-test('signing out in another tab ends the Undo time, and “Send it” still counts', { skip }, async () => {
+test('another tab signing out during Undo cancels Send it', { skip }, async () => {
   const a = await signedIn(), b = await second(a);
   await a.tap('To Demo Friend'); await a.wait(650); await a.tap('Send it'); await a.sees('Undo');
   await signOut(b); await a.sees('one warm bowl');
-  assert.equal((await sheet()).Draft[6][2], 'send');
-  assert.doesNotMatch(await a.words(), /This may not be saved/);
+  assert.equal((await sheet()).Draft[6][2] ?? '', '');
+  await a.wait(5100);
+  assert.equal((await sheet()).Draft[6][2] ?? '', '');
   assert.deepEqual([...a.errors, ...b.errors], []);
+});
+
+test('a tap that signing out stopped comes back as one note, right where you signed out', { skip }, async () => {
+  const a = await signedIn(), b = await second(a);
+  await a.tap('To Demo Friend'); await a.wait(650); await a.tap('Send it'); await a.sees('Undo');
+  await signOut(b); await a.sees('one warm bowl');
+  assert.match(await b.words(), /This may not be saved[^]*Telling the team to send a draft/);
+  assert.doesNotMatch(await a.words(), /may not be saved|Undo/);
 });
 
 for (const [where, options, saved] of [['a phone', PHONE, 'send'], ['a computer', HALF, '']]) {
@@ -52,6 +61,7 @@ for (const [where, options, saved] of [['a phone', PHONE, 'send'], ['a computer'
     const p = await signedIn(options);
     assert.equal(await p.run(() => matchMedia('(pointer: fine)').matches), !saved);
     await p.run(() => store.sendDraft(store.data.items.Draft[0], 'Demo Friend')); await p.sees('Undo');
+    assert.equal((await p.words()).includes('Leave now, and your team knows right away.'), !!saved, 'a phone says it before you leave');
     const look = (away) => p.run((x) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => x }); document.dispatchEvent(new Event('visibilitychange')); }, away);
     await look(true); await p.until(() => !store.saving);
     assert.equal((await sheet()).Draft[6][2] ?? '', saved);
@@ -86,10 +96,10 @@ test('words that a typing helper changed without telling the page are the ones t
   assert.deepEqual(p.errors, []);
 });
 
-test('rows of Out that moved after opening stop the write, and the request stays', { skip }, async () => {
+test('broken Out labels after opening stop the write to E3 and keep the request', { skip }, async () => {
   const p = await signedIn(), words = 'Keep this request';
   await p.tap('What do you need?'); await p.type(words);
-  await tell('friend', { tab: 'Out', row: 3, col: 2, value: 'Agent’s answer' });
+  await tell('friend', { tab: 'Out', row: 3, col: 2, value: 'Wrong box' });
   await p.tap('Send your request'); await p.until(() => !store.saving);
   assert.equal((await sheet()).Out[2][4] ?? '', '');
   await p.sees('The rows in “Out” are different');
@@ -101,7 +111,7 @@ test('simultaneous taps share one draft, and a new draft can repeat the words', 
   const a = await signedIn(), words = 'Tea for two';
   await a.tap('What do you need?'); await a.type(words);
   const b = await second(a);
-  // Both wait at the same lock, so both buttons are tapped while the same words are still in both boxes.
+  // Hold the draft lock so both buttons are tapped while the same draft is still visible.
   await a.run(() => new Promise((ready) => {
     navigator.locks.request('soba.words', () => new Promise((done) => { window.release = done; ready(); }));
   }));

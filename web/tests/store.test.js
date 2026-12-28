@@ -295,20 +295,30 @@ test('signing out leaves nothing behind', async () => {
 test('signed out means gone, also when the last save goes wrong or something comes back late', async () => {
   const { store, sheet, memory, google } = await make();
   store.setWord('ask', 'half a thought');
-  store.quick(store.data.forYou[0], 'Blue bowl');
   sheet.trouble = no('Not shared', { wrongSheet: true, notShared: true });
+  store.ask('Blue bowl');
   await Promise.all([store.leave(), store.leave()]);
   assert.match(store.notice, /Blue bowl/, 'you still see it now');
   store.setWord('ask', 'late words');
   assert.deepEqual([[...memory.m.keys()], store.phase, store.problem, google.signedOut, store.word('ask')], [[], 'welcome', '', 1, undefined]);
 });
-test('signing out waits for the last save', async () => {
+test('signing out waits for what you sent', async () => {
   const { store, sheet } = await make();
   sheet.trouble = () => wait(10);
-  store.quick(store.data.forYou[0], 'Blue bowl');
+  store.ask('Blue bowl');
   await store.leave();
-  assert.equal(sheet.get('In', 6, 3), 'Blue bowl');
-  assert.equal(store.notice, null);
+  assert.deepEqual([sheet.get('Out', 3, 5), store.notice, store.phase], ['Blue bowl', null, 'welcome']);
+});
+test('signing out stops a tap you could still undo, tells you, and its card is still there next time', async () => {
+  for (const tap of [(s) => s.quick(s.data.forYou[0], 'Blue bowl'), (s) => s.sendDraft(draft(s), 'Demo Friend'), (s) => s.finish(s.data.forYou[0])]) {
+    const { store, sheet, memory } = await make({ undo: 20 }), before = store.data.forYou.map((i) => i.id);
+    tap(store); assert.equal(store.toast.undo, true);
+    await store.leave(); await wait(store.undoTime + 5);
+    assert.deepEqual([sheet.writes, store.phase, store.toast, store.unsaved, memory.m.size], [0, 'welcome', null, false, 0]);
+    assert.match(store.notice, /This may not be saved/);
+    store.seen(); await store.signIn();
+    assert.deepEqual([store.data.forYou.map((i) => i.id), store.notice], [before, null]);
+  }
 });
 test('when sharing stops, the sheet goes away and your own words stay', async () => {
   const { store, sheet, memory } = await make();
@@ -573,36 +583,83 @@ test('a delayed storage event cannot let a second tab claim a submitted draft', 
   assert.equal(b.takeWord('ask', 'One lunch'), true, 'typing the same words again is a new request');
 });
 
-test('a tab behind another one keeps Undo, and signing out over there still saves your last tap', async () => {
+test('a hidden tab keeps Undo and a sign-out cancels the timer', async () => {
+  const { store: a, memory, sheet } = await make(), { store: b } = await make({ memory });
+  a.sendDraft(draft(a), 'Demo Friend');
+  await a.wentAway({ closing: false });
+  assert.equal(a.toast?.undo, true);
+  await b.leave(); await a.cameBack();
+  assert.deepEqual([sheet.writes, a.unsaved, a.notice, a.phase], [0, false, null, 'welcome']);
+});
+
+for (const where of ['for the lock', 'for the read before a write']) {
+  test(`sign-out while waiting ${where} stops the old visit even before the storage event`, async (t) => {
+    const { store: a, memory, sheet } = await make(), { store: b } = await make({ memory });
+    const entered = Promise.withResolvers(), release = Promise.withResolvers();
+    const pause = () => { entered.resolve(); return release.promise; };
+    if (where === 'for the lock') {
+      const old = Object.getOwnPropertyDescriptor(navigator, 'locks');
+      Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: (_, work) => pause().then(work) } });
+      t.after(() => { if (old) Object.defineProperty(navigator, 'locks', old); else delete navigator.locks; });
+    } else sheet.trouble = (what) => { if (what === 'read') return pause(); };
+    const saving = a.ask('Old request');
+    await entered.promise; await b.leave(); release.resolve(); await saving;
+    assert.deepEqual([sheet.writes, a.phase, a.notice, a.unsaved, memory.m.size], [0, 'welcome', null, false, 0]);
+  });
+}
+
+test('a tab behind another one keeps Undo, and signing out over there stops your tap and tells you', async () => {
   const { store: a, memory, sheet } = await make(), { store: b } = await make({ memory });
   a.sendDraft(draft(a), 'Demo Friend');
   await a.wentAway({ closing: false });
   assert.deepEqual([a.toast?.undo, sheet.writes], [true, 0]);
   await b.leave(); await a.cameBack();
-  assert.deepEqual([sheet.get('Draft', 7, 3), sheet.writes, a.unsaved, a.notice, a.phase, memory.m.size], ['send', 1, false, null, 'welcome', 0]);
+  assert.match(b.notice, /This may not be saved[^]*Telling the team to send a draft/, 'you see it once, where you signed out');
+  assert.deepEqual([sheet.writes, a.data, a.toast, a.unsaved, a.phase, a.notice, memory.m.size], [0, null, null, false, 'welcome', null, 0]);
+  b.seen(); assert.deepEqual([b.notice, memory.m.size], [null, 0]);
 });
-test('signed out in another tab, and your last tap can’t get through: this tab tells you', async () => {
-  const { store: a, memory, sheet } = await make(), { store: b } = await make({ memory });
-  sheet.trouble = offline;
+test('the browser’s memory is full, so the tab where you sign out can’t know of your tap: the other one tells you itself', async () => {
+  for (const hears of [(a) => a.elsewhere(true), (a) => a.quietRefresh()]) { // The browser tells it, or it looks at the sheet first.
+    const { store: a, memory, sheet } = await make(), { store: b } = await make({ memory }), { setItem } = memory;
+    memory.setItem = () => { throw new Error('full'); };
+    a.sendDraft(draft(a), 'Demo Friend');
+    await b.leave(); await hears(a); await a.elsewhere(true);
+    assert.deepEqual([sheet.writes, a.phase, a.data, b.notice], [0, 'welcome', null, null]);
+    assert.match(a.notice, /This may not be saved[^]*Telling the team to send a draft/);
+    memory.setItem = setItem;
+  }
+});
+test('someone else signs out in another tab: your stopped tap waits for you, and nobody else sees it', async () => {
+  const { store: a, memory, sheet } = await make(), { store: b } = await make({ memory, who: ['taro'] });
   a.sendDraft(draft(a), 'Demo Friend');
   await b.leave(); await a.elsewhere(true);
-  assert.deepEqual([sheet.writes, a.phase, memory.m.size], [0, 'welcome', 0]);
-  assert.match(a.notice, /Telling the team to send a draft/);
-  a.seen(); assert.deepEqual([a.notice, memory.m.size], [null, 0]);
-});
-test('someone else signs out in another tab: your lost tap waits for you, and nobody else sees it', async () => {
-  const { store: a, memory, sheet } = await make(), { store: b } = await make({ memory, who: ['taro'] });
-  sheet.trouble = offline;
-  a.sendDraft(draft(a), 'Demo Friend');
-  await b.leave(); await a.elsewhere(true); sheet.trouble = null;
-  assert.deepEqual([a.phase, a.notice, b.notice], ['welcome', null, null]);
+  assert.deepEqual([sheet.writes, a.phase, a.notice, b.notice], [0, 'welcome', null, null]);
   await b.signIn(); assert.equal(b.notice, null);
   const { store: later } = await make({ memory });
   assert.match(later.notice, /Telling the team to send a draft/);
 });
+for (const who of ['miso', 'taro']) for (const lands of [true, false]) {
+  test(`a request is already on its way when ${who} signs out in another tab: ${lands ? 'it lands, and there’s no false note' : 'it gets lost, and the words come back'}`, async () => {
+    const { store: a, memory, sheet } = await make(), { store: b } = await make({ memory, who: [who] });
+    const left = Promise.withResolvers(), answer = Promise.withResolvers();
+    sheet.trouble = (what) => { if (what === 'write') { left.resolve(); return answer.promise; } };
+    const saving = a.ask('My last request'); await left.promise;
+    await b.leave();
+    if (who === 'miso') assert.match(b.notice, /My last request/, 'nobody knows yet if it lands'); else assert.equal(b.notice, null);
+    const closing = a.elsewhere(true);
+    assert.deepEqual([a.data, a.notice], [null, null], 'the sheet leaves the screen right away, and no note flashes up here');
+    if (lands) answer.resolve(); else answer.reject(new SobaError('No connection right now. Please try again.', { maybeSaved: true }));
+    await saving; await closing;
+    assert.deepEqual([sheet.get('Out', 3, 5), a.phase, a.unsaved], [lands ? 'My last request' : '', 'welcome', false]);
+    assert.equal(a.notice, null, 'one note is enough');
+    sheet.trouble = null;
+    const { store: later } = await make({ memory });
+    if (!lands && who === 'taro') assert.match(later.notice, /My last request/); else assert.equal(later.notice, null);
+  });
+}
 
 for (const where of ['for the lock', 'for the read before a write']) {
-  for (const who of ['miso', 'taro']) test(`a save that waits ${where} still gets through when ${who} signs out in another tab, and leaves no false note`, async (t) => {
+  for (const who of ['miso', 'taro']) test(`a request that still waits ${where} stops when ${who} signs out in another tab, and the words come back`, async (t) => {
     const { store: a, memory, sheet } = await make(), { store: b } = await make({ memory, who: [who] });
     const entered = Promise.withResolvers(), release = Promise.withResolvers();
     const pause = () => { entered.resolve(); return release.promise; };
@@ -612,7 +669,13 @@ for (const where of ['for the lock', 'for the read before a write']) {
       t.after(() => { if (old) Object.defineProperty(navigator, 'locks', old); else delete navigator.locks; });
     } else sheet.trouble = (what) => { if (what === 'read') return pause(); };
     const saving = a.ask('My last request');
-    await entered.promise; await b.leave(); release.resolve(); await saving; await a.elsewhere(true);
-    assert.deepEqual([sheet.get('Out', 3, 5), sheet.writes, a.phase, a.notice, a.unsaved, memory.m.size], ['My last request', 1, 'welcome', null, false, 0]);
+    await entered.promise; await b.leave(); release.resolve(); await saving; await wait(0);
+    assert.deepEqual([sheet.writes, a.phase, a.data, a.unsaved], [0, 'welcome', null, false], 'it closes by itself, before the browser tells it');
+    await a.elsewhere(true);
+    assert.equal(a.notice, null);
+    if (who === 'miso') { assert.match(b.notice, /My last request/); assert.equal(memory.m.size, 0); return; }
+    assert.equal(b.notice, null);
+    const { store: later } = await make({ memory });
+    assert.match(later.notice, /My last request/);
   });
 }

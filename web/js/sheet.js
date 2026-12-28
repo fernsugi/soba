@@ -579,13 +579,17 @@ export class Soba {
     if (row.some((v, i) => at(now, 1, i + 1) !== v)) throw new SobaError(say('The sheet shows something else in that box. Take another look.'), { changed: true });
   }
 }
+/** The little pictures in front of the three rows of Out. */
+const PICTURES = ['📝', '🤖', '💛'];
 /** Soba finds a box by its row. If the last label sits in another row, someone added or took away one, and your words could land in the wrong box. */
 function inPlace(tab, labels) {
   const y = labels.findIndex((l) => has(l, FIELDS[tab].at(-1)));
-  // A new request goes in an empty column, so there's nothing next to it that would look odd. That's why each row of Out needs a name, and never the name of another row.
-  // Your own names are fine, also in your own language.
-  const wrong = tab === 'Out' && FIELDS.Out.some((_, i) => !filled(labels[i]) || FIELDS.Out.some((other, n) => n !== i && has(labels[i], other)));
-  if (wrong || (y >= 0 && y !== FIELDS[tab].length - 1)) throw new SobaError(say('The rows in “{tab}” are different now. Soba stops here, so your words don’t land in the wrong box. Please put the rows back the way they were.', { tab }));
+  // A new request goes in an empty column, so there's nothing next to it that would look odd. That's why Soba has to know each row of Out for sure: by our name, or by its little picture.
+  // So your own names are fine, also in your own language, as long as the picture stays.
+  const name = (s) => s.replace(/^[^\p{L}\p{N}]*/u, '').trim().replace(/\s+/g, ' ').replaceAll("'", '’').toLowerCase();
+  const is = (label = '', n) => name(label) === name(FIELDS.Out[n]) || label.includes(PICTURES[n]);
+  const wrong = tab === 'Out' && PICTURES.some((_, i) => PICTURES.some((_, n) => is(labels[i], n) !== (n === i)));
+  if (wrong || (y >= 0 && y !== FIELDS[tab].length - 1)) throw new SobaError(say('The rows in “{tab}” are different now. Soba stops here, so your words don’t land in the wrong box. Please put them back like this, from row 3 down: {rows}.', { tab, rows: FIELDS[tab].join(', ') }));
 }
 const boxes = (item) => ({ tab: item.tab, row: FIRST, col: item.col, rows: FIELDS[item.tab].length, cols: 1 });
 

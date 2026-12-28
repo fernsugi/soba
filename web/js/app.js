@@ -541,7 +541,7 @@ export function start(store, root) {
   /** A message comes from the top, away from the buttons, so nobody taps Undo by accident. It takes the title's place for a moment, or waits just under “Back”. */
   function toast(free) {
     const t = store.toast, on = t && (!store.paused || t.undo);
-    return h('div', { class: free ? 'toasts high' : 'toasts', key: 'toasts', role: 'status' }, on && message(t.text, t.undo && say('Undo'), () => store.undo()));
+    return h('div', { class: free ? 'toasts high' : 'toasts', key: 'toasts', role: 'status' }, on && message(!MOUSE.matches && t.leaving ? [t.text, h('br'), t.leaving] : t.text, t.undo && say('Undo'), () => store.undo()));
   }
   /** While Google waits for you, its button stays at the bottom. */
   const paused = () => h('div', { class: 'toasts low', key: 'paused', role: 'status' }, store.paused && !store.toast?.undo && message(store.toast?.text ?? store.problem, say('Go on'), () => store.goOn(), store.signingIn));

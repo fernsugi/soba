@@ -7,9 +7,11 @@ The newest things come first.
 **Fixed in the browser, when you sign in with Google**
 
 - Is Soba open in two tabs? The same request can’t go out two times anymore.
-- Signing out in one tab now closes the others for sure, also when Google’s window is still open there. Words that someone else on this computer didn’t send yet wait for them.
+- Signing out in one tab now closes the others for sure, also when Google’s window is still open there.
+- Tapped “Send it”, and signed out before the five seconds were over? Then it stops, and you get a note. On a phone, leaving Soba tells your team right away, and now the message says so.
+- Words that someone else on this computer didn’t send yet wait for them.
 - You tapped “Send it” and look at another tab on your computer? The five seconds to undo go on.
-- Did the rows in Out move? Then Soba stops before your words land in the wrong box.
+- Did the rows in Out move? Then Soba stops before your words land in the wrong box, and says how to put them back.
 - [Your privacy](web/privacy.html) says more clearly what stays in your browser.
 
 **Better, in the browser and in the iPhone app**
