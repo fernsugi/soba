@@ -6,6 +6,7 @@ The newest things come first.
 
 **Fixed in the browser, when you sign in with Google**
 
+- You sign in and pick your sheet in one Google window now. Before, the list of sheets could get stuck in browsers that hide Google’s cookies, like Brave and Safari.
 - Is Soba open in two tabs? The same request can’t go out two times anymore.
 - Signing out in one tab now closes the others right away, also when the internet is slow or Google’s window is still open there. None of your words stay on the screen.
 - Tapped “Send it”, and signed out before the five seconds were over? Then it stops, and you get a note. On a phone, leaving Soba tells your team right away. Now a small line says so before you tap.

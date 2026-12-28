@@ -33,7 +33,7 @@ body:lang(ko) { word-break: keep-all; }
 body:lang(ja) { line-break: strict; word-break: auto-phrase; }
 .words:not(.focus > p), .lines .title, h1.title, .more, .one, button.open > :not(.first), .quick, .hall h2, .busy, .wish, textarea:not(:placeholder-shown) { line-break: auto; word-break: normal; }
 h1, h2 { font-size: inherit; font-weight: 600; }
-h1:focus, h2:focus, .picker-dialog:focus { outline: none; }
+h1:focus, h2:focus { outline: none; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { border: 0; padding: 0; background: none; cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; }

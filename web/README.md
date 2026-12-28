@@ -35,20 +35,17 @@ It takes about a minute. The page checks tap and type in a real Chrome, so they 
 
 This is only for the person who puts the page online. Everyone else just taps a door.
 
-Did you copy Soba to your own address? Then you need your own values, because ours only work on our page. Without them your page is fine, too: it shows the made-up words, and no doors to Google.
+Did you copy Soba to your own address? Then you need your own client ID, because ours only works on our page. Without it your page is fine, too: it shows the made-up words, and no doors to Google.
 
 1. Go to [Google Cloud](https://console.cloud.google.com) and make a new project.
 2. Turn on three things: **Google Sheets API**, **Google Picker API** and **Google Drive API**. (Soba asks Drive only one thing: “Which account is this?”)
 3. Fill in the page that people see when they sign in. Who can use it? “External”. Add only one kind of access: `.../auth/drive.file`. It’s the light one: Soba can open only the sheet you pick or start with it.
 4. Make a **client ID** for a “Web application”. Under “Authorized JavaScript origins”, write the address of your page, like `https://soba.example`. To try it at home, also add `http://localhost` and `http://localhost:4180`.
-5. Make an **API key** and lock it:
-   - Websites: your address, like `https://soba.example/*`, and `https://docs.google.com/*`. Google’s own window needs the second one.
-   - APIs: only the Google Picker API.
-6. Try it on your own computer first: copy `config.js` to `config.local.js`, write the client ID, the API key and the project number in the copy, and start `node dev/server.mjs --google`. The copy stays on your computer.
-7. Ready to go online? Write the values for your real address in `config.js`. They aren’t passwords. Everyone who opens the page can see them, and that’s okay: they only work on your address.
-   - Do you use our “Put Soba online” job on GitHub? Then leave `config.js` as it is. Open your repo’s Settings → Secrets and variables → Actions → Variables, and make `GOOGLE_CLIENT_ID`, `GOOGLE_API_KEY`, `GOOGLE_PROJECT_NUMBER`, and `GOOGLE_TRIAL` with the word `yes`. The job writes them into the page. So nobody who copies your files gets them by accident.
-8. Try it on the real page before everybody else. With `trial: true` (or `GOOGLE_TRIAL` = `yes`) the doors to Google show only at your address with `#try` at the end, like `https://soba.example/#try`. Everyone else still sees the page without them. In Google’s settings it says “Testing”, so only the people on your list can sign in.
-9. All good? Open it for everyone: change “Testing” to “In production”, and take the trial away.
+5. Try it on your own computer first: copy `config.js` to `config.local.js`, write the client ID in the copy, and start `node dev/server.mjs --google`. The copy stays on your computer.
+6. Ready to go online? Write the client ID for your real address in `config.js`. It isn’t a password. Everyone who opens the page can see it, and that’s okay: it only works on your address.
+   - Do you use our “Put Soba online” job on GitHub? Then leave `config.js` as it is. Open your repo’s Settings → Secrets and variables → Actions → Variables, and make `GOOGLE_CLIENT_ID`, and `GOOGLE_TRIAL` with the word `yes`. The job writes them into the page. So nobody who copies your files gets them by accident.
+7. Try it on the real page before everybody else. With `trial: true` (or `GOOGLE_TRIAL` = `yes`) the doors to Google show only at your address with `#try` at the end, like `https://soba.example/#try`. Everyone else still sees the page without them. In Google’s settings it says “Testing”, so only the people on your list can sign in.
+8. All good? Open it for everyone: change “Testing” to “In production”, and take the trial away.
 
 ## Put it online 🌍
 
@@ -96,6 +93,7 @@ Google also asks for a page with your privacy words. Ours is `privacy.html`. Rea
 - [x] The real Google with a practice sheet: sign in, pick it, ask, answer, send, undo. A sheet we didn’t pick stayed closed.
 - [ ] A sheet where you may only look, with the real Google.
 - [ ] “Start new” with the real Google.
+- [ ] Signing in and picking the sheet in one Google window, with the real Google. Google’s other way, a list inside our page, got stuck in Brave: that browser hides Google’s cookies there.
 - [ ] Coming back after one day.
 - [ ] A real iPhone, and Safari on a Mac with the real Google.
 - [x] What Chrome tells a screen reader: every button has a name, every page has one big title, and the words are easy to read, in light and dark.

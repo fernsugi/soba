@@ -30,12 +30,14 @@ class PretendGoogle {
   who = '';
   #round = 0;
   over = false;
-  async signIn() {
+  async signIn({ pick = false } = {}) {
     const who = await ask('Pretend Google: who are you?', [['Miso', 'miso'], ['Taro', 'taro']]);
-    if (!who) throw stopped();
+    const sheet = who && pick && await ask('Pretend Google: which sheet may Soba open?', [['My Soba', 'my-soba'], ['Shopping list', 'shopping-list']]);
+    if (!who || (pick && !sheet)) throw stopped(); // With the real Google it's one window. Closed halfway means nothing happened.
     this.who = who; this.over = false;
+    return sheet;
   }
-  pick() { return ask('Pretend Google: which sheet may Soba open?', [['My Soba', 'my-soba'], ['Shopping list', 'shopping-list']]); }
+  pick() { return this.signIn({ pick: true }); }
   create() { return makeSheet(`pretend-${this.who}`, net); }
   sheet(id) {
     const mine = this.#round;

@@ -1,9 +1,9 @@
 // Google's answers, and what Soba makes of them. No real Google in here.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { Google, GoogleSheets, makeSheet, oops, SCOPE, values } from '../js/google.js';
 import { SobaError } from '../js/sheet.js';
-import { speak } from '../js/words.js';
 
 const say = (code, message, status = 'X', reason = '', saving = false) => oops(code, { error: { code, message, status, details: reason ? [{ reason }] : [] } }, saving);
 const older = (message, reason, status, saving = false) => oops(403, { error: { code: 403, message, status, errors: [{ message, domain: 'usageLimits', reason }] } }, saving);
@@ -14,7 +14,7 @@ test('the sign-in asks for the light access, and for nothing you gave another ap
   const asked = [], old = globalThis.google;
   globalThis.google = { accounts: { oauth2: { hasGrantedAllScopes: () => true, initTokenClient: (o) => { asked.push(o); return { requestAccessToken: () => o.callback({ access_token: 'made-up', expires_in: 3600 }) }; } } } };
   t.after(() => { globalThis.google = old; }); t.mock.method(globalThis, 'fetch', someone);
-  const g = Object.assign(new Google({ clientID: 'made-up.apps.googleusercontent.com', apiKey: 'made-up', project: '1' }), { prepare: async () => {} });
+  const g = Object.assign(new Google({ clientID: 'made-up.apps.googleusercontent.com' }), { prepare: async () => {} });
   await g.signIn(); await g.signIn({ again: true });
   assert.deepEqual(asked.map((o) => [o.scope, o.include_granted_scopes, o.prompt]), [['https://www.googleapis.com/auth/drive.file', false, 'select_account'], ['https://www.googleapis.com/auth/drive.file', false, '']]);
 });
@@ -22,7 +22,7 @@ test('not sure who you are? Then nobody comes in, so your words never end up wit
   const old = globalThis.google; let net = [];
   globalThis.google = { accounts: { oauth2: { hasGrantedAllScopes: () => true, initTokenClient: (o) => ({ requestAccessToken: () => o.callback({ access_token: 'made-up', expires_in: 3600 }) }) } } };
   t.after(() => { globalThis.google = old; }); t.mock.method(globalThis, 'fetch', async () => net.shift()());
-  const g = Object.assign(new Google({ clientID: 'made-up.apps.googleusercontent.com', apiKey: 'made-up', project: '1' }), { prepare: async () => {} });
+  const g = Object.assign(new Google({ clientID: 'made-up.apps.googleusercontent.com' }), { prepare: async () => {} });
   const nobody = async () => ({ json: async () => ({ error: { code: 500 } }) }), noNet = async () => { throw new Error('no net'); };
   net = [noNet, someone]; await g.signIn();
   assert.equal(g.who, '7', 'the second try is enough');
@@ -113,25 +113,36 @@ test('signing out forgets the key here, and leaves Soba on your other devices al
   const old = globalThis.google; let ended = 0;
   globalThis.google = { accounts: { oauth2: { hasGrantedAllScopes: () => true, revoke: () => { ended += 1; }, initTokenClient: (o) => ({ requestAccessToken: () => o.callback({ access_token: 'made-up', expires_in: 3600 }) }) } } };
   t.after(() => { globalThis.google = old; }); t.mock.method(globalThis, 'fetch', someone);
-  const g = Object.assign(new Google({ clientID: 'made-up.apps.googleusercontent.com', apiKey: 'made-up', project: '1' }), { prepare: async () => {} });
+  const g = Object.assign(new Google({ clientID: 'made-up.apps.googleusercontent.com' }), { prepare: async () => {} });
   await g.signIn(); const sheet = g.sheet('one'), who = g.who; g.signOut();
   assert.ok(who && !g.who); assert.equal(ended, 0);
   await assert.rejects(sheet.read([{ tab: 'In' }]), (e) => e.signedOut);
 });
-test('Google’s file window speaks your language, and leaves the page, with a sheet or without one', async (t) => {
-  const old = globalThis.google, answers = [{ action: 'loaded' }, { action: 'picked', docs: [{ id: 'one' }] }, { action: 'cancel' }, { action: 'cancel' }], languages = []; let gone = 0;
-  class PickerBuilder { setAppId() { return this; } setDeveloperKey() { return this; } setOAuthToken() { return this; } setTitle() { return this; } setLocale(code) { languages.push(code); return this; } addView() { return this; } setCallback(f) { this.tell = f; return this; }
-    build() { return { setVisible: () => { do this.tell(answers[0]); while (answers.shift().action === 'loaded'); }, dispose: () => { gone += 1; } }; } }
-  globalThis.google = { picker: { PickerBuilder, DocsView: class { setMode() { return this; } }, ViewId: {}, DocsViewMode: {}, Action: { PICKED: 'picked', CANCEL: 'cancel' } } };
-  t.after(() => { globalThis.google = old; });
-  const picked = [await new Google({}).pick(), await new Google({}).pick()];
-  await speak(['ko'], ['ko'], async () => ({ Home: '홈' })); picked.push(await new Google({}).pick()); await speak([], []);
-  await new Promise((ok) => setTimeout(ok, 5));
-  assert.deepEqual([picked, gone, languages], [['one', null, null], 3, ['ko']]);
+test('signing in and picking your sheet is one Google window, so it also works where the browser hides Google’s cookies', async (t) => {
+  const old = globalThis.google, asked = []; let answer;
+  globalThis.google = { accounts: { oauth2: { hasGrantedAllScopes: () => true, initTokenClient: (o) => { asked.push(o); return { requestAccessToken: () => o.callback({ access_token: 'made-up', expires_in: 3600, ...answer }) }; } } } };
+  t.after(() => { globalThis.google = old; }); t.mock.method(globalThis, 'fetch', someone);
+  const g = Object.assign(new Google({ clientID: 'made-up.apps.googleusercontent.com' }), { prepare: async () => {} });
+  for (const picked of ['a-Sheet_1', 'a-Sheet_1,another', ['a-Sheet_1', 'another']]) {
+    answer = { picked_file_ids: picked };
+    assert.deepEqual([await g.pick(), g.who], ['a-Sheet_1', '7']);
+  }
+  assert.deepEqual(asked.map((o) => [o.scope, o.include_granted_scopes, o.prompt, o.trigger_onepick, o.mimetypes]), Array(3).fill([SCOPE, false, 'consent', true, 'application/vnd.google-apps.spreadsheet']), 'one window each time');
+  answer = { error: 'access_denied' }; await assert.rejects(g.pick(), (e) => e.cancelled, 'closed without picking');
+  for (const nothing of [undefined, null, '', ',', []]) {
+    answer = { picked_file_ids: 'one' }; await g.pick(); const sheet = g.sheet('one');
+    answer = { picked_file_ids: nothing }; await assert.rejects(g.pick(), /didn’t tell Soba which sheet you picked/);
+    assert.equal(g.who, ''); await assert.rejects(sheet.read([{ tab: 'In' }]), (e) => e.signedOut, 'nobody is half signed in');
+  }
+});
+test('the page lets in only Google’s code for signing in, and never a Google page inside it that shows your files', async () => {
+  const rules = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(await readFile(new URL('../index.html', import.meta.url), 'utf8'))[1].split('; ').map((r) => r.split(' '));
+  const list = (name) => rules.find(([n]) => n === name).slice(1);
+  assert.deepEqual([list('default-src'), list('script-src'), list('frame-src')], [["'none'"], ["'self'", 'https://accounts.google.com/gsi/client'], ['https://accounts.google.com/gsi/']]);
 });
 test('Google isn’t used until it’s set up, and asks for one light kind of access', async () => {
   assert.equal(new Google({}).ready, false);
-  const own = { clientID: '1.apps.googleusercontent.com', apiKey: 'a', project: '1' };
+  const own = { clientID: '1.apps.googleusercontent.com' };
   assert.equal(new Google(own).ready, true);
   for (const [trial, end, open] of [[false, '', true], [false, '#try', true], [undefined, '', true], [true, '', false], [true, '#other', false], [true, '#try', true]]) assert.equal(new Google(values({ ...own, trial }, end)).ready, open, `trial ${trial}, address ends with “${end}”`);
   await assert.rejects(new Google({}).signIn(), /isn’t set up yet/);

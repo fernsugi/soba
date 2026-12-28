@@ -6,11 +6,11 @@ import { address, browser, demo, skip, texts, typed } from './kitchen.mjs';
 
 test('Your own Google values stay out of the normal start', { skip }, async () => {
   const { CONFIG } = await import(`data:text/javascript,${encodeURIComponent(await (await fetch(`${address}/config.js`)).text())}`);
-  assert.deepEqual(CONFIG, { clientID: '', apiKey: '', project: '', trial: false });
+  assert.deepEqual(CONFIG, { clientID: '', trial: false });
   for (const way of ['config.local.js', 'js/%2e%2e/config.local.js', 'config%2Elocal.js']) assert.equal((await fetch(`${address}/${way}`)).status, 404, way);
 });
 test('during a trial only the address with #try shows the doors to Google, and nobody else meets Google', { skip }, async (t) => {
-  const { address: here, server } = await serve(0, { own: "export const CONFIG = { clientID: 'made-up.apps.googleusercontent.com', apiKey: 'made-up', project: '1', trial: true };" });
+  const { address: here, server } = await serve(0, { own: "export const CONFIG = { clientID: 'made-up.apps.googleusercontent.com', trial: true };" });
   t.after(() => { server.closeAllConnections(); server.close(); });
   const p = await browser.page(), doors = () => texts(p, '.door strong'), other = () => p.asked.filter((u) => !u.startsWith(here));
   await p.go(`${here}/`); assert.deepEqual(await doors(), ['Just look around', 'Start by hand']); await p.sees('Signing in with Google isn’t open here yet.'); assert.deepEqual([other(), p.errors, await texts(p, '.hello p')], [[], [], ['Your team, your sheet, one warm bowl.']]);

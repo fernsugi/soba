@@ -12,7 +12,7 @@ const no = (words, marks) => () => { throw new SobaError(words, marks); };
 
 /** A store on a pretend sheet, opened through a pretend sign-in. */
 async function make({ sheet = new DemoSheet(), memory = box(), undo = 60000, who = ['miso'], pick = 'one' } = {}) {
-  const google = { who: '', ready: true, signedOut: 0, async signIn() { const next = who.length > 1 ? who.shift() : who[0]; if (next instanceof Error) throw next; this.who = next; }, pick: async () => pick, sheet: () => sheet, async signOut() { this.signedOut += 1; this.who = ''; } };
+  const google = { who: '', ready: true, signedOut: 0, async signIn() { const next = who.length > 1 ? who.shift() : who[0]; if (next instanceof Error) throw next; this.who = next; }, picks: pick, async pick() { if (this.picks instanceof Error) throw this.picks; await this.signIn(); return this.picks; }, sheet: () => sheet, async signOut() { this.signedOut += 1; this.who = ''; } };
   const store = new Store({ google, demo: () => new DemoSheet(), memory });
   store.undoTime = undo;
   await store.signIn();
@@ -136,7 +136,7 @@ test('your typed words stay with their own sheet, and never show in another one'
   await store.signIn();
   assert.equal(store.word('ask'), 'Noodles?');
   assert.deepEqual(store.unsentWords, ['Noodles?']);
-  store.google.pick = async () => 'two';
+  store.google.picks = 'two';
   await store.signIn({ another: true });
   assert.equal(store.word('ask'), undefined);
   assert.deepEqual(store.unsentWords, ['Noodles?'], 'signing out still warns you about them');
@@ -146,7 +146,7 @@ test('looking at the made-up data never eats a note that still waits for you', a
   sheet.trouble = offline;
   store.quick(store.data.forYou[0], 'Blue bowl');
   await store.wentAway();
-  const next = new Store({ google: { who: '', signOut() {}, ready: true, async signIn() { this.who = 'miso'; }, pick: async () => 'one', sheet: () => new DemoSheet() }, demo: () => new DemoSheet(), memory });
+  const next = new Store({ google: { who: '', signOut() {}, ready: true, async signIn() { this.who = 'miso'; }, async pick() { await this.signIn(); return 'one'; }, sheet: () => new DemoSheet() }, demo: () => new DemoSheet(), memory });
   await next.openDemo(); next.undoTime = 5;
   assert.equal(next.notice, null);
   await next.ask('Only a try'); next.finish(next.data.forYou[0]); await wait(20); next.seen();
@@ -192,7 +192,7 @@ test('two tabs of one person never eat each other’s words, notes or sheet', as
   await b.ask('Tea?'); b.keep('one from the second'); b.seen();
   assert.ok(inside('soba.words').includes('half a thought') && inside('soba.unsent').includes('a note from the first tab'));
   assert.ok(!inside('soba.unsent').includes('one from the second'));
-  b.google.pick = async () => 'two'; await b.signIn({ another: true });
+  b.google.picks = 'two'; await b.signIn({ another: true });
   assert.deepEqual([a.sheetID, b.sheetID], ['one', 'two'], 'each tab stays with its own sheet');
   a.setWord('ask', 'a longer thought');
   assert.equal(Object.keys(JSON.parse(inside('soba.words'))).find((k) => k.endsWith(' two')), undefined);
@@ -202,7 +202,7 @@ test('two tabs of one person never eat each other’s words, notes or sheet', as
 for (const where of ['the welcome page', 'the made-up data', 'your sheet']) {
   test(`an old tab on ${where} never brings back a closed note or words from before you signed out`, async () => {
     for (const hears of [true, false]) { // A sleeping tab may never hear what the other one did.
-      const memory = box(), google = (pick = 'one') => ({ who: '', ready: true, async signIn() { this.who = 'miso'; }, pick: async () => pick, sheet: () => new DemoSheet(), signOut() { this.who = ''; } });
+      const memory = box(), google = (pick = 'one') => ({ who: '', ready: true, async signIn() { this.who = 'miso'; }, async pick() { await this.signIn(); return pick; }, sheet: () => new DemoSheet(), signOut() { this.who = ''; } });
       const a = (await make({ memory })).store;
       a.setWord('ask', 'half a thought'); a.keep('a lost note');
       const old = new Store({ google: google(), demo: () => new DemoSheet(), memory });
@@ -345,7 +345,7 @@ test('a late answer brings nothing back after a sign-out, also when someone else
   assert.deepEqual([sheet.get('Out', 3, 5), a.leaving, b.phase, b.notice], ['Miso’s own request', false, 'open', null]);
 });
 test('a note belongs to its own sheet', async () => {
-  const { store, memory } = await make(), open = async (id) => { store.google.pick = async () => id; await store.signIn({ another: true }); };
+  const { store, memory } = await make(), open = async (id) => { store.google.picks = id; await store.signIn({ another: true }); };
   store.keep('For the first sheet');
   await open('two'); assert.equal(store.notice, null, 'never in another one, or you may send it again there');
   store.keep('For the second one'); assert.doesNotMatch(store.notice, /first/);
@@ -360,7 +360,7 @@ test('a note belongs to its own sheet', async () => {
 });
 test('signing out tells you about notes from all your sheets, because then they’re gone', async () => {
   const { store, memory } = await make();
-  store.keep('For the first sheet'); store.google.pick = async () => 'two'; await store.signIn({ another: true });
+  store.keep('For the first sheet'); store.google.picks = 'two'; await store.signIn({ another: true });
   store.keep('For the second one'); await store.leave();
   assert.deepEqual([store.notice, memory.m.size], [UNSURE, 0]);
 });
@@ -471,7 +471,7 @@ test('closing Google’s window changes nothing', async () => {
   const stop = Object.assign(new SobaError('You closed Google’s window.'), { cancelled: true });
   const { store } = await make({ who: [stop] });
   assert.deepEqual([store.phase, store.problem, store.signingIn, store.sheetID], ['welcome', '', false, '']);
-  const { store: next } = await make({ pick: null });
+  const { store: next } = await make({ pick: stop }); // Closed at the list of sheets.
   assert.deepEqual([next.phase, next.sheetID, next.signingIn], ['welcome', '', false]);
 });
 test('words that failed while you type the next ones get a note', async () => {
@@ -616,7 +616,7 @@ test('sign-out leaves another account’s notes and drafts across sheets for tha
   const { memory, store: a } = await make(), { store: b } = await make({ memory, who: ['taro'] });
   a.keep('Miso note'); b.keep('Taro note');
   b.setWord('ask', 'Taro first');
-  b.google.pick = async () => 'two'; await b.signIn({ another: true });
+  b.google.picks = 'two'; await b.signIn({ another: true });
   b.setWord('ask', 'Taro second');
   await a.leave(); await b.elsewhere(true);
   assert.doesNotMatch(a.notice, /Taro/);
@@ -624,7 +624,7 @@ test('sign-out leaves another account’s notes and drafts across sheets for tha
   await b.signIn();
   assert.deepEqual(b.unsentWords.sort(), ['Taro first', 'Taro second']);
   assert.equal(b.notice, null, 'the note is about the first sheet');
-  b.google.pick = async () => 'one'; await b.signIn({ another: true });
+  b.google.picks = 'one'; await b.signIn({ another: true });
   assert.match(b.notice, /Taro note/);
   assert.doesNotMatch(b.notice, /Miso/);
   await b.leave(); assert.equal(memory.m.size, 0);

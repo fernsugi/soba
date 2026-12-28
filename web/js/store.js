@@ -201,16 +201,16 @@ export class Store {
   async signIn({ another = false, fresh = false } = {}) {
     if (this.signingIn || this.leaving) return;
     this.sync();
-    // Google's windows can stay open for long. Did you sign out in another tab, or open something else by then? Then their answer is too old, and nothing opens.
+    // Google's window can stay open for long. Did you sign out in another tab, or open something else by then? Then its answer is too old, and nothing opens.
     const visit = this.#visit, mark = this.#saved.mark, last = this.sheetID;
     const stale = () => visit !== this.#visit || mark !== this.#saved.mark;
     this.signingIn = true; this.problem = ''; this.changed();
     try {
-      await this.google.signIn();
-      if (stale()) return this.google.signOut();
       let id = last;
-      if (another || fresh || !last) id = await (fresh ? this.google.create() : this.google.pick());
-      if (stale() || !id) return this.google.signOut();
+      if (!fresh && (another || !last)) id = await this.google.pick(); // It signs in, too.
+      else await this.google.signIn();
+      if (stale()) return this.google.signOut();
+      if (fresh) { id = await this.google.create(); if (stale()) return this.google.signOut(); }
       if (another || fresh || !mark) this.#store(SHEET, `${id} ${mark || newID()}`);
       await this.#openReal(id);
     } catch (e) { if (stale()) this.google.signOut(); else if (!e.cancelled) this.problem = kind(e); }
