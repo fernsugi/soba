@@ -1,7 +1,7 @@
 // Nothing sticks out: small phones, very big letters, half and wide windows.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { address, browser, skip } from './kitchen.mjs';
+import { address, browser, signedIn, skip } from './kitchen.mjs';
 
 /** Every line of words has to be inside its button, card or page. */
 const outside = () => {
@@ -32,3 +32,21 @@ test('nothing sticks out', { skip, concurrency: 3 }, async (all) => {
     await p.close();
   })));
 });
+
+for (const [width, height] of [[320, 568], [375, 667]]) {
+  test(`“Undo” is always in reach, also with very big letters and a long name: ${width} × ${height}`, { skip }, async () => {
+    const p = await signedIn({ width, height, scale: 1 });
+    for (const size of [17, 34, 53]) for (const name of ['Demo Friend', 'Our friends from the very friendly little noodle shop next door']) {
+      await p.run((s, who) => { document.documentElement.style.fontSize = `${s}px`; store.sendDraft(store.data.items.Draft[0], who); }, size, name);
+      await p.sees('Undo');
+      const [inside, onTop] = await p.run(() => {
+        const undo = document.querySelector('.toast .pill'), r = undo.getBoundingClientRect();
+        return [r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, undo.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2))];
+      });
+      assert.deepEqual([inside, onTop], [true, true], `letters ${size}, ${name}`);
+      assert.deepEqual(await p.run(outside), [], `letters ${size}, ${name}`);
+      await p.wait(650); await p.tap('Undo'); await p.sees('Stopped. Nothing changed.');
+    }
+    assert.deepEqual(p.errors, []);
+  });
+}

@@ -60,7 +60,7 @@ Google also asks for a page with your privacy words. Ours is `privacy.html`. Rea
 
 - Your sheet goes straight from Google to your browser. Nobody else is in between, and there are no ads and no counters.
 - Google’s key stays in the open page only. Close the page, and it’s gone. It ends after about one hour anyway.
-- Your browser keeps a few small things: which sheet you opened last, a mark for the sign-in, when it first saw a card, words you typed but didn’t send yet, and notes with words that may not be saved. Words and notes have a code for your account. They aren’t encrypted. It never keeps a copy of your sheet.
+- Your browser keeps a few small things: which sheet you opened last, a mark for the sign-in, when it first saw a card, words you typed but didn’t send yet, and notes with words that may not be saved. Words and notes are kept with a code for your account and the ID of your sheet. They aren’t encrypted. It never keeps a copy of your sheet.
 - “Sign out” closes your sheet in every tab of this browser, and clears all of it. Only what other accounts didn’t send yet waits here for them. [Your privacy](privacy.html) says more.
 - Want to end Soba’s access for good? Open your Google Account, look for the apps with access to it, and remove Soba there. That can sign you out of Soba on your iPhone too.
 
@@ -75,7 +75,7 @@ Google also asks for a page with your privacy words. Ours is `privacy.html`. Rea
 - An answer isn’t finished yet? Your AI starts a line with ⏳. Then it waits under “With the team”, too, without an “All done” button.
 - Your wishes, like “Call me Captain”, live in the Custom tab, and the good parts of old things live in the Book tab. You can read both here. An older sheet without these tabs opens too.
 - “Make my Book” is the small book at the top of Bin. It only writes one wish in Out. Your AIs do the work, and nothing gets deleted.
-- An answer button never says things like “send” or “delete”. Only a draft has “Send it”: it needs a name, and you have five seconds to undo. On a computer you can look at another tab, and the five seconds go on. On a phone, leaving Soba saves right away, because the page may never wake up again. The message says so. Signing out stops a tap you could still undo, in every tab, and you get a note. Typing “send” in a draft’s box does the same. No word list is perfect, so your AIs have a rule too: a tap is never a yes for a big step.
+- An answer button never says things like “send” or “delete”. Only a draft has “Send it”: it needs a name, and you have five seconds to undo. On a computer you can look at another tab, and the five seconds go on. On a phone, leaving Soba saves right away, because the page may never wake up again. A small line under “Send it” says so before you tap. Signing out stops a tap you could still undo, in every tab, and a note without your words tells you. Typing “send” in a draft’s box does the same. No word list is perfect, so your AIs have a rule too: a tap is never a yes for a big step.
 - On a computer, Enter sends and Shift + Enter makes a new line. On a phone, Enter always makes a new line.
 - Soba shows the language your browser asks for, if there is a list for it. Today there is only English. Words that people and AIs write in the sheet are never translated, and Arabic or Hebrew starts on the right.
 - It works in Safari 17.2, Chrome 120 and Firefox 125, or newer.

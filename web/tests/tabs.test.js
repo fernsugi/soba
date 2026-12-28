@@ -48,20 +48,78 @@ test('another tab signing out during Undo cancels Send it', { skip }, async () =
   assert.deepEqual([...a.errors, ...b.errors], []);
 });
 
-test('a tap that signing out stopped comes back as one note, right where you signed out', { skip }, async () => {
+/** Google is slow in this tab only, for every address with this word in it. */
+const slow = (p, word, ms) => p.run((part, wait) => { const real = window.fetch; window.fetch = async (url, how) => { if (`${url} ${how?.method}`.includes(part)) await new Promise((ok) => { setTimeout(ok, wait); }); return real(url, how); }; }, word, ms);
+
+test('one tab is still reading while you sign out there: the other one stops its “Send it” all the same', { skip }, async () => {
+  const a = await signedIn(), b = await second(a);
+  await a.run(() => { store.undoTime = 1500; }); await slow(b, 'Role', 4000);
+  await b.run(() => { store.ask('Tea?'); }); await b.until(async () => !store.unsaved);
+  assert.equal((await sheet()).Out[2][4], 'Tea?');
+  await a.tap('To Demo Friend'); await a.wait(650); await a.tap('Send it');
+  await signOut(b); await a.sees('one warm bowl'); await a.wait(1600);
+  assert.equal((await sheet()).Draft[6][2] ?? '', '');
+  assert.deepEqual([...a.errors, ...b.errors], []);
+});
+
+test('someone else is in already while a request is still on its way: nothing private stays on the first tab', { skip }, async () => {
+  const a = await signedIn(), b = await second(a);
+  await slow(a, 'PUT', 5000);
+  await a.run(() => { store.ask('Miso’s own request'); }); await a.sees('Miso’s own request');
+  await signOut(b); for (const p of [a, b]) assert.doesNotMatch(await p.words(), /Miso’s own|things for you/, 'gone at once');
+  await b.wait(650); await b.tap('OK'); await b.tap('Open my Soba'); await b.tap('Taro'); await b.tap('My Soba'); await b.sees('3 things for you');
+  assert.equal(await a.run(() => store.unsaved), true, 'Google still works on it');
+  for (const late of [false, true]) {
+    if (late) await a.until(() => !store.unsaved && !store.leaving);
+    assert.match(await a.words(), /one warm bowl/); assert.doesNotMatch(await a.words(), /Miso’s own|things for you|may not be saved|You signed out/);
+  }
+  assert.equal((await sheet()).Out[2][4], 'Miso’s own request');
+  assert.deepEqual([...a.errors, ...b.errors], []);
+});
+
+test('a card that is just sliding away is gone, too, when another tab signs out', { skip }, async () => {
+  const p = await signedIn({ still: false }), slides = () => p.run(() => document.querySelectorAll('.ghost').length);
+  await p.run(() => { store.quick(store.data.forYou[0], 'Blue bowl'); }); assert.equal(await slides(), 1);
+  await p.run(() => { document.getAnimations().forEach((x) => x.pause()); localStorage.removeItem('soba.sheet'); store.elsewhere(true); }); // As if another tab did it.
+  assert.equal(await slides(), 0); assert.doesNotMatch(await p.words(), /Which cover/);
+  assert.deepEqual(p.errors, []);
+});
+
+test('a tap that signing out stopped is told once, right where you signed out, and without a name', { skip }, async () => {
   const a = await signedIn(), b = await second(a);
   await a.tap('To Demo Friend'); await a.wait(650); await a.tap('Send it'); await a.sees('Undo');
   await signOut(b); await a.sees('one warm bowl');
-  assert.match(await b.words(), /This may not be saved[^]*Telling the team to send a draft/);
-  assert.doesNotMatch(await a.words(), /may not be saved|Undo/);
+  assert.match(await b.words(), /You signed out before everything was saved/);
+  assert.doesNotMatch(await b.words(), /Demo Friend|draft/);
+  assert.doesNotMatch(await a.words(), /You signed out|Demo Friend|Undo/);
+  // Tapped and signed out in one and the same tab? Then its card is back next time.
+  await b.wait(650); await b.tap('OK'); await b.tap('Open my Soba'); await b.tap('Miso'); await b.tap('My Soba'); await b.sees('3 things for you');
+  await b.tap('To Demo Friend'); await b.wait(650); await b.tap('Send it'); await b.sees('Undo'); await b.wait(650); await signOut(b);
+  assert.match(await b.words(), /your last tap stopped/); assert.doesNotMatch(await b.words(), /Demo Friend|draft/);
+  await b.wait(650); await b.tap('OK'); await b.tap('Open my Soba'); await b.tap('Miso'); await b.tap('My Soba'); await b.sees('3 things for you'); await b.sees('To Demo Friend');
+  assert.equal((await sheet()).Draft[6][2] ?? '', '');
+  assert.deepEqual([...a.errors, ...b.errors], []);
 });
+
+for (const [where, options, line] of [['a phone', PHONE, true], ['a computer', HALF, false]]) {
+  test(`before you tap “Send it” on ${where}, ${line ? 'a small line says how long you can undo' : 'there’s no extra line'}`, { skip }, async () => {
+    const p = await signedIn(options), words = '5 seconds to undo, if you stay in Soba.';
+    assert.equal(await p.run(() => store.undoTime), 5000);
+    const said = () => p.run(() => [...document.querySelectorAll('.button')].filter((b) => b.innerText === 'Send it').map((b) => document.getElementById(b.getAttribute('aria-describedby'))?.innerText ?? ''));
+    await p.tap('To Demo Friend'); assert.deepEqual(await said(), [line ? words : '']);
+    if (line) await p.tap('Back');
+    await p.run(() => { store.data.items.In.length = 0; store.data.items.Out.length = 0; store.changed(); });
+    assert.ok((await said()).includes(line ? words : ''), 'on Home, too');
+    assert.equal((await p.words()).includes(words), line);
+    assert.deepEqual(p.errors, []);
+  });
+}
 
 for (const [where, options, saved] of [['a phone', PHONE, 'send'], ['a computer', HALF, '']]) {
   test(`looking at something else on ${where} ${saved ? 'saves your tap right away' : 'leaves you the Undo time'}`, { skip }, async () => {
     const p = await signedIn(options);
     assert.equal(await p.run(() => matchMedia('(pointer: fine)').matches), !saved);
     await p.run(() => store.sendDraft(store.data.items.Draft[0], 'Demo Friend')); await p.sees('Undo');
-    assert.equal((await p.words()).includes('Leave now, and your team knows right away.'), !!saved, 'a phone says it before you leave');
     const look = (away) => p.run((x) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => x }); document.dispatchEvent(new Event('visibilitychange')); }, away);
     await look(true); await p.until(() => !store.saving);
     assert.equal((await sheet()).Draft[6][2] ?? '', saved);

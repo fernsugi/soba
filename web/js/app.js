@@ -77,6 +77,7 @@ export function start(store, root) {
     scrolls.clear(); folds.clear();
     for (const o of [finds, shown, last]) for (const k of Object.keys(o)) delete o[k];
     [card, gone, dialog, menu, edit, auto, here] = [null, null, null, false, null, null, null];
+    root.querySelectorAll('.ghost').forEach((x) => x.remove()); // A card that is just sliding away.
     history.replaceState(0, '');
   }
   /** Screen readers and the keyboard start at the top of the new page, but a box you're typing in stays yours. */
@@ -149,7 +150,12 @@ export function start(store, root) {
   const openApp = (item) => item.app && (store.isDemo ? button([icon('open'), say('Open {app}', { app: item.app.name })], () => store.say(say('In your own Soba, this opens {app}.', { app: item.app.name })), '', { key: 'app' })
     : h('a', { class: 'button', key: 'app', href: item.app.link, target: '_blank', rel: 'noopener noreferrer' }, icon('open'), say('Open {app}', { app: item.app.name })));
   const shortName = (item) => short(item.cells[1].trim(), 60, 1) ?? `${item.cells[1].trim()}…`;
-  const sendIt = (item, after) => button(say('Send it'), () => { store.sendDraft(item, shortName(item)); after?.(); }, 'gold', { disabled: !filled(item.cells[1]) });
+  /** On a phone, leaving Soba ends the Undo time. A small line says so before you tap, and a screen reader reads it with the button. */
+  const sendIt = (item, after) => {
+    const ready = filled(item.cells[1]), line = ready && !MOUSE.matches && (after ? 'undo-page' : 'undo-card');
+    return [button(say('Send it'), () => { store.sendDraft(item, shortName(item)); after?.(); }, 'gold', { disabled: !ready, ...(line && { 'aria-describedby': line }) }),
+      line && h('p', { id: line, class: 'quiet under' }, say('5 seconds to undo, if you stay in Soba.'))];
+  };
 
   // MARK: a box to type or talk in
 
@@ -541,22 +547,22 @@ export function start(store, root) {
   /** A message comes from the top, away from the buttons, so nobody taps Undo by accident. It takes the title's place for a moment, or waits just under “Back”. */
   function toast(free) {
     const t = store.toast, on = t && (!store.paused || t.undo);
-    return h('div', { class: free ? 'toasts high' : 'toasts', key: 'toasts', role: 'status' }, on && message(!MOUSE.matches && t.leaving ? [t.text, h('br'), t.leaving] : t.text, t.undo && say('Undo'), () => store.undo()));
+    return h('div', { class: free ? 'toasts high' : 'toasts', key: 'toasts', role: 'status' }, on && message(t.text, t.undo && say('Undo'), () => store.undo()));
   }
   /** While Google waits for you, its button stays at the bottom. */
   const paused = () => h('div', { class: 'toasts low', key: 'paused', role: 'status' }, store.paused && !store.toast?.undo && message(store.toast?.text ?? store.problem, say('Go on'), () => store.goOn(), store.signingIn));
 
   /** Three doors: your own sheet, a fresh one, or made-up words. */
   function welcome() {
-    const again = store.sheetID, google = store.google.ready, off = store.signingIn;
+    const again = store.sheetID, google = store.google.ready, off = store.signingIn || store.leaving;
     const inside = (picture, name, words) => [h('span', { class: 'pic', 'aria-hidden': 'true' }, picture), h('span', { class: 'lines' }, h('strong', {}, name), h('span', {}, words))];
     const door = (picture, name, words, onclick, look = '', disabled = false) => h('button', { type: 'button', key: name, class: `door ${look}`, disabled, onclick }, inside(picture, name, words));
     return h('main', { class: 'welcome', key: 'welcome' }, h('div', { class: 'hello' }, bowl('happy', 'cream'), h('h1', { tabindex: -1 }, 'Soba'), h('p', {}, say('Your team, your sheet,\none warm bowl.')), google && h('p', { class: 'what' }, say('You ask, your AI helpers answer, all in your own Google Sheet.'))),
       h('div', { class: 'start' }, store.problem && h('p', { class: 'problem', role: 'alert' }, store.problem),
-        google && door('🍜', store.signingIn ? say('One moment…') : say('Open my Soba'), again ? say('Sign in with Google. It opens the sheet from last time.') : say('Sign in with Google, then pick your sheet.'), () => store.signIn(), 'gold', off),
-        google && again && h('button', { type: 'button', key: 'another', class: 'plain light', disabled: store.signingIn, onclick: () => store.signIn({ another: true }) }, say('Pick another sheet')),
+        google && door('🍜', off ? say('One moment…') : say('Open my Soba'), again ? say('Sign in with Google. It opens the sheet from last time.') : say('Sign in with Google, then pick your sheet.'), () => store.signIn(), 'gold', off),
+        google && again && h('button', { type: 'button', key: 'another', class: 'plain light', disabled: off, onclick: () => store.signIn({ another: true }) }, say('Pick another sheet')),
         google && door('🌱', say('Start new'), say('New here? Soba makes a fresh sheet in your Google Drive.'), () => store.signIn({ fresh: true }), '', off),
-        door('👀', say('Just look around'), say('Made-up words. No sign-in, and nothing is saved.'), () => store.openDemo(), google ? '' : 'gold'),
+        door('👀', say('Just look around'), say('Made-up words. No sign-in, and nothing is saved.'), () => store.openDemo(), google ? '' : 'gold', store.leaving),
         // Not set up yet? Then there is no shut door, but a way that works today.
         !google && h('a', { key: 'by hand', class: 'door', href: 'https://github.com/fernsugi/soba#like-it-make-it-yours-in-three-bites-' }, inside('🌱', say('Start by hand'), say('Put the blank sheet in your own Google Drive.'))),
         h('p', { class: 'soft' }, google ? say('Soba can open only the sheet you pick or start here, to show it and save your words. You can take that back anytime.') : say('Signing in with Google isn’t open here yet.'), ' ', h('a', { href: 'privacy.html' }, say('Your privacy')))));
