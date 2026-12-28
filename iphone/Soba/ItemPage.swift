@@ -22,6 +22,8 @@ extension Item {
         let t = tab == .draft ? (cells[1].filled ? say("To \(cells[1])") : cells[2]) : cells[0]
         return t.filled ? t.trimmed : say("(no words yet)")
     }
+    /// The title on one row. Who gets your draft is shown just as it stands there.
+    @MainActor var named: String { tab == .draft ? title : Looks.bare(title) }
     /// What the card on Home shows under the title.
     var cardWords: String {
         (tab == .inbox ? [cells[1], how] : tab == .out ? [how] : [cells[2]]).filter(\.filled).joined(separator: "\n\n")
@@ -119,15 +121,15 @@ struct FocusCard: View {
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(Theme.soft.opacity(0.6)).accessibilityHidden(true)
                     }
-                    let by = item.signed(store.names), title = item.title.short(110, lines: 3) ?? item.title
+                    let by = item.signed(store.names)
                     if item.tab == .out {
-                        YouBox { Text(title).font(.title3.bold()).multilineTextAlignment(.leading) }
+                        YouBox { start(item.title, 110, 3, title: true).font(.title3.bold()).multilineTextAlignment(.leading) }
                     } else {
                         NameTag(name: by.name)
-                        Text(title).font(.title2.bold()).multilineTextAlignment(.leading)
+                        start(item.title, 110, 3, title: true).font(.title2.bold()).multilineTextAlignment(.leading)
                     }
                     if item.tab == .draft, item.cells[0].filled {
-                        Text(verbatim: item.cells[0].short(110, lines: 3) ?? item.cells[0].trimmed).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.soft).multilineTextAlignment(.leading)
+                        start(item.cells[0], 110, 3).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.soft).multilineTextAlignment(.leading)
                     }
                     if item.tab == .out {
                         // Too long for the card? Then the first bro's words, and the page has them all.
@@ -163,8 +165,13 @@ struct FocusCard: View {
         .background(Theme.card, in: .rect(cornerRadius: 28))
         .modifier(Calm(text: item.version))
     }
+    /// The first part, the way it's meant. The whole card is one button, so a link in here is only words.
+    private func start(_ text: String, _ size: Int, _ lines: Int, title: Bool = false) -> Text {
+        let short = text.short(size, lines: lines)
+        return Looks.text(short ?? text.trimmed, .init(cut: short != nil, exact: item.tab == .draft, title: title, flat: true))
+    }
     @ViewBuilder private func words(_ text: String) -> some View {
-        if text.filled { Text(verbatim: text.short(240, lines: 7) ?? text).lineSpacing(3).foregroundStyle(Color.primary.opacity(0.85)).multilineTextAlignment(.leading) }
+        if text.filled { start(text, 240, 7).lineSpacing(3).foregroundStyle(Color.primary.opacity(0.85)).multilineTextAlignment(.leading) }
     }
 }
 
@@ -185,12 +192,14 @@ struct Tag: View {
 /// One part of an item, with its small name above.
 struct Part: View {
     var label: String?, text: String
-    init(_ label: String?, _ text: String) { self.label = label; self.text = text }
+    /// Part of a message you send.
+    var exact: Bool
+    init(_ label: String?, _ text: String, exact: Bool = false) { self.label = label; self.text = text; self.exact = exact }
     var body: some View {
         if text.filled {
             VStack(alignment: .leading, spacing: 4) {
                 if let label { Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.soft) }
-                Linked(text, pick: true)
+                Linked(text, pick: true, exact: exact)
             }
         }
     }
@@ -202,7 +211,7 @@ struct ItemRow: View {
     var item: Item
     var body: some View {
         NavigationLink(value: ItemRoute(item: item)) {
-            RowLook(symbol: item.symbol, title: item.title, state: store.state(item), from: store.from(item), look: item.needsYou ? .gold : item.done ? .done : .calm)
+            RowLook(symbol: item.symbol, title: item.named, state: store.state(item), from: store.from(item), look: item.needsYou ? .gold : item.done ? .done : .calm)
         }.buttonStyle(RowPress())
     }
 }
@@ -249,7 +258,7 @@ struct Voices: View {
 struct Asked: View {
     var text: String
     var body: some View {
-        if text.count > 90 { LongRead(text: text) } else { Linked(text, pick: true).font(.title3.bold()) }
+        if text.count > 90 { LongRead(text: text) } else { Linked(text, pick: true, title: true).font(.title3.bold()) }
     }
 }
 
@@ -260,7 +269,7 @@ struct LongRead: View {
     var body: some View {
         let short = text.count > 600 ? text.short(320, lines: 6) : nil
         VStack(alignment: .leading, spacing: 2) {
-            Linked(open ? text : short ?? text, pick: true)
+            Linked(open ? text : short ?? text, pick: true, cut: !open && short != nil)
             if short != nil {
                 Button(open ? "Show less" : "Show more") { open.toggle() }
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.word).frame(minHeight: 44).contentShape(.rect)
@@ -303,9 +312,9 @@ struct ItemPage: View {
                     Voices(text: live != nil ? item.how : c[1])
                 case .draft:
                     top(item.title, by: by.name)
-                    Part(say("Where"), c[0])
+                    Part(say("Where"), c[0], exact: true)
                     if c[2].filled {
-                        Linked(c[2], pick: true).frame(maxWidth: .infinity, alignment: .leading).padding(18).background(Theme.card, in: .rect(cornerRadius: 20))
+                        Linked(c[2], pick: true, exact: true).frame(maxWidth: .infinity, alignment: .leading).padding(18).background(Theme.card, in: .rect(cornerRadius: 20))
                     }
                     Part(say("Why"), c[3])
                 case .task:
@@ -334,7 +343,7 @@ struct ItemPage: View {
         VStack(alignment: .leading, spacing: 12) {
             if item.tab != .task || live == nil { StateTag(item: item) } // An open task shows its status just below.
             if item.tab != .task { NameTag(name: name) }
-            Linked(title, pick: true).font(title.count > 90 ? .title3.bold() : .title2.bold())
+            Linked(title, pick: true, exact: item.tab == .draft, title: true).font(title.count > 90 ? .title3.bold() : .title2.bold())
         }
     }
     private func small(_ label: String, _ symbol: String, _ go: @escaping () -> Void) -> some View {

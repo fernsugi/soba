@@ -112,7 +112,7 @@ struct HallPage: View {
                             Spacer()
                             Text(m.time(today: today)).font(.footnote).foregroundStyle(Theme.soft)
                         }
-                        if m.to.filled, m.to.trimmed != "Everyone" { Text("to \(m.to)").font(.footnote).foregroundStyle(Theme.soft) }
+                        if m.to.filled, !m.forAll { Text("to \(m.to)").font(.footnote).foregroundStyle(Theme.soft) }
                         Fold(text: m.text)
                     }.besides(48) { Face(color: store.color(m.from)) }
                 }
@@ -223,7 +223,7 @@ struct RoomPage: View {
                     Rows(list: d.bros, inset: 72) { b in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(b.name).font(.headline)
-                            Text(b.now.filled ? b.now : say("Free right now")).foregroundStyle(b.now.filled ? Theme.goldInk : Theme.soft)
+                            Linked(b.now.filled ? b.now : say("Free right now")).foregroundStyle(b.now.filled ? Theme.goldInk : Theme.soft)
                             if b.role.filled { Fold(text: b.role).font(.subheadline).padding(.top, 4) }
                         }.besides(56) { Face(color: store.color(b.name), size: 42, resting: !b.now.filled) }.padding(16)
                     }
@@ -241,7 +241,7 @@ struct RoomPage: View {
                     } else {
                         // Only the wish, no time. Each one is a card of its own, with a small topping.
                         ForEach(d.custom.reversed()) { w in
-                            Text(w.text).font(.headline).frame(minHeight: 44).besides(58) { Topping(row: w.row) }
+                            Linked(w.text, title: true).font(.headline).frame(minHeight: 44).besides(58) { Topping(row: w.row) }
                                 .padding(16).background(Theme.card, in: .rect(cornerRadius: 22))
                         }
                         Quiet(say("Your team does it your way. Want to change something? Just ask on Home."))
@@ -285,7 +285,7 @@ private struct BookList: View {
                     NavigationLink(value: p) {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(p.title).fontWeight(.semibold)
+                                Text(Looks.bare(p.title)).fontWeight(.semibold)
                                 if p.hint.filled { Text(p.hint).font(.subheadline).foregroundStyle(Theme.soft).lineLimit(1) }
                             }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                             Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(Theme.soft.opacity(0.6))
@@ -307,7 +307,7 @@ struct LeafPage: View {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 12) {
                     Tag(text: p.chapter)
-                    Text(p.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Linked(p.title, title: true).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     if p.from.filled { Text(p.from).font(.footnote).foregroundStyle(Theme.soft) }
                 }
                 if p.text.filled { Part(nil, p.text) }
@@ -364,8 +364,8 @@ private struct BinList: View {
         if list.isEmpty, !all.isEmpty { Quiet(say("Nothing in Bin matches that.")) }
         Rows(list: Array(list.prefix(shown)), inset: 70, lazy: true) { b in
             NavigationLink(value: b) {
-                RowLook(symbol: b.symbol, title: b.title, state: [b.label, Soba.short(b.when, today: today)].filter(\.filled).joined(separator: " · "),
-                        more: q.isEmpty || b.title.has(q) ? nil : b.words.around(q))
+                RowLook(symbol: b.symbol, title: b.item?.tab == .draft ? b.title : Looks.bare(b.title), state: [b.label, Soba.short(b.when, today: today)].filter(\.filled).joined(separator: " · "),
+                        more: q.isEmpty || b.title.has(q) ? nil : Marks.bare(b.words).around(q) ?? b.words.around(q))
             }.buttonStyle(RowPress())
         }
         let older = store.data?.older.contains("Bin") == true
@@ -396,7 +396,7 @@ struct BinnedPage: View {
                         YouBox { Asked(text: old.title) }
                     } else {
                         if let it = old.item, it.tab != .task { NameTag(name: by?.name) }
-                        Linked(by?.name != nil && old.item?.tab == .inbox ? by!.cells[0].trimmed : old.title, pick: true).font(old.title.count > 90 ? .title3.bold() : .title2.bold())
+                        Linked(by?.name != nil && old.item?.tab == .inbox ? by!.cells[0].trimmed : old.title, pick: true, exact: old.item?.tab == .draft, title: true).font(old.title.count > 90 ? .title3.bold() : .title2.bold())
                     }
                     Text(Soba.short(old.when, today: String(Soba.stamp(Date()).prefix(10)))).font(.footnote).foregroundStyle(Theme.soft)
                 }
@@ -405,7 +405,7 @@ struct BinnedPage: View {
                     switch it.tab {
                     case .inbox: Part(say("Why"), c[1]); Part(say("How"), c[2])
                     case .out: Voices(text: c[1])
-                    case .draft: Part(say("Where"), c[0]); Part(say("Words"), c[2]); Part(say("Why"), c[3])
+                    case .draft: Part(say("Where"), c[0], exact: true); Part(say("Words"), c[2], exact: true); Part(say("Why"), c[3])
                     case .task: Part(say("Status"), Soba.shown(c[2])); Part(say("Priority"), Soba.shown(c[1])); Part(say("Until"), c[3])
                         if c[4].filled { VStack(alignment: .leading, spacing: 8) { NameTag(name: by?.name); Linked(c[4], pick: true) } }
                     }
@@ -450,6 +450,8 @@ extension String {
     var withoutZone: String { replacingOccurrences(of: #"(?<=\d) (?:(?:UTC|GMT)(?:[+-]\d{1,2}(?::\d\d)?)?|[A-Z]{2,5})$"#, with: "", options: .regularExpression).trimmed }
 }
 extension Message {
+    /// “Mochi, Tofu, Everyone” is for everyone, too. Then the names say nothing new.
+    var forAll: Bool { to.split(whereSeparator: { ",，、\n".contains($0) }).contains { String($0).trimmed == "Everyone" } }
     func time(today: String) -> String { Soba.short(when, today: today) }
 }
 extension Soba {
