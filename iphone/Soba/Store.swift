@@ -64,6 +64,10 @@ import SwiftUI
     /// What was on its way when the app stopped, so a lost Send never goes unnoticed.
     let memory: UserDefaults
     private static let unsent = "unsent"
+    /// Google doesn't tell Soba which account it is, and Soba doesn't ask for more than your sheet. So after a new sign-in it asks if old words are yours, before it shows any.
+    private(set) var asksWhose = false
+    @ObservationIgnored private var whose: CheckedContinuation<Bool, Never>?
+    private static let askFirst = "askFirst"
     private var hiding: Task<Void, Never>?
     private var away = false
     /// You signed out yourself. Until your sheet opens again, no words go back into a box or into a note, so the next person never sees them.
@@ -131,8 +135,10 @@ import SwiftUI
             return
         }
         lostOnes.append(c.text)
-        notice = Self.lost(lostOnes.joined(separator: "\n"))
+        noteLost()
     }
+    /// Your words only show on your own open page. Signed out, or in the made-up data, they wait.
+    private func noteLost() { if phase == .open, !isDemo { notice = Self.lost(lostOnes.joined(separator: "\n")) } }
     /// Not saved? Then your words go back into their box at once.
     func putBack(_ text: String, _ key: String, _ version: String) {
         guard !left else { return }
@@ -158,7 +164,7 @@ import SwiftUI
     func giveBack(_ words: String) {
         guard !isDemo, !left, !lostOnes.contains(where: { $0.contains(words.trimmed) }) else { return }
         lostOnes.append(words.trimmed)
-        notice = Self.lost(lostOnes.joined(separator: "\n")); remember()
+        noteLost(); remember()
     }
 
     /// What you sent in the last two minutes. A sheet has no lock: two phones can write into the same box in the same second, and the first words would be gone without a sound.
@@ -213,17 +219,47 @@ import SwiftUI
     private func openReal() async {
         isDemo = false
         Keychain.allowLooks()
-        await open(GoogleSheets(sheetID: sheetID, auth: auth))
+        await begin(GoogleSheets(sheetID: sheetID, auth: auth))
         if phase == .open, data != nil { Bell.shared.clear(); await Bell.shared.ask() }
     }
 
-    func signIn() async {
+    /// `google` is only for the tests: they never open the real sign-in page.
+    func signIn(with google: (() async throws -> Void)? = nil) async {
         guard !signingIn else { return }
         signingIn = true; problem = ""
         defer { signingIn = false }
-        do { try await auth.signIn(); await openReal() }
+        _ = await line?.value // An old save ends first, so it never goes out with the new sign-in.
+        newSignIn() // Before Google is asked, so closing the app halfway never skips the question.
+        do {
+            if let google { try await google() } else { try await auth.signIn() }
+            await openReal()
+        }
         catch is CancellationError {}
         catch { problem = Self.words(error) }
+    }
+    /// Is something left from before? It could be someone else's.
+    func newSignIn() {
+        if unsaved || memory.string(forKey: Self.unsent) != nil { memory.set(true, forKey: Self.askFirst) }
+    }
+    private var unsaved: Bool { !lostOnes.isEmpty || words.values.contains(where: \.filled) }
+    /// Opens your sheet. The question about old words comes first, also when the app was closed before you answered.
+    func begin(_ backend: Backend) async {
+        if memory.bool(forKey: Self.askFirst), whose == nil {
+            notice = nil; asksWhose = true
+            let yes = await withCheckedContinuation { whose = $0 }
+            if !yes { words = [:]; versions = [:]; lostOnes = []; memory.removeObject(forKey: Self.unsent) }
+            memory.removeObject(forKey: Self.askFirst)
+        }
+        await open(backend)
+    }
+    func theyAreMine(_ yes: Bool) {
+        asksWhose = false
+        whose?.resume(returning: yes); whose = nil
+    }
+    /// Google wants a new sign-in. The page of someone who is signed out shows no words.
+    private func expired(_ e: SobaError) {
+        close(); notice = nil
+        problem = e.text + (unsaved ? "\n\n" + say("Some words aren’t saved yet. Soba asks you about them after you sign in.") : "")
     }
     func leave() async {
         let demo = isDemo
@@ -234,7 +270,7 @@ import SwiftUI
         if phase == .open { close() } else { problem = "" }
         if stopped { problem = say("You signed out, so your last tap stopped. Its card is back on Home next time.") }
         guard !demo else { return }
-        left = true; lostOnes = []; notice = nil; remember()
+        left = true; lostOnes = []; notice = nil; remember(); memory.removeObject(forKey: Self.askFirst)
         signingIn = true; defer { signingIn = false } // A new sign-in waits until the old one is really gone.
         _ = await line?.value
         await auth.signOut(); words = [:]; realWords = [:]; versions = [:]; forgetSeen(); Bell.shared.stop()
@@ -285,7 +321,7 @@ import SwiftUI
             if noteWaits { noteWaits = false; if !lostOnes.isEmpty { notice = Self.lost(lostOnes.joined(separator: "\n")) } }
         } catch is CancellationError {
         } catch let e as URLError where e.code == .cancelled {
-        } catch let e as SobaError where e.signedOut { if mine == turn, phase == .open { close(); problem = e.text } }
+        } catch let e as SobaError where e.signedOut { if mine == turn, phase == .open { expired(e) } }
         catch { if mine == turn, phase == .open { problem = Self.words(error) } }
     }
     /// The connection dropped right after a “send”? As soon as the sheet answers again, we look: is it still the same draft? If not, “send” comes out.
@@ -293,7 +329,7 @@ import SwiftUI
         let list = doubts, now = visit; doubts = []
         var out = false
         for d in list {
-            do { if try await soba.settle(d) { out = true } } catch { doubts.append(d) }
+            do { if try await soba.settle(d) { out = true } } catch { if now == visit { doubts.append(d) } }
         }
         guard now == visit else { return } // Signed out while we looked? Then this belongs to a page that is gone.
         if out { show(SobaError.changed.text, for: 8); await load(soba) }
@@ -378,7 +414,7 @@ import SwiftUI
         }
         remember()
         guard here else { return trouble == nil }
-        if let e = trouble as? SobaError, e.signedOut { close(); problem = e.text; return false }
+        if let e = trouble as? SobaError, e.signedOut { expired(e); return false }
         // Read the sheet once, after the last change in line. With bad net that can take long, so your words don't wait for it.
         if trouble == nil || (trouble as? SobaError)?.changed == true {
             if !busy { await load(c.soba) }

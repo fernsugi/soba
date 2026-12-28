@@ -44,7 +44,8 @@ final class StartTests: XCTestCase {
         let store = make("an old sign-in")
         let meanwhile = try await start(store)
         XCTAssertEqual(meanwhile, .open); XCTAssertEqual(store.phase, .welcome)
-        XCTAssertEqual(store.problem, SobaError.again); XCTAssertFalse(store.auth.signedIn)
+        XCTAssertTrue(store.problem.hasPrefix(SobaError.again)); XCTAssertTrue(store.problem.contains("aren’t saved yet"), "“Noodles?” is still in its box")
+        XCTAssertFalse(store.problem.contains("Noodles")); XCTAssertFalse(store.auth.signedIn)
     }
     @MainActor func testANewUserSeesTheSignInPageAtOnce() async throws {
         let store = make(nil)
