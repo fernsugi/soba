@@ -71,6 +71,7 @@ final class LanguageTests: XCTestCase {
         let languages = Set(lines.values.flatMap { ($0.localizations ?? [:]).keys }).subtracting(["en"])
         XCTAssertGreaterThan(lines.count, 190); XCTAssertTrue(languages.isSuperset(of: ["ko", "ja"]))
         XCTAssertEqual(Set(Bundle.main.infoDictionary?["CFBundleLocalizations"] as? [String] ?? []), languages.union(["en"]))
+        XCTAssertEqual(Set(Language.choices.map(\.0)), languages.union(["en"]), "every language is in the list under More")
         for l in languages {
             XCTAssertNotNil(Bundle.main.path(forResource: l, ofType: "lproj"), "no \(l) in the app")
             for (k, line) in lines {
@@ -79,6 +80,44 @@ final class LanguageTests: XCTestCase {
                 XCTAssertEqual(holes(v), holes(k), "\(l): “\(v)”")
             }
         }
+    }
+}
+
+/// The language you pick under More. The simulator itself speaks English here.
+final class PickedLanguageTests: XCTestCase {
+    override func setUp() { Language.shared.picked = nil } // Somebody may have picked one on this simulator.
+    override func tearDown() { Language.shared.picked = nil }
+
+    @MainActor func testEveryLanguageAndBack() {
+        let words = { [say("Sign out"), Soba.shown("Done"), say("\(3) things for you"), Store.days(2), Soba.short("2026-12-27 21:10 JST", today: "2026-12-28")] }
+        let english = words()
+        Language.shared.picked = "ja"; XCTAssertEqual(words(), ["ログアウト", "完了", "確認待ち 3件", "2日", "12月27日 21:10"])
+        Language.shared.picked = "ko"; XCTAssertEqual(words(), ["로그아웃", "완료", "확인할 일 3개", "2일", "12월 27일 21:10"])
+        Language.shared.picked = "en"; XCTAssertEqual(words(), english)
+        Language.shared.picked = nil; XCTAssertEqual(words(), english)
+    }
+    /// The phone remembers it. Something odd in the memory means “Automatic”.
+    func testItStays() {
+        let memory = UserDefaults(suiteName: "language-\(UUID().uuidString)")!
+        XCTAssertNil(Language(memory: memory).picked)
+        Language(memory: memory).picked = "ko"; XCTAssertEqual(Language(memory: memory).picked, "ko")
+        let back = Language(memory: memory); back.picked = "xx"; XCTAssertNil(back.picked); XCTAssertNil(Language(memory: memory).picked)
+        for odd in ["", "xx", "日本語", "JA"] { memory.set(odd, forKey: "language"); XCTAssertNil(Language(memory: memory).picked, odd) }
+    }
+    /// The page you look at changes by itself, and what the sheet says stays as it is.
+    @MainActor func testTheSheetKeepsItsWords() async throws {
+        let store = Store(info: [:], memory: UserDefaults(suiteName: "sheet-\(UUID().uuidString)")!)
+        await store.openDemo()
+        let before = store.data, first = try XCTUnwrap(store.data?.forYou.first)
+        store.words[first.code] = "half a sen"
+        var told = false
+        withObservationTracking { _ = say("Home") } onChange: { told = true }
+        Language.shared.picked = "ja"
+        XCTAssertTrue(told, "a page with Soba's words draws itself again")
+        await store.refresh()
+        XCTAssertEqual(store.data, before); XCTAssertEqual(store.words[first.code], "half a sen")
+        XCTAssertEqual(Soba.statuses, ["To do", "In progress", "Waiting", "Stuck", "Done"])
+        XCTAssertEqual(first.quick, store.data?.forYou.first?.quick)
     }
 }
 

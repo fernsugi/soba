@@ -319,7 +319,7 @@ struct MoodBowl: View {
 private struct StatusLine: View {
     @Environment(Store.self) private var store
     var body: some View {
-        let time = store.updated?.formatted(date: .omitted, time: .shortened) ?? ""
+        let time = store.updated?.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(Language.shared.locale ?? .autoupdatingCurrent)) ?? ""
         let off = store.data != nil && !store.problem.isEmpty
         HStack(spacing: 6) {
             Circle().fill(off || store.saving ? Theme.gold : Theme.word).frame(width: 7, height: 7).accessibilityHidden(true)

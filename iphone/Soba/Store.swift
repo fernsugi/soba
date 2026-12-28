@@ -267,7 +267,7 @@ import SwiftUI
     }
     func leave() async {
         let demo = isDemo
-        if !demo { memory.set(true, forKey: Self.leaving) }
+        if !demo { memory.set(true, forKey: Self.leaving); memory.synchronize() } // At once: the phone may stop the app any moment.
         away = true; defer { away = false } // A save that fails now leaves a note, because this page is gone.
         // Signing out means stop: a tap you can still undo doesn't go out. It loses no words, because its card is back next time.
         let stopped = stopWaiting() && !demo

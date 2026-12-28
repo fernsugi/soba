@@ -89,7 +89,7 @@ struct SobaError: LocalizedError, Equatable {
     /// What may stand in the sheet now, without a check.
     var doubt: Doubt?
     var errorDescription: String? { text }
-    static let changed = SobaError(text: say("Someone just updated this. Take another look, then try again."), changed: true)
+    static var changed: SobaError { SobaError(text: say("Someone just updated this. Take another look, then try again."), changed: true) }
     /// Google’s yes ends sometimes, in Testing even every seven days. Nothing is broken then, so the words are calm.
     static var again: String { say("Google asks for a new sign-in now and then. That’s normal. Your sheet is safe.") }
     static func unsure(signedOut: Bool = false) -> SobaError {
@@ -553,7 +553,7 @@ struct Soba {
         try await fill(item, item.cells.count - 1, text)
     }
 
-    static let noName = say("There’s no name on this draft yet, so it can’t be sent.")
+    static var noName: String { say("There’s no name on this draft yet, so it can’t be sent.") }
     /// “send”, “Send it!” or “ok, send” means the Send button. “Send it, but shorter” is a change.
     static func saysSend(_ text: String) -> Bool {
         let words = text.lowercased().split { !$0.isLetter }.map(String.init)

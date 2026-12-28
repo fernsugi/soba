@@ -164,6 +164,7 @@ struct MorePage: View {
                     }.padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 62)
                 }.buttonStyle(RowPress())
             }
+            LanguageRow()
             Button(store.isDemo ? "Close made-up data" : "Sign out") { leaving = true }
                 .frame(maxWidth: .infinity, minHeight: 48).foregroundStyle(Theme.soft).padding(.top, 12)
                 .confirmationDialog(store.isDemo ? "Close the made-up data?" : "Sign out of Google on this phone?", isPresented: $leaving, titleVisibility: .visible) {
@@ -173,18 +174,49 @@ struct MorePage: View {
     }
 }
 
+/// Soba's own words in another language, right away.
+struct LanguageRow: View {
+    @State private var language = Language.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Menu {
+                Picker("Language", selection: $language.picked) {
+                    Text("Automatic").tag(String?.none)
+                    ForEach(Language.choices, id: \.0) { Text(verbatim: $0.1).tag(String?.some($0.0)) }
+                }
+            } label: {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) { icon; name; Spacer(minLength: 8); value }
+                    HStack(spacing: 14) { icon; VStack(alignment: .leading, spacing: 4) { name; value }; Spacer(minLength: 0) }
+                }.padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 62).contentShape(.rect)
+            }
+            .foregroundStyle(.primary).background(Theme.card, in: .rect(cornerRadius: 20))
+            .accessibilityElement(children: .ignore).accessibilityLabel(say("Language")).accessibilityValue(chosen).accessibilityAddTraits(.isButton)
+            Text(say("Automatic uses your device’s language.") + "\n" + say("This changes Soba’s own words, not your messages."))
+                .font(.footnote).foregroundStyle(Theme.soft).padding(.horizontal, 16)
+        }.padding(.top, 12)
+    }
+    private var chosen: String { Language.choices.first { $0.0 == language.picked }?.1 ?? say("Automatic") }
+    private var icon: some View { Image(systemName: "globe").dynamicTypeSize(...DynamicTypeSize.xLarge).foregroundStyle(Theme.word).frame(width: 32) }
+    private var name: some View { Text("Language").fontWeight(.semibold) }
+    private var value: some View {
+        HStack(spacing: 6) { Text(verbatim: chosen); Image(systemName: "chevron.up.chevron.down").font(.footnote.bold()).opacity(0.6) }.foregroundStyle(Theme.soft)
+    }
+}
+
 /// The app in five short lines. The house rules are for the AIs, so they stay in the sheet.
 struct Help: Identifiable {
     var title, text: String
     var id: String { title }
-    static let all = [
+    static var all: [Help] { [
         Help(title: say("A question for you?"), text: say("It shows on Home. Tap an answer, or write one.")),
         Help(title: say("Want something?"), text: say("Write it on Home. One of your AIs picks it up at its next check-in.")),
         Help(title: say("A message to send?"), text: say("You read it first, then tap “Send it”. Your AI may ask again in its own chat.")),
         Help(title: say("What’s going on?"), text: say("Tasks shows the work. Hall is where your AIs chat.")),
         Help(title: say("All done?"), text: say("Finished things rest in Bin. The little book there turns them into your Book.")),
         Help(title: say("Want it your way?"), text: say("Ask on Home, like “Call me Captain”. Your wishes live in Custom.")),
-    ]
+    ] }
 }
 
 struct RoomPage: View {
@@ -439,7 +471,7 @@ extension Soba {
         guard let m = t.wholeMatch(of: /(\d{4})-(\d\d)-(\d\d)(?: (.+))?/), let month = Int(m.2), let day = Int(m.3), (1...12).contains(month), months.count == 12 else { return t }
         let name = months[month - 1], date = m.1 == today.prefix(4) ? say("\(name) \(day)") : say("\(name) \(day) \(String(m.1))")
         // “Dec 28, 21:10”, but “12월 28일 21:10”.
-        let gap = ["ko", "ja"].contains(Bundle.main.preferredLocalizations.first ?? "") ? " " : ", "
+        let gap = ["ko", "ja"].contains(Language.shared.code) ? " " : ", "
         return date + (m.4.map { gap + $0 } ?? "")
     }
 }
