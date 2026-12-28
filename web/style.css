@@ -50,12 +50,12 @@ h1.words, .words h1 { font-weight: 400; }
 .big { font-size: 1.294rem; font-weight: 700; line-height: 1.27; }
 
 /* The page around everything: as tall as what you can see, with one part that scrolls. */
-.app { position: absolute; inset: 0 0 auto; height: var(--tall, 100dvh); } /* Not fixed: Safari colors its own bars like a fixed box, and forgets to change them. */
+.app { position: absolute; inset: 0 0 auto; height: var(--tall, 100dvh); padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); } /* Not fixed: Safari colors its own bars like a fixed box, and forgets to change them. */
 .page { height: 100%; display: flex; flex-direction: column; }
 .column { width: 100%; max-width: 40rem; margin: 0 auto; }
 .header { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; max-width: 40rem; margin: 0 auto; padding: calc(10px + env(safe-area-inset-top)) 20px 10px; }
 .header > div:first-child:not(.menu) { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.header h1 { font-size: min(2rem, 9.07vw); font-weight: 700; line-height: 42px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.header h1 { font-size: min(2rem, 9.07vw, 12vh); font-weight: 700; line-height: max(42px, 1.15em); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header.over { justify-content: space-between; padding: calc(4px + env(safe-area-inset-top)) 16px 8px; }
 .status { display: flex; align-items: center; gap: 6px; font-size: .765rem; color: var(--soft); }
 .status::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--word); }
@@ -185,7 +185,8 @@ h1.words, .words h1 { font-weight: 400; }
   flex: 1; min-width: 0; height: 50px; max-height: min(11.3rem, 34dvh); padding: 12px 18px; border: 1px solid var(--line); border-radius: 25px; outline: 0; resize: none; background: var(--card); line-height: 1.4;
   &:focus { border-color: var(--word); box-shadow: 0 0 0 .5px var(--word); }
 }
-::placeholder { color: var(--soft); opacity: 1; font-size: min(1em, 34px); } /* Very big letters? The hint stops growing at twice the size, so the cards keep their room. */
+::placeholder { color: var(--soft); opacity: 1; font-size: min(1em, 34px); } /* Very big letters? The hint stops growing at twice the size, and the empty box, too. So the cards keep their room. */
+.talk textarea:placeholder-shown { font-size: min(1em, 34px); }
 .send { flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--fill); color: #fff; font-size: 16px; &:disabled { opacity: .35; } }
 .editing { display: flex; align-items: center; justify-content: space-between; margin-top: -8px; padding: 0 6px; > span { display: flex; align-items: center; gap: 6px; color: var(--word); font-size: .882rem; font-weight: 600; } }
 
@@ -264,8 +265,16 @@ nav.side {
   .plain:hover, .quit:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 
+/* A low page, like on a phone on its side. The title moves along with the words (see `LOW` in app.js), and “Back” floats on top of them. */
+@media not all and (min-height: 31.25em) {
+  .page { position: relative; }
+  .page > .over { position: absolute; z-index: 6; inset: 0 0 auto; pointer-events: none; > * { pointer-events: auto; } }
+  .page > .over ~ .scroll > .column { padding-top: 60px; }
+  .page > .over + .toasts .toast { top: 56px; }
+}
+
 /* Little windows. */
-dialog { width: min(calc(100% - 48px), 21rem); height: fit-content; max-height: calc(100% - 48px); margin: auto; align-content: start; padding: 22px; border: 0; border-radius: 28px; background: var(--card); color: inherit; overflow: auto; &[open] { display: grid; gap: 12px; } p { white-space: pre-wrap; overflow-wrap: anywhere; } }
+dialog { width: min(calc(100% - 48px - env(safe-area-inset-left) - env(safe-area-inset-right)), 21rem); height: fit-content; max-height: calc(100% - 48px); margin: auto; align-content: start; padding: 22px; border: 0; border-radius: 28px; background: var(--card); color: inherit; overflow: auto; &[open] { display: grid; gap: 12px; } p { white-space: pre-wrap; overflow-wrap: anywhere; } }
 dialog { box-shadow: 0 0 0 200vmax #00000059; } /* The dark around it. A ::backdrop is a fixed box too. */
 ::backdrop { display: none; }
 

@@ -168,7 +168,7 @@ test('the search in Bin knows the words you see, and the ones in the sheet', { s
 test('very big letters: the box you type in leaves room for the cards', { skip, concurrency: 3 }, async (all) => {
   await Promise.all(['en', 'ko', 'ja'].map((code) => all.test(code, async () => {
     const w = (s) => LISTS[code]?.[s] ?? s;
-    for (const [width, height] of [[320, 568], [390, 844]]) {
+    for (const [width, height] of [[320, 568], [390, 844], [568, 320], [667, 375]]) { // Also on its side.
       const p = await browser.page({ width, height, scale: 1 }), part = (what) => p.run((q) => document.querySelector(q).getBoundingClientRect().height / innerHeight, what);
       await p.go(`${address}/dev/pretend.html?test&lang=${code}`);
       await p.run(() => { document.documentElement.style.fontSize = '53px'; document.querySelector('#pretend').remove(); });
@@ -177,6 +177,13 @@ test('very big letters: the box you type in leaves room for the cards', { skip, 
       await p.tap(w('What do you need?')); await p.type('Many words. '.repeat(30));
       const box = await part('.talk textarea'); assert.ok(box < 0.35, `${width} × ${height}: a long request takes ${box.toFixed(2)} of the page`);
       assert.ok(await p.run(() => { const r = document.querySelector('.talk .send').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'you can still send it');
+      assert.deepEqual(await p.run(() => { // A long request that you didn't send yet: you can still read the cards.
+        document.activeElement.blur();
+        const big = document.querySelector('.focus .big'), area = document.querySelector('.scroll'), all = document.createRange(), title = getComputedStyle(document.querySelector('.header h1'));
+        big.scrollIntoView({ block: 'start' }); all.selectNodeContents(big);
+        const line = all.getClientRects()[0], room = area.getBoundingClientRect();
+        return { whole: line.top >= room.top - 1 && line.bottom <= room.bottom + 1, free: big.contains(document.elementFromPoint(line.left + 20, line.top + line.height / 2)), title: parseFloat(title.fontSize) <= parseFloat(title.lineHeight) };
+      }), { whole: true, free: true, title: true }, `${width} × ${height}: a whole line, nothing on top of it, and a title that isn’t cut off`);
       await p.close();
     }
   })));

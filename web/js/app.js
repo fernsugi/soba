@@ -11,6 +11,8 @@ const ROOMS = [['bros', say('The bros'), 'bros'], ['book', say('Book'), 'books']
 const SYMBOL = { In: 'ask', Out: 'answer', Draft: 'mail', Task: 'check' };
 /** On a computer the menu stays on the left. In a wide window the list and the one you read sit side by side. A phone on its side stays a phone. “em” counts letters, so with big letters the simpler page comes sooner. */
 const DESK = matchMedia('(min-width: 45em) and (min-height: 31.25em)'), WIDE = matchMedia('(min-width: 67.5em) and (min-height: 31.25em)');
+/** A low page, like on a phone on its side. */
+const LOW = matchMedia('not all and (min-height: 31.25em)');
 /** With a mouse there's a real keyboard, so Enter sends. */
 const MOUSE = matchMedia('(pointer: fine)');
 /** Soba in a few short lines. The house rules are for the AIs, so they stay in the sheet. */
@@ -481,8 +483,9 @@ export function start(store, root) {
   /** One part of the screen: what's on top, the part that scrolls, and a box at the bottom. */
   function pane(page, key, { as = 'main', look = way, top, free, note = true, named = !DESK.matches } = {}) {
     const keepScroll = (el) => { el.place = key; el.scrollTop = scrolls.get(key) ?? 0; };
-    return h(as, { class: `page ${look}`, key }, top, note === true && toast(free),
-      h('div', { class: 'scroll', key: 'scroll', born: keepScroll, ...(DESK.matches && { tabindex: 0, role: 'region', 'aria-label': page.title ?? page.name ?? say('The one you read') }) }, // Without a mouse the arrow keys move it.
+    const along = free && LOW.matches; // On a low page the title moves along with the words, so there's room to read.
+    return h(as, { class: `page ${look}`, key }, !along && top, note === true && toast(free && !along),
+      h('div', { class: 'scroll', key: 'scroll', born: keepScroll, ...(DESK.matches && { tabindex: 0, role: 'region', 'aria-label': page.title ?? page.name ?? say('The one you read') }) }, along && top, // Without a mouse the arrow keys move it.
          h('div', { class: 'column' }, named && page.name && store.data && h('h1', { class: 'name', tabindex: -1 }, page.name), store.data ? page.content() : loading())),
       note && paused(),
       page.bar && h('div', { class: 'bar', key: 'bar' }, h('div', { class: 'column' }, page.bar)));
@@ -614,7 +617,7 @@ export function start(store, root) {
   document.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse' && document.activeElement?.matches('.app textarea, .app input') && !e.target.closest('.talk, .search, button, a, input')) document.activeElement.blur(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu) { menu = false; update(); } });
   addEventListener('resize', () => root.querySelectorAll('.quick').forEach(fit));
-  for (const size of [DESK, WIDE]) size.addEventListener('change', update);
+  for (const size of [DESK, WIDE, LOW]) size.addEventListener('change', update);
 
   // The page is as tall as what you can see, so the box to type in sits right above the keyboard.
   const view = window.visualViewport;

@@ -131,6 +131,25 @@ test('Back goes back, also with the browser’s own button, and keeps your place
   await p.until(() => document.querySelector('.scroll').scrollTop === 500);
   assert.equal(await p.run(() => location.search + location.hash), '', 'no words from the sheet in the address');
 });
+test('a phone on its side: the title moves along with the words, and Back stays on top of them', { skip }, async () => {
+  const p = await browser.page({ width: 844, height: 390, scale: 1 }), box = (what) => p.run((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }, what);
+  const down = (y) => p.run((to) => { document.querySelector('.scroll').scrollTop = to; return document.querySelector('.scroll').scrollTop; }, y);
+  await p.tell('Emulation.setSafeAreaInsetsOverride', { insets: { left: 59, right: 59, bottom: 21 } }); // The camera sits on the left now.
+  await p.go(`${address}/dev/pretend.html?test`); await p.run(() => { document.documentElement.style.fontSize = '34px'; document.querySelector('#pretend').remove(); });
+  await p.tap('Just look around'); await p.wait(700);
+  const [left, top, right] = await box('.header h1'); assert.ok(left >= 59 && right <= 785 && top >= 0, `the title starts at ${left}, next to the camera`);
+  for (const part of ['.focus', '.field']) { const [from, , to] = await box(part); assert.ok(from >= 59 && to <= 785, `${part} goes from ${from} to ${to}`); }
+  await p.tap('What do you need?'); await p.type('Half a request');
+  assert.equal(await down(200), 200); assert.ok((await box('.header h1'))[3] < 0, 'the title made room'); assert.equal((await box('.field'))[3] <= 390, true, 'the box to type in stays');
+  await p.run(() => { document.activeElement.blur(); document.querySelector('.focus .open').click(); }); await p.wait(700);
+  assert.ok((await box('.scroll .top'))[1] >= (await box('[aria-label=Back]'))[3], 'nothing starts under Back');
+  await down(120); await p.tap('More choices'); await p.wait(50);
+  for (const words of await texts(p, '.choices button')) assert.ok(await p.spot(words, '.choices'), words);
+  await p.key('Escape'); await p.tap('Back'); await p.until(() => document.querySelector('.scroll').scrollTop === 200); // The same spot.
+  await p.size(390, 844); await p.until(() => document.querySelector('.page > .header')); // Up again: the title stays on top, and your words are still there.
+  assert.equal(await typed(p), 'Half a request'); assert.deepEqual(p.errors, []);
+  await p.close();
+});
 test('“How Soba works” ends with the way to the page with more answers', { skip }, async () => {
   const p = await demo();
   await p.tap('More', '.tabs'); await p.tap('How Soba works'); await p.spot('More questions?');
