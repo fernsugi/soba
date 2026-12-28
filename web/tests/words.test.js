@@ -1,4 +1,4 @@
-// Soba speaks English today, and is ready for more. These checks make sure that every sentence can be translated, that nothing breaks without a translation, and that long or unusual words fit.
+// Soba speaks English, Korean and Japanese, and is ready for more. These checks make sure that every sentence can be translated, that nothing breaks without a translation, and that long or unusual words fit.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -6,11 +6,15 @@ import { madeUp } from '../dev/pretend-words.js';
 import { collect, written } from '../dev/words.mjs';
 import { DemoSheet } from '../js/demo.js';
 import { invite } from '../js/invite.js';
-import { language, LANGUAGES, pick, say, speak } from '../js/words.js';
+import { KINDS, when } from '../js/sheet.js';
+import { days, language, LANGUAGES, pick, say, speak } from '../js/words.js';
 import { address, browser, sheet, skip, tell } from './kitchen.mjs';
 
 const holes = (s) => (s.match(/\{\w+\}/g) ?? []).sort().join();
-const LISTS = readdirSync(new URL('../lang', import.meta.url)).filter((f) => f.endsWith('.json') && f !== 'en.json').map((f) => f.slice(0, -5));
+/** Emojis, line breaks, and the spaces that keep two words together. */
+const signs = (s) => (s.match(/\p{Extended_Pictographic}\uFE0F?|[\n\u00A0]/gu) ?? []).join('');
+/** Every list we have, by its code. */
+const LISTS = Object.fromEntries(readdirSync(new URL('../lang', import.meta.url)).filter((f) => f.endsWith('.json') && f !== 'en.json').map((f) => [f.slice(0, -5), JSON.parse(readFileSync(new URL(`../lang/${f}`, import.meta.url), 'utf8'))]));
 
 test('lang/en.json has every sentence of Soba', () => {
   const { sentences, odd } = collect(), list = written();
@@ -19,14 +23,46 @@ test('lang/en.json has every sentence of Soba', () => {
   assert.ok(Object.entries(list).every(([a, b]) => a === b));
 });
 test('every language: known sentences only, and the same things in curly brackets', () => {
-  assert.deepEqual([...LANGUAGES].sort(), LISTS.sort(), 'LANGUAGES in js/words.js and the files in lang/ belong together');
-  for (const code of LISTS) {
-    const list = JSON.parse(readFileSync(new URL(`../lang/${code}.json`, import.meta.url), 'utf8'));
+  assert.deepEqual([...LANGUAGES].sort(), Object.keys(LISTS).sort(), 'LANGUAGES in js/words.js and the files in lang/ belong together');
+  for (const [code, list] of Object.entries(LISTS)) {
     for (const [english, mine] of Object.entries(list)) {
       assert.ok(Object.hasOwn(written(), english), `${code}: Soba doesn’t say “${english}” any more`);
-      if (mine.trim()) assert.equal(holes(mine), holes(english), `${code}: the curly brackets in “${mine}”`);
+      if (!mine.trim()) continue;
+      assert.equal(holes(mine), holes(english), `${code}: the curly brackets in “${mine}”`);
+      assert.equal(signs(mine), signs(english), `${code}: the emojis and line breaks in “${mine}”`);
+    }
+    assert.equal(new Set(KINDS.map((kind) => list[kind] || kind)).size, KINDS.length, `${code}: every button in Bin needs its own name`);
+  }
+});
+test('Korean and Japanese have every sentence, in their own letters', () => {
+  const NAMES = /\b(My Soba|Soba|Google Sheets API|Google|AI|Claude|ChatGPT|Excel|Freezer|OK)(?![a-z])/gi;
+  for (const [code, letter] of [['ko', /\p{Script=Hangul}/u], ['ja', /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u]]) {
+    assert.deepEqual(Object.keys(LISTS[code]), Object.keys(written()), code);
+    for (const mine of Object.values(LISTS[code])) {
+      assert.doesNotMatch(mine.replace(/\{\w+\}/g, '').replace(NAMES, ''), /[a-z]/i, `${code}: English in “${mine}”`);
+      assert.ok(letter.test(mine) || mine === 'OK', `${code}: “${mine}”`);
     }
   }
+  // Some small Korean words change with the sound before them, and Soba can't hear how a name ends. So they never stand right after one.
+  for (const mine of Object.values(LISTS.ko)) assert.doesNotMatch(mine, /\}[”’]?(이|가|은|는|을|를|과|와|로|으로|라고|이라고)(?!\p{L})/u);
+});
+test('days and dates in Korean and Japanese', async () => {
+  for (const [code, ...right] of [['ko', '3일', '21:10', '12월 6일 21:10', '2025년 12월 26일'], ['ja', '3日', '21:10', '12月6日 21:10', '2025年12月26日']]) {
+    await speak([code], [code], async () => LISTS[code]);
+    assert.deepEqual([days(3), ...['2026-12-27 21:10 JST', '2026-12-06 21:10 JST', '2025-12-26'].map((t) => when(t, '2026-12-27'))], right);
+  }
+  await speak([], []);
+});
+test('the invitation is in English, and asks your AI to write in your language', async () => {
+  const english = invite('my link');
+  assert.doesNotMatch(english, /Write to me in/);
+  for (const [code, name] of [['ko', 'Korean'], ['ja', 'Japanese']]) {
+    await speak([code], [code], async () => LISTS[code]);
+    const lines = invite('my link').split('\n'), more = lines.findIndex((l) => l.startsWith(`- Write to me in ${name}, here and in every tab. Only Soba’s own words in the sheet stay in English`));
+    assert.ok(more > lines.indexOf('Always:') && more < lines.findIndex((l) => l.startsWith('- If you set a timer')), 'one of the rules that go into a timer, too');
+    assert.equal(lines.toSpliced(more, 1).join('\n'), english);
+  }
+  await speak([], []);
 });
 test('a missing or empty translation shows in English, and your own words are never changed', async () => {
   assert.equal(say('Hello'), 'Hello');
@@ -44,7 +80,7 @@ test('your browser’s first language that Soba speaks wins', () => {
 });
 
 /** What sticks out of its box, what is cut off, and what makes the page scroll sideways. One line may end with “…”, but only where it's meant to. */
-const wrong = () => {
+const wrong = (sheet, real) => {
   const out = [], shown = (e) => e.innerText.replace(/\s+/g, ' ').slice(0, 45), walk = document.createTreeWalker(document.querySelector('#soba'), NodeFilter.SHOW_TEXT), words = document.createRange();
   while (walk.nextNode()) {
     const e = walk.currentNode.parentElement, box = (e.closest('button, .button, .tag, .card, .toast, .door, dialog, .page, .side') ?? document.querySelector('#soba')).getBoundingClientRect();
@@ -58,19 +94,23 @@ const wrong = () => {
   for (const b of document.querySelectorAll('#soba button, #soba .button')) if (b.clientWidth && !b.closest('.tabs') && (b.scrollWidth > b.clientWidth + 5 || b.scrollHeight > b.clientHeight + 2)) out.push(`cut off: ${shown(b)}`);
   for (const b of document.querySelectorAll('.button, .plain, .choices button, .tabs button, .side > button, .chips button, .row')) if (b.clientHeight && b.clientHeight < 40) out.push(`too small to tap: ${shown(b)}`);
   for (const part of [document.scrollingElement, ...document.querySelectorAll('.scroll, .side, .start-page, dialog')]) if (part.scrollWidth > part.clientWidth + 1) out.push(`scrolls sideways: ${part.className || part.localName}`);
+  // Made-up words may be too long for a title. Real ones have to fit.
+  if (real) for (const e of document.querySelectorAll('.header h1, .name, .name-tag, nav.side .title')) if (e.scrollWidth > e.clientWidth) out.push(`the title is too long: ${shown(e)}`);
   if (innerWidth !== screen.width && screen.width < 700) out.push(`the page is ${innerWidth} wide on a phone of ${screen.width}`);
   return [...new Set(out)];
 };
 // The biggest letters of an iPhone make Soba's words 53 points tall. 720 × 450 is a computer window at 200%.
 const SIZES = [[320, 568, 17, true], [375, 812, 17, true], [375, 812, 34, true], [390, 844, 53, true], [844, 390, 17, true], [720, 450, 16, false], [860, 760, 16, false], [1440, 900, 16, false]];
 const NOTE = 'A long note from Google. '.repeat(6).trim();
-/** Everything in the made-up sheet as one long line, and the words you give a new AI: those stay in English. */
+/** Everything in the made-up sheet as one long line, and the words you give a new AI: those stay in English. The made-up language calls itself German, so the AI is asked to write in German. */
+await speak(['de'], ['de'], async () => ({ Home: 'Daheim' }));
 const SHEET = [...Object.values(new DemoSheet().tabs).flat(2), invite('x'), NOTE].join(' ').replace(/\s+/g, ' ');
+await speak([], []);
 const MOMENT = 60, SCHIFF = 'Donaudampfschifffahrtsgesellschaft', NOTICE = 'Benachrichtigungseinstellungen';
-/** Opens Soba in a made-up language and goes from page to page. Everything that looks wrong comes back in one list. */
+/** Opens Soba in a real or a made-up language and goes from page to page. Everything that looks wrong comes back in one list. */
 async function walk([width, height, size, phone], kind, steps, look = wrong) {
-  const p = await browser.page({ width, height, scale: 1, phone }), w = madeUp[kind], found = [];
-  await p.go(`${address}/dev/pretend.html?test&words=${kind}`);
+  const real = LISTS[kind], p = await browser.page({ width, height, scale: 1, phone }), w = real ? (s) => real[s] : madeUp[kind], found = [];
+  await p.go(`${address}/dev/pretend.html?test&${real ? 'lang' : 'words'}=${kind}`);
   await p.run((s) => { document.documentElement.style.fontSize = `${s}px`; document.querySelector('#pretend').remove(); }, size);
   const back = async () => { if (await p.run((t) => !!document.querySelector(`.page [aria-label="${CSS.escape(t)}"]`), w('Back'))) { await p.tap(w('Back')); await p.wait(MOMENT); } };
   const menu = async (name) => {
@@ -81,7 +121,7 @@ async function walk([width, height, size, phone], kind, steps, look = wrong) {
   };
   for (const [name, step] of steps) {
     await step(p, w, menu); await p.wait(MOMENT);
-    found.push(...(await p.run(look, SHEET)).map((x) => `${name}: ${x}`));
+    found.push(...(await p.run(look, SHEET, !!real)).map((x) => `${name}: ${x}`));
   }
   found.push(...p.errors); await p.close();
   return found;
@@ -93,11 +133,21 @@ const PAGES = [['start', () => {}], ['Home', async (p, w) => { await p.tap(w('Ju
   ['invite', async (p, w, menu) => { await menu('The bros'); await p.tap(w('Invite an AI')); }],
   ['closing the made-up data', async (p, w, menu) => { await menu('Custom'); await p.wait(MOMENT); if (await p.run(() => !!document.querySelector('.tabs'))) { await p.tap(w('Back')); await p.wait(MOMENT); } await p.tap(w('Close made-up data')); }],
   ['a long note', async (p, w) => { await p.tap(w('Cancel')); await p.run(() => store.say('A long note from Google. '.repeat(6).trim(), 30)); }]];
-for (const kind of ['long', 'signs']) {
-  test(`every page with ${kind === 'long' ? 'long words' : 'signs and no spaces'}`, { skip, concurrency: 4 }, async (all) => {
-    await Promise.all(SIZES.filter((s, i) => kind === 'long' || i % 2 === 1).map((s) => all.test(`${s[0]} × ${s[1]}, letters ${s[2]}`, async () => assert.deepEqual(await walk(s, kind, PAGES), []))));
+for (const [kind, name] of [['long', 'with long words'], ['signs', 'with signs and no spaces'], ['ko', 'in Korean'], ['ja', 'in Japanese']]) {
+  test(`every page ${name}`, { skip, concurrency: 4 }, async (all) => {
+    await Promise.all(SIZES.filter((s, i) => kind === 'long' || (LISTS[kind] ? [0, 1, 3, 7].includes(i) : i % 2 === 1)).map((s) => all.test(`${s[0]} × ${s[1]}, letters ${s[2]}`, async () => assert.deepEqual(await walk(s, kind, PAGES), []))));
   });
 }
+test('Soba takes the language of your browser, and only its own words end their lines in that way', { skip }, async () => {
+  for (const [wanted, code, look, breaks] of [['ko-KR,ko', 'ko', '그냥 둘러보기', 'keep-all'], ['ja-JP,ja', 'ja', 'ちょっと見てみる', 'auto-phrase'], ['fr-FR,fr', 'en', 'Just look around', 'normal']]) {
+    const p = await browser.page();
+    await p.tell('Emulation.setUserAgentOverride', { userAgent: await p.run(() => navigator.userAgent), acceptLanguage: wanted });
+    await p.go(`${address}/`); await p.tap(look); await p.until(() => document.querySelector('.focus .words'));
+    const [page, ...found] = await p.run(() => [document.documentElement.lang, ...['.tag', '.lines .state', '.focus .words', '.focus .big', '.lines .title'].map((x) => getComputedStyle(document.querySelector(x)).wordBreak)]);
+    assert.deepEqual([page, ...found], [code, breaks, breaks, 'normal', 'normal', 'normal']);
+    assert.deepEqual(p.errors, []); await p.close();
+  }
+});
 
 /** In this made-up language every sentence of Soba stands between ⟦ and ⟧. Words without them have to come from the sheet, or somebody forgot say('…'). */
 const forgotten = (sheet) => {

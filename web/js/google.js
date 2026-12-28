@@ -1,7 +1,7 @@
 // Google sign-in, picking one sheet, and talking to Google Sheets.
 // There is no server of ours. The page talks straight to Google, with a key that lives only while the page is open.
 import { a1, area, SobaError } from './sheet.js';
-import { say } from './words.js';
+import { language, say } from './words.js';
 
 /** The light kind of access: only the one sheet you pick, nothing else in your Drive. */
 export const SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -151,10 +151,11 @@ export class Google {
     return new Promise((ok) => {
       // Google only hides its window, with the key still in there. So it leaves the page right away.
       const done = (id) => { ok(id); setTimeout(() => win.dispose(), 0); };
-      const win = new picker.PickerBuilder().setAppId(this.project).setDeveloperKey(this.apiKey).setOAuthToken(this.#key).setTitle(say('Pick your Soba'))
+      const builder = new picker.PickerBuilder().setAppId(this.project).setDeveloperKey(this.apiKey).setOAuthToken(this.#key).setTitle(say('Pick your Soba'))
         .addView(new picker.DocsView(picker.ViewId.SPREADSHEETS).setMode(picker.DocsViewMode.LIST))
-        .setCallback((d) => { if (d.action === picker.Action.PICKED) done(d.docs[0].id); if (d.action === picker.Action.CANCEL) done(null); })
-        .build();
+        .setCallback((d) => { if (d.action === picker.Action.PICKED) done(d.docs[0].id); if (d.action === picker.Action.CANCEL) done(null); });
+      if (language !== 'en') builder.setLocale(language); // In your language, like the page around it.
+      const win = builder.build();
       win.setVisible(true);
     });
   }

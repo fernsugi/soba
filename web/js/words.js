@@ -2,7 +2,7 @@
 // Want to add your language? docs/add-your-language.md shows how. The words in your sheet are never touched.
 
 /** The languages with a list in lang/, by their short code, like 'ko' or 'pt-BR'. English is always there. */
-export const LANGUAGES = [];
+export const LANGUAGES = ['ja', 'ko'];
 
 /** What the page speaks right now. */
 export let language = 'en';
@@ -14,8 +14,8 @@ export function say(english, values = {}) {
   // All in one go, so a “{name}” in your own words stays as it is.
   return (typeof mine === 'string' && mine.trim() ? mine : english).replace(/\{(\w+)\}/g, (all, name) => (Object.hasOwn(values, name) ? String(values[name]) : all));
 }
-/** 3 is “3 days” in English and “3 Tage” in German. */
-export const days = (n) => new Intl.NumberFormat(language, { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(n);
+/** 3 is “3 days” in English, “3일” in Korean and “3日” in Japanese. Some browsers put a space into the last one, and nobody writes it like that. */
+export const days = (n) => new Intl.NumberFormat(language, { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(n).replace(/\s(?=日)/, '');
 
 /** The first language you want that has a list. “ko-KR” finds “ko”. Chinese has two ways to write: Taiwan, Hong Kong and Macau read “zh-Hant”, everyone else “zh-Hans”. */
 export function pick(wanted, ready = LANGUAGES) {

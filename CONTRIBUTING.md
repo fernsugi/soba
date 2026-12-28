@@ -31,4 +31,4 @@ A person looks at every change before it goes in. Did an AI help you? Great, our
 
 ## Speak another language? 🌍
 
-Yes, please! Today Soba speaks only English, but all its words are ready in one list. [Add your language](docs/add-your-language.md) shows how, step by step. You don’t need to write code for it.
+Yes, please! In the browser, Soba speaks English, Korean and Japanese, and all its words are in one list. [Add your language](docs/add-your-language.md) shows how, step by step. You don’t need to write code for it.

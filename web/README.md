@@ -77,7 +77,9 @@ Google also asks for a page with your privacy words. Ours is `privacy.html`. Rea
 - “Make my Book” is the small book at the top of Bin. It only writes one wish in Out. Your AIs do the work, and nothing gets deleted.
 - An answer button never says things like “send” or “delete”. Only a draft has “Send it”: it needs a name, and you have five seconds to undo. On a computer you can look at another tab, and the five seconds go on. On a phone, leaving Soba saves right away, because the page may never wake up again. A small line under “Send it” says so before you tap. Signing out stops a tap you could still undo, in every tab, and a note without your words tells you. Typing “send” in a draft’s box does the same. No word list is perfect, so your AIs have a rule too: a tap is never a yes for a big step.
 - On a computer, Enter sends and Shift + Enter makes a new line. On a phone, Enter always makes a new line.
-- Soba shows the language your browser asks for, if there is a list for it. Today there is only English. Words that people and AIs write in the sheet are never translated, and Arabic or Hebrew starts on the right.
+- Soba speaks English, Korean and Japanese. It takes the one your browser asks for, so there’s nothing to set. An AI wrote the Korean and Japanese words. Does one sound odd? Please [tell us](https://github.com/fernsugi/soba/issues), one line is enough.
+- Your page speaks Korean or Japanese? Then the invitation asks your AI to write to you in that language, too. The invitation itself, [Your privacy](privacy.html) and the words in a fresh sheet are in English for now.
+- Words that people and AIs write in the sheet are never translated, and Arabic or Hebrew starts on the right.
 - It works in Safari 17.2, Chrome 120 and Firefox 125, or newer.
 
 ## What’s where 🗺️

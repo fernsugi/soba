@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Google, GoogleSheets, makeSheet, oops, SCOPE, values } from '../js/google.js';
 import { SobaError } from '../js/sheet.js';
+import { speak } from '../js/words.js';
 
 const say = (code, message, status = 'X', reason = '', saving = false) => oops(code, { error: { code, message, status, details: reason ? [{ reason }] : [] } }, saving);
 const older = (message, reason, status, saving = false) => oops(403, { error: { code: 403, message, status, errors: [{ message, domain: 'usageLimits', reason }] } }, saving);
@@ -117,15 +118,16 @@ test('signing out forgets the key here, and leaves Soba on your other devices al
   assert.ok(who && !g.who); assert.equal(ended, 0);
   await assert.rejects(sheet.read([{ tab: 'In' }]), (e) => e.signedOut);
 });
-test('Google’s file window leaves the page, with a sheet or without one', async (t) => {
-  const old = globalThis.google, answers = [{ action: 'loaded' }, { action: 'picked', docs: [{ id: 'one' }] }, { action: 'cancel' }]; let gone = 0;
-  class PickerBuilder { setAppId() { return this; } setDeveloperKey() { return this; } setOAuthToken() { return this; } setTitle() { return this; } addView() { return this; } setCallback(f) { this.tell = f; return this; }
+test('Google’s file window speaks your language, and leaves the page, with a sheet or without one', async (t) => {
+  const old = globalThis.google, answers = [{ action: 'loaded' }, { action: 'picked', docs: [{ id: 'one' }] }, { action: 'cancel' }, { action: 'cancel' }], languages = []; let gone = 0;
+  class PickerBuilder { setAppId() { return this; } setDeveloperKey() { return this; } setOAuthToken() { return this; } setTitle() { return this; } setLocale(code) { languages.push(code); return this; } addView() { return this; } setCallback(f) { this.tell = f; return this; }
     build() { return { setVisible: () => { do this.tell(answers[0]); while (answers.shift().action === 'loaded'); }, dispose: () => { gone += 1; } }; } }
   globalThis.google = { picker: { PickerBuilder, DocsView: class { setMode() { return this; } }, ViewId: {}, DocsViewMode: {}, Action: { PICKED: 'picked', CANCEL: 'cancel' } } };
   t.after(() => { globalThis.google = old; });
   const picked = [await new Google({}).pick(), await new Google({}).pick()];
+  await speak(['ko'], ['ko'], async () => ({ Home: '홈' })); picked.push(await new Google({}).pick()); await speak([], []);
   await new Promise((ok) => setTimeout(ok, 5));
-  assert.deepEqual([picked, gone], [['one', null], 2]);
+  assert.deepEqual([picked, gone, languages], [['one', null, null], 3, ['ko']]);
 });
 test('Google isn’t used until it’s set up, and asks for one light kind of access', async () => {
   assert.equal(new Google({}).ready, false);

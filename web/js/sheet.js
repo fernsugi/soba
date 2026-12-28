@@ -68,7 +68,7 @@ export function when(text, today = stamp().slice(0, 10)) {
   if (t.startsWith(today)) return t.slice(today.length).trim();
   const m = /^(\d{4})-(\d\d)-(\d\d)(?: (.+))?$/.exec(t), month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m?.[2]) - 1];
   if (!month) return t;
-  if (language !== 'en') return new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', ...(m[1] !== today.slice(0, 4) && { year: 'numeric' }) }).format(new Date(m[1], m[2] - 1, m[3])) + (m[4] ? `, ${m[4]}` : '');
+  if (language !== 'en') return new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', ...(m[1] !== today.slice(0, 4) && { year: 'numeric' }) }).format(new Date(m[1], m[2] - 1, m[3])) + (m[4] ? ` ${m[4]}` : ''); // “12월 26일 21:10”
   return `${month} ${Number(m[3])}${m[1] === today.slice(0, 4) ? '' : ` ${m[1]}`}${m[4] ? `, ${m[4]}` : ''}`;
 }
 

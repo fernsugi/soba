@@ -23,6 +23,7 @@ The newest things come first.
 
 **Better in the browser**
 
+- Soba speaks Korean and Japanese now. 안녕하세요! こんにちは！ It takes the language of your phone or computer by itself. An AI wrote the words, so if one sounds odd, please [tell us](https://github.com/fernsugi/soba/issues).
 - Do you use a screen reader? Now it says “Home, 3 things for you”, not only “3 Home”. And every little window has a name.
 
 **New house rules for your AIs**

@@ -3,7 +3,7 @@ import { bowl, face, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
 import { around, filled, FULL, has, hint, KINDS, NO_NAME, PRIORITIES, saysSend, short, STATUSES, shown as label, voices, when } from './sheet.js';
-import { days, say } from './words.js';
+import { days, language, say } from './words.js';
 
 const TABS = [['home', say('Home')], ['hall', say('Hall')], ['tasks', say('Tasks')], ['more', say('More')]];
 /** What's behind “More”: its place, its name and its picture. On a computer they're in the menu on the left. */
@@ -467,7 +467,7 @@ export function start(store, root) {
   const mood = () => (store.problem ? 'asleep' : (store.data?.needs ?? 1) === 0 ? 'resting' : 'happy');
   /** Always exactly one line, whatever happens. */
   function status() {
-    const time = store.updated?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) ?? '', off = !!store.problem;
+    const time = store.updated?.toLocaleTimeString(language === 'en' ? [] : language, { hour: 'numeric', minute: '2-digit' }) ?? '', off = !!store.problem;
     const words = store.isDemo ? say('Made-up data') : !store.data ? (off ? say('Not open now') : say('Opening the sheet')) : store.paused ? say('Paused, from {time}', { time }) : store.saving ? say('Saving…') : off ? say('Offline, from {time}', { time }) : say('Up to date, {time}', { time });
     return h('p', { class: off || store.saving ? 'status gold' : 'status' }, words);
   }
