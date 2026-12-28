@@ -1,11 +1,7 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Are these words yours?" : {},
-    "Yes, keep them" : {},
-    "No, throw them away" : {},
-    "Some words weren’t saved before this new sign-in. Soba only shows them if they’re yours." : {},
-    "Some words aren’t saved yet. Soba asks you about them after you sign in." : {},
+    "Some words weren’t saved. After you sign in, please look if it’s all there." : {},
     "5 seconds to undo, if you stay in Soba." : {},
     "\nShow less" : {},
     "\nShow more" : {},

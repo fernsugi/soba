@@ -26,7 +26,6 @@ final class StartTests: XCTestCase {
         let meanwhile = store.phase
         XCTAssertNil(store.data)
         await job.value
-        XCTAssertEqual(store.words["ask"], "Noodles?")
         return meanwhile
     }
 
@@ -36,7 +35,7 @@ final class StartTests: XCTestCase {
             let store = make("an old sign-in")
             let meanwhile = try await start(store)
             XCTAssertEqual(meanwhile, .open); XCTAssertEqual(store.phase, .open)
-            XCTAssertTrue(store.problem.filled); XCTAssertTrue(store.auth.signedIn)
+            XCTAssertTrue(store.problem.filled); XCTAssertTrue(store.auth.signedIn); XCTAssertEqual(store.words["ask"], "Noodles?")
         }
     }
     @MainActor func testOnlyAnEndedSignInShowsTheSignInPage() async throws {
@@ -44,8 +43,8 @@ final class StartTests: XCTestCase {
         let store = make("an old sign-in")
         let meanwhile = try await start(store)
         XCTAssertEqual(meanwhile, .open); XCTAssertEqual(store.phase, .welcome)
-        XCTAssertTrue(store.problem.hasPrefix(SobaError.again)); XCTAssertTrue(store.problem.contains("aren’t saved yet"), "“Noodles?” is still in its box")
-        XCTAssertFalse(store.problem.contains("Noodles")); XCTAssertFalse(store.auth.signedIn)
+        XCTAssertTrue(store.problem.hasPrefix(SobaError.again)); XCTAssertTrue(store.problem.contains("weren’t saved"))
+        XCTAssertNil(store.words["ask"]); XCTAssertFalse(store.problem.contains("Noodles")); XCTAssertFalse(store.auth.signedIn)
     }
     @MainActor func testANewUserSeesTheSignInPageAtOnce() async throws {
         let store = make(nil)

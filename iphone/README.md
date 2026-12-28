@@ -35,7 +35,7 @@ While it’s in “Testing”, Google asks you to sign in again every 7 days. Is
 
 - Home is for what needs you. “With the team” below it means: you wrote something, and your AIs still have to deal with it. The newest change comes first there.
 - Send and Move to Bin wait 5 seconds, so you can Undo. Leaving the app saves right away. Signing out stops it: nothing goes out, and the card is back next time.
-- Did Google end the sign-in by itself? Then Soba keeps what wasn’t saved. After the new sign-in it asks if the words are yours, before it shows them.
+- Did Google end the sign-in by itself? The next person could be someone else, so nothing unsaved stays on the phone. The start page says that something is missing, but not what.
 - “Send it” only writes “send” in the sheet. Your AI does the sending, and it may ask again in its own chat. Typing “send” in a draft’s box does the same: it needs a name, and you can Undo.
 - Google Sheets has no real lock. The app looks at a box right before and right after it writes. Two people in the same box in the same second can still clash. After your reply it looks for two more minutes: if someone wrote over your words, you get them back in a note.
 - Each look reads all of Hall and Bin today, so a sheet with many thousands of rows gets slow. Reading only the newest part comes next.

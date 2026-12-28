@@ -64,14 +64,11 @@ import SwiftUI
     /// What was on its way when the app stopped, so a lost Send never goes unnoticed.
     let memory: UserDefaults
     private static let unsent = "unsent"
-    /// Google doesn't tell Soba which account it is, and Soba doesn't ask for more than your sheet. So after a new sign-in it asks if old words are yours, before it shows any.
-    private(set) var asksWhose = false
-    @ObservationIgnored private var whose: CheckedContinuation<Bool, Never>?
-    private static let askFirst = "askFirst"
     private var hiding: Task<Void, Never>?
     private var away = false
-    /// You signed out yourself. Until your sheet opens again, no words go back into a box or into a note, so the next person never sees them.
+    /// You're signed out. Until a sheet opens again, no words go back into a box or into a note, so the next person never sees them.
     @ObservationIgnored private var left = false
+    @ObservationIgnored private var missing = say("Some words weren’t saved. After you sign in, please look if it’s all there.")
     /// Your real words, kept safe while you look at the made-up data.
     private var realWords: [String: String] = [:]
     var undoTime: Duration = .seconds(5)
@@ -101,7 +98,10 @@ import SwiftUI
             return
         }
         #endif
-        if auth.ready, auth.signedIn { await openReal() } else if phase == .starting { phase = .welcome }
+        if auth.ready, auth.signedIn { await openReal() } else if phase == .starting {
+            phase = .welcome
+            if memory.string(forKey: Self.unsent) != nil { forget(); tellMissing() }
+        }
     }
     func open(_ backend: Backend) async {
         soba = Soba(backend: backend, onlyNewest: onlyNewest); doubts = []
@@ -129,11 +129,7 @@ import SwiftUI
     }
     private func lose(_ c: Change) {
         guard !c.demo else { return }
-        if left { // Only that something is missing, never what.
-            let words = say("You signed out before everything was saved. Next time, please look if it’s all there.")
-            if phase == .welcome { problem = words } else { show(words, for: 8) }
-            return
-        }
+        if left { tellMissing(); return }
         lostOnes.append(c.text)
         noteLost()
     }
@@ -219,7 +215,7 @@ import SwiftUI
     private func openReal() async {
         isDemo = false
         Keychain.allowLooks()
-        await begin(GoogleSheets(sheetID: sheetID, auth: auth))
+        await open(GoogleSheets(sheetID: sheetID, auth: auth))
         if phase == .open, data != nil { Bell.shared.clear(); await Bell.shared.ask() }
     }
 
@@ -229,7 +225,7 @@ import SwiftUI
         signingIn = true; problem = ""
         defer { signingIn = false }
         _ = await line?.value // An old save ends first, so it never goes out with the new sign-in.
-        newSignIn() // Before Google is asked, so closing the app halfway never skips the question.
+        forget() // Whatever is left could be someone else's.
         do {
             if let google { try await google() } else { try await auth.signIn() }
             await openReal()
@@ -237,29 +233,24 @@ import SwiftUI
         catch is CancellationError {}
         catch { problem = Self.words(error) }
     }
-    /// Is something left from before? It could be someone else's.
-    func newSignIn() {
-        if unsaved || memory.string(forKey: Self.unsent) != nil { memory.set(true, forKey: Self.askFirst) }
-    }
-    private var unsaved: Bool { !lostOnes.isEmpty || words.values.contains(where: \.filled) }
-    /// Opens your sheet. The question about old words comes first, also when the app was closed before you answered.
-    func begin(_ backend: Backend) async {
-        if memory.bool(forKey: Self.askFirst), whose == nil {
-            notice = nil; asksWhose = true
-            let yes = await withCheckedContinuation { whose = $0 }
-            if !yes { words = [:]; versions = [:]; lostOnes = []; memory.removeObject(forKey: Self.unsent) }
-            memory.removeObject(forKey: Self.askFirst)
-        }
-        await open(backend)
-    }
-    func theyAreMine(_ yes: Bool) {
-        asksWhose = false
-        whose?.resume(returning: yes); whose = nil
-    }
-    /// Google wants a new sign-in. The page of someone who is signed out shows no words.
+    /// Google wants a new sign-in. The next person could be someone else, and Soba can't know. So nothing you wrote stays on the phone.
     private func expired(_ e: SobaError) {
-        close(); notice = nil
-        problem = e.text + (unsaved ? "\n\n" + say("Some words aren’t saved yet. Soba asks you about them after you sign in.") : "")
+        let stopped = stopWaiting() // It never goes out with someone else's sign-in.
+        let unsaved = stopped || !lostOnes.isEmpty || changes.contains { !$0.demo } || words.values.contains(where: \.filled)
+        close(); forget()
+        missing = say("Some words weren’t saved. After you sign in, please look if it’s all there.")
+        problem = e.text; if unsaved { tellMissing() }
+    }
+    /// Your words are gone from every box and note, and from the phone's memory.
+    private func forget() {
+        left = true; noteWaits = false; notice = nil
+        lostOnes = []; sent = []; doubts = []; words = [:]; realWords = [:]; versions = [:]
+        remember()
+    }
+    /// Only says that something is missing, never what.
+    private func tellMissing() {
+        guard phase == .welcome else { show(missing, for: 8); return }
+        if !problem.contains(missing) { problem = [problem, missing].filter(\.filled).joined(separator: "\n\n") }
     }
     func leave() async {
         let demo = isDemo
@@ -270,12 +261,13 @@ import SwiftUI
         if phase == .open { close() } else { problem = "" }
         if stopped { problem = say("You signed out, so your last tap stopped. Its card is back on Home next time.") }
         guard !demo else { return }
-        left = true; lostOnes = []; notice = nil; remember(); memory.removeObject(forKey: Self.askFirst)
+        forget()
+        missing = say("You signed out before everything was saved. Next time, please look if it’s all there.")
         signingIn = true; defer { signingIn = false } // A new sign-in waits until the old one is really gone.
         _ = await line?.value
-        await auth.signOut(); words = [:]; realWords = [:]; versions = [:]; forgetSeen(); Bell.shared.stop()
+        await auth.signOut(); forget(); forgetSeen(); Bell.shared.stop()
     }
-    /// Words you were typing stay, so a new Google sign-in never loses them.
+    /// Back to the start page.
     private func close() {
         if isDemo { words = realWords; realWords = [:] }
         visit += 1; saving = false

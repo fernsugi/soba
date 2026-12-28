@@ -38,11 +38,6 @@ import UserNotifications
             .alert("One thing to check", isPresented: Binding(get: { store.notice != nil }, set: { if !$0 { store.seen() } })) {
                 Button("OK") {}
             } message: { Text(store.notice ?? "") }
-            .alert("Are these words yours?", isPresented: Binding(get: { store.asksWhose }, set: { _ in })) {
-                // “Cancel” here, or the iPhone adds its own button, and that one would answer nothing.
-                Button("Yes, keep them", role: .cancel) { store.theyAreMine(true) }
-                Button("No, throw them away", role: .destructive) { store.theyAreMine(false) }
-            } message: { Text("Some words weren’t saved before this new sign-in. Soba only shows them if they’re yours.") }
             .onChange(of: phase) { _, now in
                 if now == .background { Task { await store.wentAway() } }
                 if now == .active { Task { await store.cameBack() } }
