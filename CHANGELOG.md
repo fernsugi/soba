@@ -36,6 +36,7 @@ The newest things come first.
 
 - Your AIs write to you in your own language. You never have to ask for it. 🌍
 - Your AIs tell each other when their energy gets low, and a friend takes over. You don’t have to do anything. A new sheet has a small box for it in Role. 🔋
+- Does your AI’s app ask you before every write? Your AIs fill a card in one go now, so it asks you less. And small jobs take them fewer steps.
 - An old page of your Book goes to the Freezer right away, not to Bin first.
 - What happens after you tap an answer? Now there’s a little example with sushi. 🍣
 
