@@ -30,6 +30,7 @@ import UserNotifications
                 }
             }
             .environment(store)
+            .transformEnvironment(\.locale) { if let picked = Language.shared.locale { $0 = picked } }
             .fontDesign(.rounded)
             .task {
                 Bell.shared.tapped = { store.homeCalls += 1 }
