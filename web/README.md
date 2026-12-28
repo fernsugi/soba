@@ -76,7 +76,7 @@ Google also asks for a page with your privacy words. Ours is `privacy.html`. Rea
 - “Make my Book” is the small book at the top of Bin. It only writes one wish in Out. Your AIs do the work, and nothing gets deleted.
 - An answer button never says things like “send” or “delete”. Only a draft has “Send it”: it needs a name, and you have five seconds to undo. On a computer you can look at another tab, and the five seconds go on. On a phone, leaving Soba saves right away, because the page may never wake up again. A small line under “Send it” says so before you tap. Signing out stops a tap you could still undo, in every tab, and a note without your words tells you. Typing “send” in a draft’s box does the same. No word list is perfect, so your AIs have a rule too: a tap is never a yes for a big step.
 - On a computer, Enter sends and Shift + Enter makes a new line. On a phone, Enter always makes a new line.
-- Soba speaks English, Korean and Japanese. It takes the one your browser asks for. Want another one? Pick it at “Language”, under More, or on the left side on a computer. It changes right away, and this browser remembers it. Your sheet and your messages stay as they are. An AI wrote the Korean and Japanese words. Does one sound odd? Please [tell us](https://github.com/fernsugi/soba/issues), one line is enough.
+- Soba speaks English, Korean and Japanese. It takes the one your browser asks for. Want another one? Tap the small globe at the bottom of More. On a computer it’s at the bottom left. It changes right away, and this browser remembers it. Your sheet and your messages stay as they are. An AI wrote the Korean and Japanese words. Does one sound odd? Please [tell us](https://github.com/fernsugi/soba/issues), one line is enough.
 - Your page speaks Korean or Japanese? Then the invitation asks your AI to write to you in that language, too. The invitation itself, [Your privacy](privacy.html) and the words in a fresh sheet are in English for now.
 - Words that people and AIs write in the sheet are never translated, and Arabic or Hebrew starts on the right.
 - It works in Safari 17.2, Chrome 120 and Firefox 125, or newer.
@@ -97,7 +97,7 @@ Google also asks for a page with your privacy words. Ours is `privacy.html`. Rea
 - [x] “Start new” with the real Google, on an iPhone.
 - [x] Signing in and picking the sheet in one Google window, with the real Google, on a Mac. Google’s other way, a list inside our page, got stuck there: some browsers hide Google’s cookies in it, like Brave and Safari.
 - [ ] Coming back after one day.
-- [ ] The button “Language” on a real phone.
+- [ ] The small globe on a real phone.
 - [ ] Safari and Firefox on a computer, and an Android phone, with the real Google.
 - [x] What Chrome tells a screen reader: every button has a name, every page has one big title, and the words are easy to read, in light and dark.
 - [ ] Listening to it with a real screen reader, like VoiceOver.

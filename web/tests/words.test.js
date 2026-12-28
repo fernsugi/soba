@@ -259,10 +259,10 @@ test('More switches language in place and remembers it on this browser', { skip 
     await p.tap('ちょっと見てみる'); await p.wait(700); await p.tap('その他', '.tabs');
     await p.until(() => document.querySelector('.language select'));
     assert.equal(await p.run(() => document.querySelector('.language select').value), 'auto');
-    const edges = () => p.run(() => [...document.querySelectorAll('.language > span:first-child, .under')].map((e) => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(r.getBoundingClientRect().left); }));
-    const first = await edges(); assert.equal(first[0], first[1], 'the small line begins right under the name');
+    const globe = () => p.run(() => { const [g, out, line, arrow] = ['.language', '.quit', '.lastline', '.row .icon.end'].map((q) => document.querySelector(q).getBoundingClientRect()), pic = document.querySelector('.language .icon').getBoundingClientRect(), x = (r) => r.left + r.width / 2, y = (r) => r.top + r.height / 2; return { at: [x(g), y(g)].map(Math.round), line: Math.abs(y(g) - y(out)) < 1, thumb: g.width >= 44 && g.height >= 44, middle: Math.abs(x(out) - x(line)) < 1, arrows: Math.abs(pic.right - arrow.right) < 1 }; });
+    const first = await globe(), { at, ...looks } = first; assert.deepEqual(looks, { line: true, thumb: true, middle: true, arrows: true }, 'a small globe on the last line, right under the arrows. “Sign out” stays in the middle');
     await p.tap('Sobaの使い方'); await p.wait(650); await p.tap('戻る'); await p.wait(650);
-    assert.deepEqual(await edges(), first, 'also when you come back from another page');
+    assert.deepEqual(await globe(), first, 'also when you come back from another page');
     for (const [value, lang, label] of [['en', 'en', 'Language'], ['ja', 'ja', '言語'], ['ko', 'ko', '언어'], ['auto', 'ja', '言語']]) {
       await p.run((v) => {
         const el = document.querySelector('.language select');
