@@ -321,6 +321,7 @@ import SwiftUI
         let list = doubts, now = visit; doubts = []
         var out = false
         for d in list {
+            guard now == visit else { return }
             do { if try await soba.settle(d) { out = true } } catch { if now == visit { doubts.append(d) } }
         }
         guard now == visit else { return } // Signed out while we looked? Then this belongs to a page that is gone.

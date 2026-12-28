@@ -90,13 +90,15 @@ extension Store {
     }
     /// The words for the note, or nil when nothing is new.
     func look(_ backend: Backend) async -> String? {
+        let mine = auth.current
         do {
             let marks = try await Soba(backend: backend).load().forYou.map(\.mark)
+            guard mine === auth.current else { return nil } // Someone signed out while Soba was looking.
             let before = Set(memory.stringArray(forKey: Self.known) ?? [])
             memory.set(marks, forKey: Self.known)
             guard !before.isSuperset(of: marks) else { return nil }
             return marks.count == 1 ? say("1 thing for you 🍜") : say("\(marks.count) things for you 🍜")
-        } catch let e as SobaError where e.signedOut && !auth.signedIn { return say("Please sign in again, so I can keep looking 🍜") }
+        } catch let e as SobaError where e.signedOut && !auth.signedIn && mine === auth.current { return say("Please sign in again, so I can keep looking 🍜") }
         catch { return nil }
     }
 }

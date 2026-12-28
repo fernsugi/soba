@@ -53,6 +53,146 @@ final class StartTests: XCTestCase {
     }
 }
 
+/// Two people, one phone. Late work from Miso never gets Taro's sign-in, and a late answer for Miso never changes it.
+final class TwoPeopleTests: XCTestCase {
+    private var before: String?
+    override func setUp() { before = Keychain.read(); TwoGoogles.reset(); XCTAssertTrue(URLProtocol.registerClass(TwoGoogles.self)); Keychain.save("miso") }
+    override func tearDown() { URLProtocol.unregisterClass(TwoGoogles.self); Keychain.save(before) }
+    private let area = Area(tab: "Out", row: 3, col: 3, rows: 1, cols: 1)
+    private func sheet(_ auth: GoogleAuth) -> GoogleSheets { GoogleSheets(sheetID: "test", auth: auth) }
+    private func signedOut<T>(_ job: Task<T, Error>) async -> Bool { do { _ = try await job.value; return false } catch { return (error as? SobaError)?.signedOut == true } }
+
+    func testALateRenewalNeverReachesTheNextPerson() async throws {
+        for no in [false, true] { // Google renews Miso's sign-in, or says that it's over. Both come late.
+            Keychain.save("miso"); TwoGoogles.reset(); TwoGoogles.slow = ["miso": 0.4]; TwoGoogles.ended = no ? ["miso"] : []
+            let auth = GoogleAuth(clientID: "test.apps.googleusercontent.com"), miso = sheet(auth), area = area
+            let late = Task { try await miso.read([area]) }
+            try await Task.sleep(for: .milliseconds(100))
+            await auth.signOut(); XCTAssertNil(Keychain.read())
+            try await auth.finish(["code": "taro"])
+            let taro = sheet(auth)
+            _ = try await taro.read([area]) // Miso's answer is still on its way here.
+            let stopped = await signedOut(late); XCTAssertTrue(stopped)
+            try await Task.sleep(for: .milliseconds(500))
+            _ = try await taro.read([area]); try await taro.write(area, [["Noodles"]])
+            XCTAssertEqual(TwoGoogles.used, ["taro", "taro", "taro"]); XCTAssertEqual(Keychain.read(), "taro")
+        }
+    }
+    /// Taro needs a new access, too, while Miso's is still on its way. Each one waits only for their own.
+    func testTwoRenewalsAtOnce() async throws {
+        TwoGoogles.slow = ["miso": 0.4]; TwoGoogles.short = true
+        let auth = GoogleAuth(clientID: "test.apps.googleusercontent.com"), miso = sheet(auth), area = area
+        let late = Task { try await miso.read([area]) }
+        try await Task.sleep(for: .milliseconds(100))
+        await auth.signOut(); try await auth.finish(["code": "taro"])
+        _ = try await sheet(auth).read([area])
+        let stopped = await signedOut(late); XCTAssertTrue(stopped)
+        XCTAssertEqual(TwoGoogles.used, ["taro"]); XCTAssertEqual(Keychain.read(), "taro")
+    }
+    /// The phone woke Soba for a look, and Miso signs out in the middle of it. Nothing rings, and nothing is remembered.
+    @MainActor func testALateLookStaysQuiet() async throws {
+        let memory = UserDefaults(suiteName: "look-\(UUID().uuidString)")!
+        let store = Store(info: ["GoogleClientID": "test.apps.googleusercontent.com", "SheetID": "test"], memory: memory)
+        TwoGoogles.slow = ["sheet": 0.3]; TwoGoogles.full = true
+        let miso = sheet(store.auth), late = Task { await store.look(miso) }
+        try await Task.sleep(for: .milliseconds(100)); XCTAssertEqual(TwoGoogles.used, ["miso"])
+        await store.auth.signOut(); store.forgetSeen()
+        let words = await late.value
+        XCTAssertNil(words); XCTAssertNil(memory.object(forKey: "known"))
+        // The same look with nobody leaving does remember. So this test really looks.
+        await store.auth.signOut(); try await store.auth.finish(["code": "taro"])
+        _ = await store.look(sheet(store.auth)); XCTAssertNotNil(memory.object(forKey: "known"))
+    }
+    func testOldWorkNeverUsesTheNextSignIn() async throws {
+        let auth = GoogleAuth(clientID: "test.apps.googleusercontent.com"), miso = sheet(auth), area = area
+        _ = try await miso.read([area])
+        // This one is on its way when Miso signs out. Google says 401, so the app would ask for a new sign-in and try again.
+        TwoGoogles.slow = ["sheet": 0.3]; TwoGoogles.refused = ["miso"]
+        let late = Task { try await miso.write(area, [["Miso's words"]]) }
+        try await Task.sleep(for: .milliseconds(100))
+        await auth.signOut(); try await auth.finish(["code": "taro"])
+        let first = await signedOut(late); XCTAssertTrue(first)
+        // And this one only begins now.
+        let next = Task { try await miso.write(area, [["Miso's words"]]) }
+        let second = await signedOut(next); XCTAssertTrue(second)
+        XCTAssertEqual(TwoGoogles.used, ["miso", "miso"], "nothing of Miso's went out as Taro")
+    }
+    /// Google ended the sign-in, so nobody tapped “Sign out”. The next sign-in turns the page all the same.
+    func testANewSignInEndsTheOldOne() async throws {
+        let auth = GoogleAuth(clientID: "test.apps.googleusercontent.com"), miso = sheet(auth), area = area
+        try await auth.finish(["code": "taro"])
+        let late = Task { try await miso.read([area]) }
+        let stopped = await signedOut(late); XCTAssertTrue(stopped); XCTAssertEqual(TwoGoogles.used, []); XCTAssertEqual(Keychain.read(), "taro")
+        // Google gives no lasting sign-in for the next one? Then Taro's doesn't stay for them either.
+        TwoGoogles.forgetful = true
+        do { try await auth.finish(["code": "yuzu"]); XCTFail("nothing to keep") } catch {}
+        XCTAssertNil(Keychain.read())
+        let now = sheet(auth), empty = Task { try await now.read([area]) }
+        let out = await signedOut(empty); XCTAssertTrue(out)
+    }
+    /// The same through the whole app: a slow start as Miso, sign out, and Taro signs in.
+    @MainActor func testTheWholeAppKeepsThemApart() async throws {
+        TwoGoogles.slow = ["miso": 0.4]
+        let store = Store(info: ["GoogleClientID": "test.apps.googleusercontent.com", "SheetID": "test"], memory: UserDefaults(suiteName: "two-\(UUID().uuidString)")!)
+        let start = Task { await store.start() }
+        try await Task.sleep(for: .milliseconds(100)); XCTAssertEqual(store.phase, .open)
+        await store.leave(); XCTAssertEqual(store.phase, .welcome)
+        await store.signIn { try await store.auth.finish(["code": "taro"]) }
+        await start.value; try await Task.sleep(for: .milliseconds(500)); await store.refresh()
+        XCTAssertEqual(store.phase, .open, "Miso's late answer doesn't close Taro's page")
+        XCTAssertEqual(Set(TwoGoogles.used), ["taro"]); XCTAssertEqual(Keychain.read(), "taro")
+    }
+}
+
+/// Stands in for Google, for more than one person. Nothing goes out to the real one.
+private final class TwoGoogles: URLProtocol {
+    private static let lock = NSLock()
+    /// Whose access each look at the sheet came with.
+    nonisolated(unsafe) private static var names: [String] = []
+    static var used: [String] { lock.withLock { names } }
+    nonisolated(unsafe) static var slow: [String: Double] = [:]
+    nonisolated(unsafe) static var ended: Set<String> = []
+    nonisolated(unsafe) static var refused: Set<String> = []
+    nonisolated(unsafe) static var forgetful = false
+    /// Google's access is over right away, so every look needs a new one.
+    nonisolated(unsafe) static var short = false
+    /// An empty box for everything the app asked for, so a whole look works. Not for a whole start: then the app would ask if it may send notes, and nobody taps in a test.
+    nonisolated(unsafe) static var full = false
+    static func reset() { lock.withLock { names = [] }; slow = [:]; ended = []; refused = []; forgetful = false; short = false; full = false }
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host()?.hasSuffix("googleapis.com") == true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    private var words: String {
+        guard let s = request.httpBodyStream else { return String(decoding: request.httpBody ?? Data(), as: UTF8.self) }
+        s.open(); defer { s.close() }
+        var bytes = [UInt8](repeating: 0, count: 4096); let n = s.read(&bytes, maxLength: bytes.count)
+        return String(decoding: bytes.prefix(max(0, n)), as: UTF8.self)
+    }
+    override func startLoading() {
+        var code = 200, body = "{}", wait = 0.0
+        if request.url?.host() == "oauth2.googleapis.com" {
+            let who = words.split(separator: "&").first { $0.hasPrefix("code=") || $0.hasPrefix("refresh_token=") }?.split(separator: "=").last.map(String.init) ?? "nobody"
+            wait = Self.slow[who] ?? 0
+            if Self.ended.contains(who) { code = 400; body = #"{"error": "invalid_grant"}"# }
+            else { body = #"{"access_token": "\#(who)", "expires_in": \#(Self.short ? 0 : 3600)\#(Self.forgetful ? "" : #", "refresh_token": "\#(who)""#)}"# }
+        } else {
+            let who = request.value(forHTTPHeaderField: "Authorization")?.replacingOccurrences(of: "Bearer ", with: "") ?? "nobody"
+            Self.lock.withLock { Self.names.append(who) }
+            wait = Self.slow["sheet"] ?? 0
+            if Self.refused.contains(who) { code = 401 }
+            if Self.full {
+                let boxes = request.url?.query()?.components(separatedBy: "ranges=").count ?? 1
+                body = #"{"valueRanges": [\#(Array(repeating: "{}", count: boxes - 1).joined(separator: ","))]}"#
+            }
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + wait) { [self, code, body] in
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(body.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+}
+
 /// Stands in for Google, and takes its time. 0 means no net. Nothing goes out to the real one.
 private final class SlowGoogle: URLProtocol {
     nonisolated(unsafe) static var answer = (0, "")

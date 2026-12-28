@@ -1,12 +1,16 @@
 import AuthenticationServices
 import CryptoKit
 import Foundation
+import os
 import Security
 
 /// Talks to the Google Sheets API with the signed-in person's own access.
 struct GoogleSheets: Backend {
     let sheetID: String
     let auth: GoogleAuth
+    /// The sign-in this page was opened with. Late work from here never uses another one.
+    private let mine: SignIn
+    init(sheetID: String, auth: GoogleAuth) { self.sheetID = sheetID; self.auth = auth; mine = auth.current }
     private var base: String { "https://sheets.googleapis.com/v4/spreadsheets/\(sheetID)/values" }
 
     func read(_ areas: [Area]) async throws -> [Grid] {
@@ -46,10 +50,11 @@ struct GoogleSheets: Backend {
             var r = URLRequest(url: URL(string: url)!, timeoutInterval: 25)
             r.httpMethod = method
             r.httpBody = body
-            r.setValue("Bearer \(try await auth.token(fresh: attempt == 1))", forHTTPHeaderField: "Authorization")
+            r.setValue("Bearer \(try await auth.token(for: mine, fresh: attempt == 1))", forHTTPHeaderField: "Authorization")
             if body != nil { r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
             let (data, response) = try await URLSession.shared.data(for: r)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if method == "GET" { try auth.check(mine) } // Read for someone who has left? Then nobody gets to see it.
             if code == 200 { return data }
             if code == 401, attempt == 0 { continue }
             throw SobaError(text: Self.words(code), signedOut: code == 401, maybeSaved: method != "GET" && code >= 500, noTab: method == "GET" && code == 400)
@@ -67,12 +72,25 @@ struct GoogleSheets: Backend {
     }
 }
 
+/// One person's visit, from sign-in to sign-out. It holds nothing: it only tells two visits apart.
+final class SignIn: Sendable {}
+
 /// Google sign-in in Apple's own secure browser window. No password ever reaches the app.
 actor GoogleAuth {
     static let scope = "https://www.googleapis.com/auth/spreadsheets"
     let clientID: String
     private var access: (token: String, until: Date)?
     private var renewing: Task<String, Error>?
+    private let visit = OSAllocatedUnfairLock(initialState: SignIn())
+    nonisolated var current: SignIn { visit.withLock { $0 } }
+    /// From here on, everything that began before is over: it gets no access, and a late answer from Google changes nothing.
+    private func turnThePage() {
+        visit.withLock { $0 = SignIn() }
+        access = nil; renewing?.cancel(); renewing = nil
+    }
+    nonisolated func check(_ mine: SignIn) throws {
+        guard mine === current else { throw SobaError(text: SobaError.again, signedOut: true) }
+    }
 
     init(clientID: String) { self.clientID = clientID }
 
@@ -81,6 +99,7 @@ actor GoogleAuth {
     nonisolated var signedIn: Bool { Keychain.read() != nil }
 
     @MainActor func signIn() async throws {
+        await turnThePage()
         let verifier = Self.random(48), state = Self.random(24)
         let redirect = "\(scheme):/oauth2redirect"
         var c = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
@@ -92,30 +111,49 @@ actor GoogleAuth {
         let items = URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ n: String) -> String? { items.first { $0.name == n }?.value }
         guard value("state") == state, let code = value("code") else { throw SobaError(text: say("Google sign-in didn’t finish. Please try again.")) }
-        try await exchange(["code": code, "code_verifier": verifier, "redirect_uri": redirect, "grant_type": "authorization_code"])
+        try await finish(["code": code, "code_verifier": verifier, "redirect_uri": redirect, "grant_type": "authorization_code"])
+    }
+    /// The new person is in. Their access, their place in the Keychain and their visit all begin in the same step.
+    func finish(_ fields: [String: String]) async throws {
+        let mine = current
+        let reply = try await ask(fields, for: mine)
+        turnThePage()
+        // Without a sign-in to keep, the one from before must not stay either.
+        guard Keychain.save(reply.refresh_token), reply.refresh_token != nil else { Keychain.save(nil); throw SobaError(text: say("This phone couldn’t save the sign-in.")) }
+        keep(reply)
     }
 
-    func token(fresh: Bool) async throws -> String {
+    func token(for mine: SignIn, fresh: Bool) async throws -> String {
+        try check(mine)
         if !fresh, let access, access.until > Date() { return access.token }
-        if let renewing { return try await renewing.value }
-        guard let refresh = Keychain.read() else { throw SobaError(text: say("Please sign in."), signedOut: true) }
-        let job = Task { () throws -> String in
-            try await self.exchange(["refresh_token": refresh, "grant_type": "refresh_token"])
-            return self.access?.token ?? ""
+        let job: Task<String, Error>
+        if let renewing { job = renewing } else {
+            guard let refresh = Keychain.read() else { throw SobaError(text: say("Please sign in."), signedOut: true) }
+            job = Task { try await self.renew(refresh, for: mine) }
+            renewing = job
         }
-        renewing = job
-        defer { renewing = nil }
-        return try await job.value
+        defer { if mine === current, renewing == job { renewing = nil } }
+        let answer = await job.result
+        try check(mine) // Someone signed out while Google was thinking.
+        return try answer.get()
+    }
+    private func renew(_ refresh: String, for mine: SignIn) async throws -> String {
+        let reply = try await ask(["refresh_token": refresh, "grant_type": "refresh_token"], for: mine)
+        if let new = reply.refresh_token, !Keychain.save(new) { throw SobaError(text: say("This phone couldn’t save the sign-in.")) }
+        keep(reply)
+        return reply.access_token
     }
 
     /// Forgets the sign-in on this phone only. Google's “revoke” would end it for every phone and browser that uses Soba, so it isn't used here. (Tofu found that.)
-    func signOut() async {
+    func signOut() {
+        turnThePage()
         Keychain.save(nil)
-        access = nil
     }
 
-    private func exchange(_ fields: [String: String]) async throws {
-        struct Reply: Decodable { var access_token: String; var expires_in: Double; var refresh_token: String?; var scope: String? }
+    private struct Reply: Decodable { var access_token: String; var expires_in: Double; var refresh_token: String?; var scope: String? }
+    private func keep(_ reply: Reply) { access = (reply.access_token, Date().addingTimeInterval(reply.expires_in - 60)) }
+    /// Asks Google. After the answer, nothing is written down for a visit that is over.
+    private func ask(_ fields: [String: String], for mine: SignIn) async throws -> Reply {
         struct Problem: Decodable { var error: String }
         var r = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!, timeoutInterval: 25)
         r.httpMethod = "POST"
@@ -123,6 +161,7 @@ actor GoogleAuth {
         r.httpBody = Data(fields.merging(["client_id": clientID]) { a, _ in a }
             .map { "\($0.key)=\(GoogleSheets.escape($0.value))" }.joined(separator: "&").utf8)
         let (data, response) = try await URLSession.shared.data(for: r)
+        try check(mine)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             let expired = (try? JSONDecoder().decode(Problem.self, from: data))?.error == "invalid_grant"
             if expired { Keychain.save(nil); access = nil }
@@ -132,8 +171,7 @@ actor GoogleAuth {
         if let scope = reply.scope, !scope.split(separator: " ").contains(Substring(Self.scope)) {
             throw SobaError(text: say("Please tick the Google Sheets box when you sign in."), signedOut: true)
         }
-        if let refresh = reply.refresh_token, !Keychain.save(refresh) { throw SobaError(text: say("This phone couldn’t save the sign-in.")) }
-        access = (reply.access_token, Date().addingTimeInterval(reply.expires_in - 60))
+        return reply
     }
 
     static func random(_ count: Int) -> String {
