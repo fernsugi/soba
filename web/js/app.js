@@ -353,7 +353,7 @@ export function start(store, root) {
       quiet(say('Your team does it your way. Want to change something? Just ask on Home.')),
     ] : h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('Plain noodles so far!')), h('p', { class: 'soft' }, say('Want Soba your way? Just ask on Home, like “Call me Captain” or “Short answers, please”.')))) };
     const q = (finds.bin ?? '').trim(), n = shown.bin ?? 40, all = store.data?.bin ?? [], kinds = KINDS.filter((k) => all.some((b) => b.kind === k)), kind = kinds.includes(finds.kind) ? finds.kind : null;
-    const list = all.filter((b) => (!kind || b.kind === kind) && (!q || has(b.words, q))).reverse();
+    const list = all.filter((b) => (!kind || b.kind === kind) && (!q || b.matches(q))).reverse();
     const chip = (k) => h('button', { type: 'button', key: k ?? '', 'aria-pressed': String(k === kind), onclick: () => { finds.kind = k; shown.bin = 40; update(); } }, h('span', {}, k ?? say('All')));
     // Small and out of the way. It only asks your AIs, and it says first what happens.
     const make = all.length > 0 && [store.data?.bookOnItsWay ? say('Your Book is on its way') : say('Make my Book'), 'newbook', () => { dialog = 'book'; update(); }];

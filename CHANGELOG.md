@@ -10,7 +10,7 @@ The newest things come first.
 - Signing out in one tab now closes the others right away, also when the internet is slow or Google’s window is still open there. None of your words stay on the screen.
 - Tapped “Send it”, and signed out before the five seconds were over? Then it stops, and you get a note. On a phone, leaving Soba tells your team right away. Now a small line says so before you tap.
 - Words that someone else on this computer didn’t send yet wait for them. And a note about words that may not be saved shows up only in its own sheet.
-- Very big letters? Now you can always reach “Undo”.
+- Very big letters? Now you can always reach “Undo”, and the box you type in leaves room for your cards.
 - You tapped “Send it” and look at another tab on your computer? The five seconds to undo go on.
 - Did the rows in Out move? Then Soba stops before your words land in the wrong box, and says how to put them back.
 - Hall or Bin gets very long? Soba offers to make your Book 📖, and your AIs move the old rows then. The app itself never moves or deletes old rows.

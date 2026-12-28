@@ -31,7 +31,9 @@ const letters = new Intl.Segmenter();
 export const split = (s) => Array.from(letters.segment(s), (x) => x.segment);
 /** A short number for some words. So a place or a person can be remembered without the words themselves. */
 export const number = (words) => { let n = 5381; for (const c of words) n = (Math.imul(n, 33) ^ c.codePointAt(0)) >>> 0; return n.toString(36); };
-export const has = (s, words) => s.toLocaleLowerCase().includes(words.toLocaleLowerCase());
+/** “Ｓｏｂａ” in wide letters is “soba”, too. */
+const plain = (s) => s.normalize('NFKC').toLocaleLowerCase();
+export const has = (s, words) => plain(s).includes(plain(words));
 
 /** The first part of a long text, or null when it's short enough already. */
 export function short(text, size, lines) {
@@ -322,8 +324,10 @@ export class Binned {
   get title() {
     return this.item?.title ?? (this.text.replaceAll(' | ', '\n').split('\n').find((l) => l.trim().includes(' ')) ?? this.text).trim();
   }
-  /** All the words inside, without our own labels. So “reply” doesn't find every single row. */
-  get words() { return this.item ? this.item.cells.filter(filled).join('\n') : this.text; }
+  /** All the words inside, without our own labels. So “reply” doesn't find every single row. A task's “High” and “Done” are in your language, like on its page. */
+  get words() { return this.item ? this.item.cells.map((c) => (this.item.tab === 'Task' ? shown(c) : c)).filter(filled).join('\n') : this.text; }
+  /** For the search. The words you see find it, and so do the ones in the sheet: “완료”, and “Done”. */
+  matches(words) { return has(this.words, words) || (!!this.item && this.item.cells.some((c) => has(c, words))); }
 }
 
 /** Everything the page shows. */

@@ -152,6 +152,36 @@ test('Soba takes the language of your browser, and only its own words end their 
   }
 });
 
+test('the search in Bin knows the words you see, and the ones in the sheet', { skip }, async () => {
+  for (const [code, high, done] of [['ko', '높음', '완료'], ['ja', '高', '完了']]) {
+    const w = (s) => LISTS[code][s], p = await browser.page(), titles = () => p.run(() => [...document.querySelectorAll('.page .rows .title')].map((e) => e.innerText.trim()));
+    assert.deepEqual([w('High'), w('Done')], [high, done]);
+    await p.go(`${address}/dev/pretend.html?test&lang=${code}`); await p.tap(w('Just look around')); await p.wait(700);
+    await p.tap(w('More'), '.tabs'); await p.tap(w('Bin')); await p.tap(w('Search'));
+    for (const words of [done, 'done', 'Ｄｏｎｅ', 'Buy the big pot']) { // The third one is typed with wide letters, like on a Japanese keyboard.
+      await p.type(words); await p.gone('Demo wish 20'); assert.deepEqual(await titles(), ['Buy the big pot'], `${code}: ${words}`);
+      await p.tap(w('Clear')); await p.sees('Demo wish 20');
+    }
+    assert.deepEqual(p.errors, []); await p.close();
+  }
+});
+test('very big letters: the box you type in leaves room for the cards', { skip, concurrency: 3 }, async (all) => {
+  await Promise.all(['en', 'ko', 'ja'].map((code) => all.test(code, async () => {
+    const w = (s) => LISTS[code]?.[s] ?? s;
+    for (const [width, height] of [[320, 568], [390, 844]]) {
+      const p = await browser.page({ width, height, scale: 1 }), part = (what) => p.run((q) => document.querySelector(q).getBoundingClientRect().height / innerHeight, what);
+      await p.go(`${address}/dev/pretend.html?test&lang=${code}`);
+      await p.run(() => { document.documentElement.style.fontSize = '53px'; document.querySelector('#pretend').remove(); });
+      await p.tap(w('Just look around')); await p.wait(700);
+      const cards = await part('.page .scroll'); assert.ok(cards > 0.3, `${width} × ${height}: only ${cards.toFixed(2)} of the page is left for the cards`);
+      await p.tap(w('What do you need?')); await p.type('Many words. '.repeat(30));
+      const box = await part('.talk textarea'); assert.ok(box < 0.35, `${width} × ${height}: a long request takes ${box.toFixed(2)} of the page`);
+      assert.ok(await p.run(() => { const r = document.querySelector('.talk .send').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'you can still send it');
+      await p.close();
+    }
+  })));
+});
+
 /** In this made-up language every sentence of Soba stands between ⟦ and ⟧. Words without them have to come from the sheet, or somebody forgot say('…'). */
 const forgotten = (sheet) => {
   const out = [];

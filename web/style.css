@@ -182,10 +182,10 @@ h1.words, .words h1 { font-weight: 400; }
 .bar { position: relative; z-index: 2; padding: 10px 12px calc(var(--tabs) + 10px); border-top: 1px solid var(--line); background: var(--bg); }
 .field { display: flex; align-items: flex-end; gap: 8px; }
 .talk textarea {
-  flex: 1; min-width: 0; height: 50px; max-height: 11.3rem; padding: 12px 18px; border: 1px solid var(--line); border-radius: 25px; outline: 0; resize: none; background: var(--card); line-height: 1.4;
+  flex: 1; min-width: 0; height: 50px; max-height: min(11.3rem, 34dvh); padding: 12px 18px; border: 1px solid var(--line); border-radius: 25px; outline: 0; resize: none; background: var(--card); line-height: 1.4;
   &:focus { border-color: var(--word); box-shadow: 0 0 0 .5px var(--word); }
 }
-::placeholder { color: var(--soft); opacity: 1; }
+::placeholder { color: var(--soft); opacity: 1; font-size: min(1em, 34px); } /* Very big letters? The hint stops growing at twice the size, so the cards keep their room. */
 .send { flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--fill); color: #fff; font-size: 16px; &:disabled { opacity: .35; } }
 .editing { display: flex; align-items: center; justify-content: space-between; margin-top: -8px; padding: 0 6px; > span { display: flex; align-items: center; gap: 6px; color: var(--word); font-size: .882rem; font-weight: 600; } }
 
