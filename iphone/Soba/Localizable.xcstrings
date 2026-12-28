@@ -1,10 +1,70 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Some words weren’t saved. After you sign in, please look if it’s all there." : {},
-    "5 seconds to undo, if you stay in Soba." : {},
-    "\nShow less" : {},
-    "\nShow more" : {},
+    "Some words weren’t saved. After you sign in, please look if it’s all there." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장되지 않은 글이 있어요. 로그인한 뒤 빠진 게 없는지 확인해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存されていない文章があります。ログインしたら、全部あるか確認してください。"
+          }
+        }
+      }
+    },
+    "5 seconds to undo, if you stay in Soba." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soba를 열어 두면 5초 동안 되돌릴 수 있어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobaを開いたままなら、5秒間は元に戻せます。"
+          }
+        }
+      }
+    },
+    "\nShow less" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n접기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n閉じる"
+          }
+        }
+      }
+    },
+    "\nShow more" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n더 보기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n続きを読む"
+          }
+        }
+      }
+    },
     "%@ %lld" : {
       "comment" : "A date like “Dec 26”: month, day. You can turn it around: %2$lld %1$@",
       "localizations" : {
@@ -12,6 +72,18 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ %2$lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld일"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$lld日"
           }
         }
       }
@@ -23,6 +95,18 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ %2$lld %3$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@년 %1$@ %2$lld일"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@年%1$@%2$lld日"
           }
         }
       }
@@ -39,231 +123,3033 @@
       "shouldTranslate" : false
     },
     "%lld things for you" : {
-      "comment" : "The big title on Home. It has one line only, so 26 letters or less."
+      "comment" : "The big title on Home. It has one line only, so 26 letters or less.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인할 일 %lld개"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認待ち %lld件"
+          }
+        }
+      }
     },
-    "%lld things for you 🍜" : {},
-    "(no words yet)" : {},
+    "%lld things for you 🍜" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인할 일이 %lld개 있어요 🍜"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認してほしいことが%lld件あります 🍜"
+          }
+        }
+      }
+    },
+    "(no words yet)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(아직 내용이 없어요)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（まだ何もありません）"
+          }
+        }
+      }
+    },
     "1 thing for you" : {
-      "comment" : "The big title on Home. It has one line only, so 26 letters or less."
+      "comment" : "The big title on Home. It has one line only, so 26 letters or less.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인할 일 1개"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認待ち 1件"
+          }
+        }
+      }
     },
-    "1 thing for you 🍜" : {},
-    "A draft to check" : {},
-    "A message to send?" : {},
-    "A page" : {},
-    "A question for you" : {},
-    "A question for you?" : {},
-    "All" : {},
+    "1 thing for you 🍜" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인할 일이 1개 있어요 🍜"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認してほしいことが1件あります 🍜"
+          }
+        }
+      }
+    },
+    "A draft to check" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "초안을 확인해 주세요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下書きを見てください"
+          }
+        }
+      }
+    },
+    "A message to send?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보낼 메시지가 있나요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メッセージを送りたいときは"
+          }
+        }
+      }
+    },
+    "A page" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제목 없는 페이지"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無題のページ"
+          }
+        }
+      }
+    },
+    "A question for you" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "질문이 왔어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "質問が届きました"
+          }
+        }
+      }
+    },
+    "A question for you?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "질문이 왔나요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "質問が届いたら"
+          }
+        }
+      }
+    },
+    "All" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전체"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべて"
+          }
+        }
+      }
+    },
     "All clear" : {
-      "comment" : "The big title on Home. It has one line only, so 26 letters or less."
+      "comment" : "The big title on Home. It has one line only, so 26 letters or less.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모두 확인했어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すっきりしました"
+          }
+        }
+      }
     },
-    "All done" : {},
-    "All done?" : {},
-    "Ask for a change" : {},
-    "Ask on Home, like “Call me Captain”. Your wishes live in Custom." : {},
-    "Being written" : {},
+    "All done" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다 됐어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これで完了"
+          }
+        }
+      }
+    },
+    "All done?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다 끝났나요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終わったものは"
+          }
+        }
+      }
+    },
+    "Ask for a change" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수정 부탁하기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更をお願いする"
+          }
+        }
+      }
+    },
+    "Ask on Home, like “Call me Captain”. Your wishes live in Custom." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "홈에서 “캡틴이라고 불러 줘”처럼 부탁해 보세요. 부탁한 내용은 “내 취향”에 모여요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「キャプテンと呼んで」のように、ホームでお願いしてください。お願いは「お好み」に並びます。"
+          }
+        }
+      }
+    },
+    "Being written" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "쓰고 있어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書いています"
+          }
+        }
+      }
+    },
     "Bin" : {
-      "comment" : "Where finished things rest. The tab in the sheet is always called Bin."
+      "comment" : "Where finished things rest. The tab in the sheet is always called Bin.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보관함"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保管箱"
+          }
+        }
+      }
     },
-    "Bin is empty." : {},
+    "Bin is empty." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보관함이 비어 있어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保管箱は空です。"
+          }
+        }
+      }
+    },
     "Book" : {
-      "comment" : "The user's own little library. The tab in the sheet is always called Book."
+      "comment" : "The user's own little library. The tab in the sheet is always called Book.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "책"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本"
+          }
+        }
+      }
     },
-    "Cancel" : {},
-    "Change your reply" : {},
-    "Change your request" : {},
-    "Changes requested ✍️" : {},
-    "Clear" : {},
-    "Close" : {},
-    "Close made-up data" : {},
-    "Close the made-up data?" : {},
+    "Cancel" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "취소"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャンセル"
+          }
+        }
+      }
+    },
+    "Change your reply" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "답장 고치기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返事を直す"
+          }
+        }
+      }
+    },
+    "Change your request" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "부탁 고치기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お願いを直す"
+          }
+        }
+      }
+    },
+    "Changes requested ✍️" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수정을 부탁했어요 ✍️"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更をお願いしました ✍️"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지우기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリア"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "닫기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
+          }
+        }
+      }
+    },
+    "Close made-up data" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예시 닫기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンプルを閉じる"
+          }
+        }
+      }
+    },
+    "Close the made-up data?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예시를 닫을까요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンプルを閉じますか？"
+          }
+        }
+      }
+    },
     "Custom" : {
-      "comment" : "The user's own wishes. The tab in the sheet is always called Custom."
+      "comment" : "The user's own wishes. The tab in the sheet is always called Custom.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 취향"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お好み"
+          }
+        }
+      }
     },
-    "Done" : {},
-    "Done! Moving to Bin…" : {},
-    "Draft" : {},
-    "Drafts" : {},
-    "Edit" : {},
-    "Enjoy your noodles." : {},
-    "Finished things rest in Bin. The little book there turns them into your Book." : {},
-    "Free right now" : {},
+    "Done" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "완료"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了"
+          }
+        }
+      }
+    },
+    "Done! Moving to Bin…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다 됐어요! 보관함으로 옮기는 중…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了！保管箱へ移しています…"
+          }
+        }
+      }
+    },
+    "Draft" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "초안"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下書き"
+          }
+        }
+      }
+    },
+    "Drafts" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "초안"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下書き"
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "고치기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直す"
+          }
+        }
+      }
+    },
+    "Enjoy your noodles." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "소바 맛있게 드세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おそばを、ごゆっくりどうぞ。"
+          }
+        }
+      }
+    },
+    "Finished things rest in Bin. The little book there turns them into your Book." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "끝난 일은 보관함에 모여요. 거기 있는 작은 책을 누르면 내 책으로 정리해 줘요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保管箱に入ります。そこにある小さな本を押すと、1冊の本にまとまります。"
+          }
+        }
+      }
+    },
+    "Free right now" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 한가해요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手が空いています"
+          }
+        }
+      }
+    },
     "Go for it" : {
-      "comment" : "A button. The words go into the sheet as the user’s reply. Never use a word like send, delete or pay here."
+      "comment" : "A button. The words go into the sheet as the user’s reply. Never use a word like send, delete or pay here.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "네, 해 주세요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お願いします"
+          }
+        }
+      }
     },
-    "Google Sheets didn’t answer (%lld). Please try again." : {},
-    "Google answered in a new way. Please check the sheet." : {},
+    "Google Sheets didn’t answer (%lld). Please try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google 스프레드시트가 응답하지 않았어요(%lld). 다시 시도해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Googleスプレッドシートから返事がありませんでした（%lld）。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Google answered in a new way. Please check the sheet." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google이 평소와 다르게 답했어요. 시트를 확인해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Googleの返事がいつもと違います。シートを確認してください。"
+          }
+        }
+      }
+    },
     "Google asks for a new sign-in now and then. That’s normal. Your sheet is safe." : {
-      "comment" : "On the first page, when Google’s yes has ended. Calm words, because nothing is broken."
+      "comment" : "On the first page, when Google’s yes has ended. Calm words, because nothing is broken.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google은 가끔 다시 로그인해 달라고 해요. 정상이에요. 시트는 안전해요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Googleは、ときどきログインのやり直しを求めます。よくあることです。シートは無事です。"
+          }
+        }
+      }
     },
-    "Google needs a short break. Try again in a minute." : {},
-    "Google sign-in couldn’t open. Please try again." : {},
-    "Google sign-in didn’t finish. Please try again." : {},
-    "Google sign-in isn’t answering. Please try again." : {},
-    "Google sign-in isn’t set up yet." : {},
+    "Google needs a short break. Try again in a minute." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google이 잠깐 쉬고 싶대요. 1분 뒤에 다시 시도해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Googleが少し休憩しています。1分ほどしてから、もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Google sign-in couldn’t open. Please try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google 로그인 창을 열지 못했어요. 다시 시도해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Googleのログイン画面を開けませんでした。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Google sign-in didn’t finish. Please try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google 로그인을 마치지 못했어요. 다시 시도해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Googleログインが完了しませんでした。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Google sign-in isn’t answering. Please try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google 로그인이 응답하지 않아요. 다시 시도해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Googleログインから返事がありません。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Google sign-in isn’t set up yet." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google 로그인은 아직 준비 중이에요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Googleログインは、まだ準備中です。"
+          }
+        }
+      }
+    },
     "Hall" : {
-      "comment" : "The tab where the AIs chat. The tab in the sheet is always called Hall. Keep it short, 14 letters or less: it stands under a small picture at the bottom."
+      "comment" : "The tab where the AIs chat. The tab in the sheet is always called Hall. Keep it short, 14 letters or less: it stands under a small picture at the bottom.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "대화"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会話"
+          }
+        }
+      }
     },
-    "High" : {},
+    "High" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "높음"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高"
+          }
+        }
+      }
+    },
     "Home" : {
-      "comment" : "Keep it short, 14 letters or less: it stands under a small picture at the bottom."
+      "comment" : "Keep it short, 14 letters or less: it stands under a small picture at the bottom.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "홈"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホーム"
+          }
+        }
+      }
     },
-    "How" : {},
-    "How Soba works" : {},
-    "I read it" : {},
-    "In progress" : {},
-    "It shows on Home. Tap an answer, or write one." : {},
+    "How" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "방법"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "やり方"
+          }
+        }
+      }
+    },
+    "How Soba works" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soba 사용법"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobaの使い方"
+          }
+        }
+      }
+    },
+    "I read it" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "읽었어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読みました"
+          }
+        }
+      }
+    },
+    "In progress" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "진행 중"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "進行中"
+          }
+        }
+      }
+    },
+    "It shows on Home. Tap an answer, or write one." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "홈에 보여요. 답을 누르거나 직접 써 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホームに出てきます。答えを選ぶか、自分で書いてください。"
+          }
+        }
+      }
+    },
     "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec" : {
-      "comment" : "Twelve short month names with one space in between. Always twelve."
+      "comment" : "Twelve short month names with one space in between. Always twelve.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1월 2월 3월 4월 5월 6월 7월 8월 9월 10월 11월 12월"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1月 2月 3月 4月 5月 6月 7月 8月 9月 10月 11月 12月"
+          }
+        }
+      }
     },
-    "Low" : {},
-    "Made-up data" : {},
-    "Make my Book" : {},
-    "Make your Book? 📖" : {},
-    "Medium" : {},
+    "Low" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "낮음"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低"
+          }
+        }
+      }
+    },
+    "Made-up data" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예시 데이터"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンプル"
+          }
+        }
+      }
+    },
+    "Make my Book" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 책 만들기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本を作る"
+          }
+        }
+      }
+    },
+    "Make your Book? 📖" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 책을 만들까요? 📖"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本を作りますか？📖"
+          }
+        }
+      }
+    },
+    "Medium" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보통"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中"
+          }
+        }
+      }
+    },
     "More" : {
-      "comment" : "The last tab, the menu with the three dots, and the name for pages without a chapter. Keep it short, 14 letters or less: it stands under a small picture at the bottom."
+      "comment" : "The last tab, the menu with the three dots, and the name for pages without a chapter. Keep it short, 14 letters or less: it stands under a small picture at the bottom.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더보기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他"
+          }
+        }
+      }
     },
-    "More questions?" : {},
-    "Move to Bin" : {},
-    "Moving to Bin…" : {},
-    "Next" : {},
-    "No connection right now. Please try again." : {},
-    "No messages match that." : {},
-    "No messages yet." : {},
-    "No open tasks. The team adds them here." : {},
-    "No pages yet!" : {},
-    "No status" : {},
+    "More questions?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더 궁금한 게 있나요? (영어)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかの質問を見る（英語）"
+          }
+        }
+      }
+    },
+    "Move to Bin" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보관함으로 옮기기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保管箱へ移す"
+          }
+        }
+      }
+    },
+    "Moving to Bin…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보관함으로 옮기는 중…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保管箱へ移しています…"
+          }
+        }
+      }
+    },
+    "Next" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このあと"
+          }
+        }
+      }
+    },
+    "No connection right now. Please try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 인터넷 연결이 안 돼요. 다시 시도해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いまはインターネットにつながりません。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "No messages match that." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "찾는 메시지가 없어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致するメッセージはありません。"
+          }
+        }
+      }
+    },
+    "No messages yet." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 메시지가 없어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだメッセージはありません。"
+          }
+        }
+      }
+    },
+    "No open tasks. The team adds them here." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "남은 할 일이 없어요. 팀이 여기에 추가해요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "やることはありません。チームがここに書き足します。"
+          }
+        }
+      }
+    },
+    "No pages yet!" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 빈 책이에요!"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ白紙です！"
+          }
+        }
+      }
+    },
+    "No status" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "상태 없음"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "状態なし"
+          }
+        }
+      }
+    },
     "Not now" : {
-      "comment" : "A button. Next to “Go for it”, these words go into the sheet as the user’s reply."
+      "comment" : "A button. Next to “Go for it”, these words go into the sheet as the user’s reply.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나중에"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "また今度"
+          }
+        }
+      }
     },
-    "Not set" : {},
+    "Not set" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미정"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未設定"
+          }
+        }
+      }
+    },
     "Nothing has happened here for %@. Is your AI’s chat still open?" : {
-      "comment" : "On the page of something the team has had for more than a day. %@ is “1 day” or “3 days”, in your language."
+      "comment" : "On the page of something the team has had for more than a day. %@ is “1 day” or “3 days”, in your language.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 동안 새 소식이 없어요. AI 채팅이 아직 열려 있나요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@間、動きがありません。AIのチャットは、まだ開いていますか？"
+          }
+        }
+      }
     },
-    "Nothing in Bin matches that." : {},
-    "Nothing in your Book matches that." : {},
-    "Nothing needs you" : {},
-    "OK" : {},
-    "Offline, from %@" : {},
-    "One thing to check" : {},
-    "Open %@" : {},
-    "Open Bin and tap the little book at the top. Your AIs keep the good parts here, short and tidy." : {},
-    "Opening the sheet" : {},
-    "Opens it" : {},
-    "Other" : {},
-    "Plain noodles so far!" : {},
-    "Please sign in again, so I can keep looking 🍜" : {},
-    "Please sign in." : {},
-    "Please tick the Google Sheets box when you sign in." : {},
-    "Priority" : {},
-    "Question" : {},
-    "Questions" : {},
-    "Read all" : {},
-    "Reply changed 💛" : {},
-    "Reply saved 💛" : {},
-    "Reply: %@" : {},
-    "Request" : {},
-    "Request changed 📮" : {},
-    "Requests" : {},
-    "Save" : {},
-    "Saving…" : {},
-    "Search" : {},
-    "Send" : {},
+    "Nothing in Bin matches that." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보관함에 찾는 내용이 없어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保管箱に、一致するものはありません。"
+          }
+        }
+      }
+    },
+    "Nothing in your Book matches that." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "책에 찾는 내용이 없어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本に、一致するものはありません。"
+          }
+        }
+      }
+    },
+    "Nothing needs you" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 확인할 일이 없어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認することはありません"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "Offline, from %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오프라인 · %@ 기준"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オフライン・%@時点"
+          }
+        }
+      }
+    },
+    "One thing to check" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인할 게 하나 있어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ひとつ確認してください"
+          }
+        }
+      }
+    },
+    "Open %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 열기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を開く"
+          }
+        }
+      }
+    },
+    "Open Bin and tap the little book at the top. Your AIs keep the good parts here, short and tidy." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보관함을 열고 위쪽의 작은 책을 누르세요. AI 친구들이 중요한 내용을 짧고 깔끔하게 여기에 모아 줘요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保管箱を開いて、上の小さな本を押してください。AIの仲間が、大事なところをここに短くまとめます。"
+          }
+        }
+      }
+    },
+    "Opening the sheet" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시트를 여는 중"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シートを開いています"
+          }
+        }
+      }
+    },
+    "Opens it" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "누르면 열려요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開きます"
+          }
+        }
+      }
+    },
+    "Other" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기타"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他"
+          }
+        }
+      }
+    },
+    "Plain noodles so far!" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직은 토핑 없는 국수예요!"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いまは、かけそばです！"
+          }
+        }
+      }
+    },
+    "Please sign in again, so I can keep looking 🍜" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속 살펴볼 수 있게 다시 로그인해 주세요 🍜"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見守りを続けるために、もう一度ログインしてください 🍜"
+          }
+        }
+      }
+    },
+    "Please sign in." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그인해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログインしてください。"
+          }
+        }
+      }
+    },
+    "Please tick the Google Sheets box when you sign in." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그인할 때 Google 스프레드시트 항목에 체크해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログインのときに、Googleスプレッドシートの項目にチェックを入れてください。"
+          }
+        }
+      }
+    },
+    "Priority" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "우선순위"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "優先度"
+          }
+        }
+      }
+    },
+    "Question" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "질문"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "質問"
+          }
+        }
+      }
+    },
+    "Questions" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "질문"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "質問"
+          }
+        }
+      }
+    },
+    "Read all" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전체 읽기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全文を読む"
+          }
+        }
+      }
+    },
+    "Reply changed 💛" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "답장을 고쳤어요 💛"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返事を直しました 💛"
+          }
+        }
+      }
+    },
+    "Reply saved 💛" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "답장을 저장했어요 💛"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返事を保存しました 💛"
+          }
+        }
+      }
+    },
+    "Reply: %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "답장: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返事：%@"
+          }
+        }
+      }
+    },
+    "Request" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "부탁"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お願い"
+          }
+        }
+      }
+    },
+    "Request changed 📮" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "부탁을 고쳤어요 📮"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お願いを直しました 📮"
+          }
+        }
+      }
+    },
+    "Requests" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "부탁"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お願い"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장하기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存する"
+          }
+        }
+      }
+    },
+    "Saving…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장 중…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存中…"
+          }
+        }
+      }
+    },
+    "Search" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "검색"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索"
+          }
+        }
+      }
+    },
+    "Send" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送る"
+          }
+        }
+      }
+    },
     "Send it" : {
-      "comment" : "The button on a draft. The sheet always gets the English word “send”."
+      "comment" : "The button on a draft. The sheet always gets the English word “send”.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送る"
+          }
+        }
+      }
     },
-    "Sent to the team 📖" : {},
-    "Sent to the team 📮" : {},
-    "Show earlier" : {},
-    "Show less" : {},
-    "Show more" : {},
-    "Show older" : {},
-    "Sign in with Google" : {},
-    "Sign out" : {},
-    "Sign out of Google on this phone?" : {},
+    "Sent to the team 📖" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀에 보냈어요 📖"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームに送りました 📖"
+          }
+        }
+      }
+    },
+    "Sent to the team 📮" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀에 보냈어요 📮"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームに送りました 📮"
+          }
+        }
+      }
+    },
+    "Show earlier" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 메시지 보기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前のメッセージを見る"
+          }
+        }
+      }
+    },
+    "Show less" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "접기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
+          }
+        }
+      }
+    },
+    "Show more" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더 보기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続きを読む"
+          }
+        }
+      }
+    },
+    "Show older" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 항목 보기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もっと前のものを見る"
+          }
+        }
+      }
+    },
+    "Sign in with Google" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google로 로그인"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Googleでログイン"
+          }
+        }
+      }
+    },
+    "Sign out" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그아웃"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログアウト"
+          }
+        }
+      }
+    },
+    "Sign out of Google on this phone?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soba에서 로그아웃할까요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobaからログアウトしますか？"
+          }
+        }
+      }
+    },
     "Soba" : {
       "shouldTranslate" : false
     },
-    "Someone just updated this. Take another look, then try again." : {},
-    "Something didn’t work. Please try again." : {},
-    "Status" : {},
-    "Stopped. Nothing changed." : {},
-    "Stuck" : {},
-    "Task" : {},
+    "Someone just updated this. Take another look, then try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "방금 누군가 내용을 바꿨어요. 다시 보고 나서 시도해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "たったいま、誰かが内容を変えました。もう一度見てから、お試しください。"
+          }
+        }
+      }
+    },
+    "Something didn’t work. Please try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "뭔가 잘 안 됐어요. 다시 시도해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "うまくいきませんでした。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Status" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "상태"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "状態"
+          }
+        }
+      }
+    },
+    "Stopped. Nothing changed." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "되돌렸어요. 바뀐 건 없어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元に戻しました。変更はありません。"
+          }
+        }
+      }
+    },
+    "Stuck" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "막힘"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "止まっています"
+          }
+        }
+      }
+    },
+    "Task" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "할 일"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "やること"
+          }
+        }
+      }
+    },
     "Tasks" : {
-      "comment" : "Keep it short, 14 letters or less: it stands under a small picture at the bottom."
+      "comment" : "Keep it short, 14 letters or less: it stands under a small picture at the bottom.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "할 일"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "やること"
+          }
+        }
+      }
     },
-    "Tasks shows the work. Hall is where your AIs chat." : {},
-    "Telling the team to send it to %@" : {},
-    "That landed in an odd place. Please check the sheet." : {},
-    "That’s too long for one box." : {},
-    "The Soba sheet wasn’t found." : {},
-    "The bros" : {},
-    "The connection dropped while saving. Check if it’s there before you do it again." : {},
-    "The rows in “%@” are different now. Soba stops here, so your words don’t land in the wrong box. Please put the rows back the way they were." : {},
-    "The sheet looks different today. Please try again." : {},
-    "The sheet shows something else in that box. Take another look." : {},
-    "The team has answered this already. Send a reply instead." : {},
-    "The team is on it" : {},
-    "The team may be sending it already." : {},
-    "There’s no name on this draft yet, so it can’t be sent." : {},
-    "This Google account can’t open the Soba sheet." : {},
-    "This changed. Read it again." : {},
-    "This may not be saved:\n\n“%@”\n\nPlease check if it’s there. If not, do it again." : {},
-    "This one was changed or moved to Bin." : {},
-    "This phone couldn’t save the sign-in." : {},
+    "Tasks shows the work. Hall is where your AIs chat." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“할 일”에서 진행 상황을 볼 수 있어요. “대화”는 AI 친구들이 이야기하는 곳이에요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「やること」で、進み具合がわかります。「会話」は、AIの仲間が話す場所です。"
+          }
+        }
+      }
+    },
+    "Telling the team to send it to %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에게 보내라고 팀에 전하는 중"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@へ送るよう伝えています"
+          }
+        }
+      }
+    },
+    "That landed in an odd place. Please check the sheet." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "엉뚱한 곳에 저장됐어요. 시트를 확인해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "思わぬ場所に入りました。シートを確認してください。"
+          }
+        }
+      }
+    },
+    "That’s too long for one box." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 칸에 넣기에는 너무 길어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ひとつの欄には長すぎます。"
+          }
+        }
+      }
+    },
+    "The Soba sheet wasn’t found." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soba 시트를 찾지 못했어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobaのシートが見つかりませんでした。"
+          }
+        }
+      }
+    },
+    "The bros" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 친구들"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIの仲間"
+          }
+        }
+      }
+    },
+    "The connection dropped while saving. Check if it’s there before you do it again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장하는 중에 연결이 끊겼어요. 다시 하기 전에 저장됐는지 확인해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存中に接続が切れました。やり直す前に、保存されているか確認してください。"
+          }
+        }
+      }
+    },
+    "The rows in “%@” are different now. Soba stops here, so your words don’t land in the wrong box. Please put the rows back the way they were." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” 탭의 행이 달라졌어요. 글이 엉뚱한 칸에 들어가지 않도록 Soba가 여기서 멈췄어요. 행을 원래대로 되돌려 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」タブの行が変わっています。文章が違う欄に入らないように、Sobaはここで止まりました。行を元の順に戻してください。"
+          }
+        }
+      }
+    },
+    "The sheet looks different today. Please try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시트가 평소와 달라 보여요. 다시 시도해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シートの様子がいつもと違います。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "The sheet shows something else in that box. Take another look." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시트의 그 칸에 다른 내용이 있어요. 다시 한번 봐 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シートのその欄に、別の内容が入っています。もう一度見てください。"
+          }
+        }
+      }
+    },
+    "The team has answered this already. Send a reply instead." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀이 벌써 답했어요. 대신 답장을 보내 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームがもう答えています。代わりに返事を送ってください。"
+          }
+        }
+      }
+    },
+    "The team is on it" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀이 하고 있어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームが進めています"
+          }
+        }
+      }
+    },
+    "The team may be sending it already." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀이 벌써 보내고 있을지도 몰라요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームがもう送っているかもしれません。"
+          }
+        }
+      }
+    },
+    "There’s no name on this draft yet, so it can’t be sent." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 초안에는 아직 받는 사람이 없어서 보낼 수 없어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ宛先の名前がないので、この下書きは送れません。"
+          }
+        }
+      }
+    },
+    "This Google account can’t open the Soba sheet." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Google 계정으로는 Soba 시트를 열 수 없어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このGoogleアカウントでは、Sobaのシートを開けません。"
+          }
+        }
+      }
+    },
+    "This changed. Read it again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내용이 바뀌었어요. 다시 읽어 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内容が変わりました。もう一度読んでください。"
+          }
+        }
+      }
+    },
+    "This may not be saved:\n\n“%@”\n\nPlease check if it’s there. If not, do it again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장되지 않았을 수도 있어요:\n\n“%@”\n\n시트에 있는지 확인해 주세요. 없으면 다시 해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存されていないかもしれません：\n\n「%@」\n\nシートにあるか確認してください。なければ、もう一度お願いします。"
+          }
+        }
+      }
+    },
+    "This one was changed or moved to Bin." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내용이 바뀌었거나 보관함으로 옮겨졌어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内容が変わったか、保管箱へ移されました。"
+          }
+        }
+      }
+    },
+    "This phone couldn’t save the sign-in." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone에 로그인 정보를 저장하지 못했어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このiPhoneに、ログイン情報を保存できませんでした。"
+          }
+        }
+      }
+    },
     "To %@" : {
-      "comment" : "The title of a draft: who gets it. A name comes here."
+      "comment" : "The title of a draft: who gets it. A name comes here.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에게"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@へ"
+          }
+        }
+      }
     },
-    "To do" : {},
-    "Try again" : {},
-    "Try it with made-up data" : {},
-    "Undo" : {},
-    "Until" : {},
-    "Up to date, %@" : {},
-    "Use another account" : {},
-    "Waiting" : {},
-    "Waiting for the team" : {},
-    "Want Soba your way? Just ask on Home, like “Call me Captain” or “Short answers, please”." : {},
-    "Want it your way?" : {},
-    "Want something?" : {},
-    "Warming up the broth…" : {},
-    "What do you need?" : {},
-    "What’s going on?" : {},
-    "Where" : {},
-    "Why" : {},
-    "Wish" : {},
-    "With the team" : {},
-    "Words" : {},
-    "Write a reply" : {},
-    "Write it on Home. One of your AIs picks it up at its next check-in." : {},
-    "Write your reply first." : {},
-    "Write your request first." : {},
-    "You" : {},
-    "You asked for changes" : {},
-    "You can’t reply there." : {},
-    "You read it first, then tap “Send it”. Your AI may ask again in its own chat." : {},
-    "You replied" : {},
-    "You said send" : {},
-    "You said “%@”" : {},
-    "You signed out before everything was saved. Next time, please look if it’s all there." : {},
-    "You signed out, so your last tap stopped. Its card is back on Home next time." : {},
-    "Your AIs are writing it. Look again a bit later." : {},
-    "Your AIs read Hall and Bin and write the good parts in your Book. Nothing gets deleted." : {},
-    "Your Book is on its way" : {},
-    "Your Book is on its way 📖" : {},
-    "Your answer is here" : {},
-    "Your reply" : {},
-    "Your reply: %@" : {},
-    "Your request" : {},
-    "Your request: %@" : {},
-    "Your team" : {},
-    "Your team does it your way. Want to change something? Just ask on Home." : {},
-    "Your team knows 📨" : {},
-    "Your team, your sheet,\none warm bowl." : {},
-    "Your words: “%@”" : {},
+    "To do" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시작 전"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これから"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 시도하기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度試す"
+          }
+        }
+      }
+    },
+    "Try it with made-up data" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예시로 둘러보기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サンプルで試す"
+          }
+        }
+      }
+    },
+    "Undo" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "되돌리기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元に戻す"
+          }
+        }
+      }
+    },
+    "Until" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "언제까지"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いつまで"
+          }
+        }
+      }
+    },
+    "Up to date, %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최신 상태 · %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新の状態・%@"
+          }
+        }
+      }
+    },
+    "Use another account" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 계정 쓰기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のアカウントを使う"
+          }
+        }
+      }
+    },
+    "Waiting" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기다리는 중"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待ち"
+          }
+        }
+      }
+    },
+    "Waiting for the team" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀을 기다리고 있어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームの返事を待っています"
+          }
+        }
+      }
+    },
+    "Want Soba your way? Just ask on Home, like “Call me Captain” or “Short answers, please”." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 취향대로 쓰고 싶으세요? 홈에서 “캡틴이라고 불러 줘”나 “짧게 답해 줘”처럼 부탁해 보세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分好みにしたいときは、ホームで「キャプテンと呼んで」「短く答えて」のようにお願いしてください。"
+          }
+        }
+      }
+    },
+    "Want it your way?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 취향대로 쓰고 싶으세요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分好みにしたいときは"
+          }
+        }
+      }
+    },
+    "Want something?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "부탁할 일이 있나요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お願いがあるときは"
+          }
+        }
+      }
+    },
+    "Warming up the broth…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "국물을 데우고 있어요…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おつゆを温めています…"
+          }
+        }
+      }
+    },
+    "What do you need?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "필요한 게 있나요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何をしましょうか？"
+          }
+        }
+      }
+    },
+    "What’s going on?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 어떻게 되고 있나요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いまの様子を知りたいときは"
+          }
+        }
+      }
+    },
+    "Where" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보낼 곳"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送り先"
+          }
+        }
+      }
+    },
+    "Why" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이유"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "理由"
+          }
+        }
+      }
+    },
+    "Wish" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "취향"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お好み"
+          }
+        }
+      }
+    },
+    "With the team" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀에 맡긴 일"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームに任せたこと"
+          }
+        }
+      }
+    },
+    "Words" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내용"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本文"
+          }
+        }
+      }
+    },
+    "Write a reply" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "답장 쓰기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返事を書く"
+          }
+        }
+      }
+    },
+    "Write it on Home. One of your AIs picks it up at its next check-in." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "홈에 써 주세요. AI 친구가 다음에 들를 때 맡아 줘요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホームに書いてください。AIの仲間が、次に見に来たときに引き受けます。"
+          }
+        }
+      }
+    },
+    "Write your reply first." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 답장을 써 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先に、返事を書いてください。"
+          }
+        }
+      }
+    },
+    "Write your request first." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 부탁을 써 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先に、お願いを書いてください。"
+          }
+        }
+      }
+    },
+    "You" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分"
+          }
+        }
+      }
+    },
+    "You asked for changes" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수정을 부탁했어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更をお願いしました"
+          }
+        }
+      }
+    },
+    "You can’t reply there." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "거기에는 답장할 수 없어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そこには返事を書けません。"
+          }
+        }
+      }
+    },
+    "You read it first, then tap “Send it”. Your AI may ask again in its own chat." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 읽어 보고 “보내기”를 누르세요. AI가 자기 채팅에서 한 번 더 물어볼 수도 있어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先に読んでから「送る」を押してください。AIが自分のチャットで、もう一度確認することもあります。"
+          }
+        }
+      }
+    },
+    "You replied" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "답장했어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返事をしました"
+          }
+        }
+      }
+    },
+    "You said send" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내라고 했어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送るよう伝えました"
+          }
+        }
+      }
+    },
+    "You said “%@”" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이렇게 답했어요: “%@”"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」と答えました"
+          }
+        }
+      }
+    },
+    "You signed out before everything was saved. Next time, please look if it’s all there." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모두 저장되기 전에 로그아웃했어요. 다음에 오면 빠진 게 없는지 확인해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべて保存される前にログアウトしました。次に開いたとき、全部あるか確認してください。"
+          }
+        }
+      }
+    },
+    "You signed out, so your last tap stopped. Its card is back on Home next time." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그아웃해서 마지막에 누른 것은 취소됐어요. 다음에 오면 그 카드가 홈에 다시 있어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログアウトしたので、最後に押した操作は取り消されました。次に開くと、そのカードはホームに戻っています。"
+          }
+        }
+      }
+    },
+    "Your AIs are writing it. Look again a bit later." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 친구들이 쓰고 있어요. 조금 뒤에 다시 봐 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIの仲間が書いています。少ししたら、また見てください。"
+          }
+        }
+      }
+    },
+    "Your AIs read Hall and Bin and write the good parts in your Book. Nothing gets deleted." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 친구들이 대화와 보관함을 읽고 중요한 내용을 책에 써요. 지워지는 건 없어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIの仲間が会話と保管箱を読み、大事なところを本に書きます。消えるものはありません。"
+          }
+        }
+      }
+    },
+    "Your Book is on its way" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "책을 만들고 있어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本を作っています"
+          }
+        }
+      }
+    },
+    "Your Book is on its way 📖" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "책을 만들고 있어요 📖"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本を作っています 📖"
+          }
+        }
+      }
+    },
+    "Your answer is here" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "답이 왔어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "答えが届きました"
+          }
+        }
+      }
+    },
+    "Your reply" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 답장"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返事"
+          }
+        }
+      }
+    },
+    "Your reply: %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 답장: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返事：%@"
+          }
+        }
+      }
+    },
+    "Your request" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 부탁"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お願い"
+          }
+        }
+      }
+    },
+    "Your request: %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 부탁: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お願い：%@"
+          }
+        }
+      }
+    },
+    "Your team" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "우리 팀"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チーム"
+          }
+        }
+      }
+    },
+    "Your team does it your way. Want to change something? Just ask on Home." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀이 내 취향대로 해 줘요. 바꾸고 싶은 게 있으면 홈에서 부탁해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームは、このお好みに合わせて動きます。変えたいときは、ホームでお願いしてください。"
+          }
+        }
+      }
+    },
+    "Your team knows 📨" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀에 전했어요 📨"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームに伝えました 📨"
+          }
+        }
+      }
+    },
+    "Your team, your sheet,\none warm bowl." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "우리 팀과 내 시트,\n따뜻한 한 그릇."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームも、シートも、\nあたたかい一杯に。"
+          }
+        }
+      }
+    },
+    "Your words: “%@”" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내가 쓴 글: “%@”"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書いた文章：「%@」"
+          }
+        }
+      }
+    },
     "to %@" : {
-      "comment" : "In Hall: who a message is for. A name comes here."
+      "comment" : "In Hall: who a message is for. A name comes here.",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에게"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@へ"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

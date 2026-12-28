@@ -601,6 +601,42 @@ final class SobaTests: XCTestCase {
         XCTAssertTrue(Item(tab: .inbox, col: 3, cells: [String(repeating: "Is this OK? ", count: 20), "", "Write “yes” or “no”.", ""]).readFirst)
         XCTAssertFalse(Item(tab: .out, col: 3, cells: [String(repeating: "Please help. ", count: 20), "Done!", ""]).readFirst, "that's your own request")
     }
+    /// The bros write in your language. Then a “which one?” still never gets a “yes” button, and “open Claude” still gets its button.
+    func testQuestionsInKoreanAndJapanese() {
+        func card(_ what: String, _ how: String) -> Item { Item(tab: .inbox, col: 3, cells: [what, "", how, ""]) }
+        for (what, how) in [("어떤 표지로 할까요?", "사진 두 장을 봐 주세요."), ("표지", "마음에 드는 걸 알려 주세요."), ("언제가 좋아요?", ""),
+                            ("どの表紙にしますか？", "写真を見てください。"), ("表紙", "好きなほうを教えてください。"), ("いつがいいですか？", "")] {
+            XCTAssertEqual(card(what, how).quick, [], what)
+        }
+        for (what, how) in [("오늘 밤에 시작할까요?", "30분쯤 걸려요."), ("今夜始めてもいいですか？", "30分くらいです。")] { XCTAssertEqual(card(what, how).quick.count, 2, what) }
+        XCTAssertEqual(card("어떤 표지로 할까요?", "Pick one: 파란 그릇 / 빨간 그릇").quick, ["파란 그릇", "빨간 그릇"])
+        XCTAssertEqual(card("どの表紙にしますか？", "Pick one: 青い器 / 赤い器").quick, ["青い器", "赤い器"])
+        for how in ["Claude를 열어 주세요.", "Claude 앱을 열고 사진을 봐 주세요.", "Claude 앱에서 “Yuzu” 채팅을 열어 주세요.", "Claudeを開いてください。", "Claudeアプリで「Tofu」のチャットを開いてください。", "Open Claude."] {
+            XCTAssertEqual(card("표지", how).app, .claude, how)
+        }
+        for how in ["Claude를 열지 마세요.", "Claudeを開かないでください。", "Claudeを開いてはいけません。", "Claude가 답했어요.", "Don't open Claude."] { XCTAssertNil(card("표지", how).app, how) }
+    }
+    func testBinFindsTheWordsYouSee() {
+        let done = Binned(row: 2, when: "", text: "Task | What: Book a table | Priority: High | Status: Done | Until: (blank) | Agent’s note: Soba at 7")
+        let korean = { ["Done": "완료", "High": "높음"][$0] ?? $0 }
+        for find in ["완료", "높음", "Done", "done", "ｓｏｂａ", "table"] { XCTAssertTrue(done.has(find, shown: korean), find) }
+        XCTAssertFalse(done.has("막힘", shown: korean)); XCTAssertFalse(done.has("완료"), "an English phone")
+        // Only a task has these small words. In a request, “Done” is what somebody wrote.
+        XCTAssertFalse(Binned(row: 3, when: "", text: "Out | Your request: Tea? | Agent’s answer: Done | Your reply: Done").has("완료", shown: korean))
+        XCTAssertEqual("Tea and soba".around("ｓｏｂａ"), "Tea and soba")
+    }
+    /// A big step is never a button, in Korean and Japanese too. The words come from the browser version, so both apps show the same buttons.
+    func testBigStepsInKoreanAndJapanese() {
+        func quick(_ line: String) -> [String] { Item(tab: .inbox, col: 3, cells: ["Help?", "", "Pick one: " + line, ""]).quick }
+        for big in ["送って", "送り返す", "払い戻す", "消し去る", "振り込む", "買いたい", "보낼게요", "보냅니다", "올려 주세요", "지워 주세요", "주문하기"] {
+            XCTAssertEqual(quick("\(big) / あとで / 나중에"), ["あとで", "나중에"], big)
+        }
+        for small in ["見送る", "買い物リスト", "取り消し", "올리브 하나 더", "나중에", "あとで"] {
+            XCTAssertEqual(quick("\(small) / はい"), [small, "はい"], small)
+        }
+        XCTAssertEqual(quick("はい／いいえ／あとで"), ["はい", "いいえ", "あとで"], "the wide slash")
+        XCTAssertEqual(quick("「はい」 / 「いいえ」"), ["はい", "いいえ"])
+    }
     func testOneTapReplies() {
         func quick(_ how: String) -> [String] { Item(tab: .inbox, col: 3, cells: ["Help?", "", how, ""]).quick }
         XCTAssertEqual(quick("Write 1, 2 or 3 in the gold box. Something else? Write “more ideas”. Not now? Write “stop”."), ["1", "2", "3", "more ideas"])
@@ -997,6 +1033,47 @@ final class SobaTests: XCTestCase {
         await store.open(DemoSheet())
         try await Task.sleep(for: .milliseconds(400))
         XCTAssertNil(store.notice); XCTAssertTrue(store.words.isEmpty)
+    }
+    /// A whole visit with everything in it: a saved request, a slow look, half words, a tap you can still undo. Then the next person signs in. Nothing old runs on, and no old word is left, also not in the phone's memory.
+    @MainActor func testANewVisitStartsClean() async throws {
+        for byGoogle in [false, true] {
+            let memory = Self.memory(), miso = DemoSheet(), taro = DemoSheet(), store = Store(info: [:], memory: memory); var went = false
+            await store.open(miso); store.undoTime = .milliseconds(150)
+            let ok = await store.save("Your request: secret one") { try await $0.ask("secret one") }
+            XCTAssertTrue(ok); store.watch("secret one")
+            store.rememberSeen()
+            store.words["ask"] = "secret two"; store.versions["ask"] = ""; store.giveBack("secret three")
+            await miso.slowDown(.milliseconds(100))
+            let look = Task { await store.refresh() }, older = Task { await store.older("Hall") }
+            try await Task.sleep(for: .milliseconds(20))
+            store.soon("Telling the team: secret four") { _ in await MainActor.run { went = true } }
+            if byGoogle { await miso.signOut(); await look.value; await older.value } else { await store.leave() }
+            XCTAssertEqual(store.phase, .welcome); XCTAssertFalse(store.problem.contains("secret"))
+            let writes = await miso.writes
+            await store.open(taro)
+            try await Task.sleep(for: .milliseconds(500)); await look.value; await older.value
+            let after = await miso.writes, taros = await taro.writes
+            XCTAssertFalse(went); XCTAssertEqual(after, writes, "nothing runs on in the old sheet"); XCTAssertEqual(taros, 0, "and nothing lands in the new one")
+            await store.refresh()
+            XCTAssertNil(store.notice); XCTAssertNil(store.toast); XCTAssertTrue(store.words.isEmpty); XCTAssertTrue(store.versions.isEmpty); XCTAssertEqual(store.problem, "")
+            XCTAssertFalse("\(String(describing: store.data))".contains("secret"))
+            XCTAssertFalse(memory.dictionaryRepresentation().contains { "\($0.value)".contains("secret") }, "the phone keeps no word of it")
+        }
+    }
+    /// How long does a Hall with 5,000 messages take, all of it and only the newest?
+    @MainActor func testHowLongALongHallTakes() async throws {
+        let words = String(repeating: "Noodles are ready, and the bowl is warm. ", count: 24) // About 1,000 letters, like our real messages.
+        for newest in [false, true] {
+            let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory()), clock = ContinuousClock()
+            store.onlyNewest = newest
+            await sheet.fill("Hall", 4...5_003) { ["", "2026-12-27 10:00 JST", "Miso", "Everyone", "\($0) " + words] }
+            let first = await clock.measure { await store.open(sheet) }, again = await clock.measure { await store.refresh() }
+            let rows = (store.data?.hall ?? []).map { ["", $0.when, $0.from, $0.to, $0.text] }
+            let json = try JSONEncoder().encode(rows); var back: [[String]] = []
+            let decode = try clock.measure { back = try JSONDecoder().decode([[String]].self, from: json) }
+            XCTAssertEqual(back.count, rows.count); XCTAssertEqual(store.data?.hall.last?.row, 5_003)
+            print("LONGHALL newest=\(newest) rows=\(rows.count) kB=\(json.count / 1_000) open=\(first) again=\(again) decode=\(decode)")
+        }
     }
     /// “Show older” was still looking when you signed out. The next page keeps its own sheet.
     @MainActor func testALateLookNeverReachesTheNextPage() async throws {

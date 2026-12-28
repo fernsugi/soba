@@ -53,6 +53,35 @@ final class StartTests: XCTestCase {
     }
 }
 
+/// Every language has every line, with the same places for names and numbers. The same language list is in project.yml.
+final class LanguageTests: XCTestCase {
+    private struct Book: Decodable {
+        struct Line: Decodable { var localizations: [String: Words]? }
+        struct Words: Decodable { struct Unit: Decodable { var value: String }; var stringUnit: Unit? }
+        var strings: [String: Line]
+    }
+    /// The first %@ is 1, the second is 2, or it says so itself, like %2$@.
+    private func holes(_ s: String) -> [String] {
+        s.matches(of: /%(?:(\d+)\$)?(@|lld)/).enumerated().map { "\($1.output.1.map(String.init) ?? "\($0 + 1)")\($1.output.2)" }.sorted()
+    }
+    func testNoLineIsMissing() throws {
+        let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Soba/Localizable.xcstrings")
+        guard let data = try? Data(contentsOf: file) else { throw XCTSkip("Only a simulator can read the project's files.") }
+        let lines = try JSONDecoder().decode(Book.self, from: data).strings.filter { !["Soba", "%@%@"].contains($0.key) } // These two are the same everywhere.
+        let languages = Set(lines.values.flatMap { ($0.localizations ?? [:]).keys }).subtracting(["en"])
+        XCTAssertGreaterThan(lines.count, 190); XCTAssertTrue(languages.isSuperset(of: ["ko", "ja"]))
+        XCTAssertEqual(Set(Bundle.main.infoDictionary?["CFBundleLocalizations"] as? [String] ?? []), languages.union(["en"]))
+        for l in languages {
+            XCTAssertNotNil(Bundle.main.path(forResource: l, ofType: "lproj"), "no \(l) in the app")
+            for (k, line) in lines {
+                let v = line.localizations?[l]?.stringUnit?.value ?? ""
+                XCTAssertTrue(v.filled, "\(l) has no words for “\(k)”")
+                XCTAssertEqual(holes(v), holes(k), "\(l): “\(v)”")
+            }
+        }
+    }
+}
+
 /// Two people, one phone. Late work from Miso never gets Taro's sign-in, and a late answer for Miso never changes it.
 final class TwoPeopleTests: XCTestCase {
     private var before: String?

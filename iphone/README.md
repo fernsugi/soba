@@ -42,13 +42,14 @@ While it’s in “Testing”, Google asks you to sign in again every 7 days. Is
 - Notes can be late, sometimes by hours: the iPhone decides when Soba may look. They stop when you swipe Soba away in the list of open apps.
 - Want answers with one tap? Your AIs end a question with a line like “Pick one: yes / no / later”. Two to four short choices become buttons, but never words like “send” or “delete”. Is one of those in the line? Then the others stay buttons if there are at least two, and you still see the whole line.
 
-- Old rows of Hall and Bin can rest in the Freezer, a hidden tab. Only Soba in the browser can move them there. This app doesn’t do it yet.
+- Old rows of Hall and Bin can rest in the Freezer, a hidden tab. Your AIs move them there when they make your Book. This app never moves or deletes old rows.
 
 ## Words and languages 🌍
 
+- Soba speaks English, Korean and Japanese. It follows the language of your phone, so there's nothing to set.
 - All words you see are in `Soba/Localizable.xcstrings`, in English. The English sentence is also the name of each line. In the code they go through `say("…")` or straight into SwiftUI.
 - Words of the sheet, like the tab names, “High” or “Pick one:”, never go in there. A test watches that.
-- Want to add your language? [This page](../docs/add-your-language.md) shows how. A missing word shows in English.
+- Want to add your language? [This page](../docs/add-your-language.md) shows how. A missing word shows in English. Add your language to `CFBundleLocalizations` in `project.yml`, too: a test looks if every line is there.
 
 ## Check it ✅
 
