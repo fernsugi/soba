@@ -331,6 +331,7 @@ test('an unclear no only hides the sheet, and nothing is sent later', async () =
   await store.refresh();
   assert.ok(store.data, 'it comes back when Google says yes');
   assert.equal(sheet.get('In', 6, 3), '', 'and nothing was sent');
+  assert.equal(await store.ask('A new request'), true, 'the next visit can still save');
 });
 test('a wrong sheet brings you back, a bad net doesn’t', async () => {
   const sheet = new DemoSheet(), broken = no('Not found', { wrongSheet: true, unclear: true });
@@ -545,3 +546,73 @@ test('“With the team”: the newest change comes first, also when you come bac
   assert.ok(memory.m.has('soba.since') && !/wish|on it/.test(memory.m.get('soba.since')));
   await again.leave(); assert.ok(!memory.m.has('soba.since'), 'signed out means gone');
 });
+
+test('sign-out leaves another account’s notes and drafts across sheets for that account', async () => {
+  const { memory, store: a } = await make(), { store: b } = await make({ memory, who: ['taro'] });
+  a.keep('Miso note'); b.keep('Taro note');
+  b.setWord('ask', 'Taro first');
+  b.google.pick = async () => 'two'; await b.signIn({ another: true });
+  b.setWord('ask', 'Taro second');
+  await a.leave(); await b.elsewhere(true);
+  assert.doesNotMatch(a.notice, /Taro/);
+  assert.equal(b.notice, null);
+  await b.signIn();
+  assert.deepEqual(b.unsentWords.sort(), ['Taro first', 'Taro second']);
+  assert.match(b.notice, /Taro note/);
+  assert.doesNotMatch(b.notice, /Miso/);
+  await b.leave(); assert.equal(memory.m.size, 0);
+});
+
+test('a delayed storage event cannot let a second tab claim a submitted draft', async () => {
+  const { memory, store: a } = await make();
+  a.setWord('ask', 'One lunch');
+  const { store: b } = await make({ memory });
+  assert.equal(a.takeWord('ask', 'One lunch'), true);
+  assert.equal(b.takeWord('ask', 'One lunch'), false);
+  b.setWord('ask', 'One lunch');
+  assert.equal(b.takeWord('ask', 'One lunch'), true, 'typing the same words again is a new request');
+});
+
+test('a tab behind another one keeps Undo, and signing out over there still saves your last tap', async () => {
+  const { store: a, memory, sheet } = await make(), { store: b } = await make({ memory });
+  a.sendDraft(draft(a), 'Demo Friend');
+  await a.wentAway({ closing: false });
+  assert.deepEqual([a.toast?.undo, sheet.writes], [true, 0]);
+  await b.leave(); await a.cameBack();
+  assert.deepEqual([sheet.get('Draft', 7, 3), sheet.writes, a.unsaved, a.notice, a.phase, memory.m.size], ['send', 1, false, null, 'welcome', 0]);
+});
+test('signed out in another tab, and your last tap can’t get through: this tab tells you', async () => {
+  const { store: a, memory, sheet } = await make(), { store: b } = await make({ memory });
+  sheet.trouble = offline;
+  a.sendDraft(draft(a), 'Demo Friend');
+  await b.leave(); await a.elsewhere(true);
+  assert.deepEqual([sheet.writes, a.phase, memory.m.size], [0, 'welcome', 0]);
+  assert.match(a.notice, /Telling the team to send a draft/);
+  a.seen(); assert.deepEqual([a.notice, memory.m.size], [null, 0]);
+});
+test('someone else signs out in another tab: your lost tap waits for you, and nobody else sees it', async () => {
+  const { store: a, memory, sheet } = await make(), { store: b } = await make({ memory, who: ['taro'] });
+  sheet.trouble = offline;
+  a.sendDraft(draft(a), 'Demo Friend');
+  await b.leave(); await a.elsewhere(true); sheet.trouble = null;
+  assert.deepEqual([a.phase, a.notice, b.notice], ['welcome', null, null]);
+  await b.signIn(); assert.equal(b.notice, null);
+  const { store: later } = await make({ memory });
+  assert.match(later.notice, /Telling the team to send a draft/);
+});
+
+for (const where of ['for the lock', 'for the read before a write']) {
+  for (const who of ['miso', 'taro']) test(`a save that waits ${where} still gets through when ${who} signs out in another tab, and leaves no false note`, async (t) => {
+    const { store: a, memory, sheet } = await make(), { store: b } = await make({ memory, who: [who] });
+    const entered = Promise.withResolvers(), release = Promise.withResolvers();
+    const pause = () => { entered.resolve(); return release.promise; };
+    if (where === 'for the lock') {
+      const old = Object.getOwnPropertyDescriptor(navigator, 'locks');
+      Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: (_, work) => pause().then(work) } });
+      t.after(() => { if (old) Object.defineProperty(navigator, 'locks', old); else delete navigator.locks; });
+    } else sheet.trouble = (what) => { if (what === 'read') return pause(); };
+    const saving = a.ask('My last request');
+    await entered.promise; await b.leave(); release.resolve(); await saving; await a.elsewhere(true);
+    assert.deepEqual([sheet.get('Out', 3, 5), sheet.writes, a.phase, a.notice, a.unsaved, memory.m.size], ['My last request', 1, 'welcome', null, false, 0]);
+  });
+}

@@ -4,6 +4,14 @@ The newest things come first.
 
 ## December 28, 2026
 
+**Fixed in the browser, when you sign in with Google**
+
+- Is Soba open in two tabs? The same request can’t go out two times anymore.
+- Signing out in one tab now closes the others for sure, also when Google’s window is still open there. Words that someone else on this computer didn’t send yet wait for them.
+- You tapped “Send it” and look at another tab on your computer? The five seconds to undo go on.
+- Did the rows in Out move? Then Soba stops before your words land in the wrong box.
+- [Your privacy](web/privacy.html) says more clearly what stays in your browser.
+
 **Better, in the browser and in the iPhone app**
 
 - Custom is prettier. Every wish has its own card, with a small topping on it: an egg, a spring onion, a shrimp.
@@ -15,6 +23,7 @@ The newest things come first.
 
 **New house rules for your AIs**
 
+- Your AIs tell each other when their energy gets low, and a friend takes over. You don’t have to do anything. A new sheet has a small box for it in Role. 🔋
 - An old page of your Book goes to the Freezer right away, not to Bin first.
 - What happens after you tap an answer? Now there’s a little example with sushi. 🍣
 

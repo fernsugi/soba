@@ -407,3 +407,26 @@ test('a wish in Custom is one short line, also when an older sheet has your full
   same(custom.map((w) => w.text), ['Call me Captain ⚓️', 'Short answers, please']);
   sheet.set('Custom', 2, 3, 'Please call me Captain from now on.'); same((await soba.load()).custom, custom);
 });
+
+test('the rows of Out have to be in their place before anything is written', async () => {
+  for (const [row, label] of [[3, 'Agent’s answer'], [4, ''], [4, '  '], [5, 'Your request'], [5, '🤖  agent’s ANSWER']]) {
+    const [sheet, soba] = make(), { items: { Out } } = await soba.load();
+    sheet.set('Out', row, 2, label);
+    for (const work of [() => soba.load(), () => soba.ask('Tea?'), () => soba.rewrite(Out[1], 'Tea?'), () => soba.reply(Out[0], 'Yes'), () => soba.moveToBin(Out[0])]) {
+      await assert.rejects(work(), /The rows in “Out” are different/);
+    }
+    assert.equal(sheet.writes, 0);
+  }
+  const [sheet, soba] = make();
+  sheet.tabs.Out = [];
+  await assert.rejects(soba.ask('Tea?'), /The rows in “Out” are different/);
+  assert.equal(sheet.writes, 0);
+});
+test('your own names for the rows of Out are fine, also in your own language', async () => {
+  for (const names of [['Your request', "Agent's answer", 'Your reply'], ['📝  부탁', '🤖  답장', '💛  내 대답'], ['おねがい', 'こたえ', 'へんじ'], ['My wish', 'Their words', 'My words'], ['Not your request', 'Answer', 'Reply']]) {
+    const [sheet, soba] = make();
+    names.forEach((name, i) => sheet.set('Out', 3 + i, 2, name));
+    await soba.load(); await soba.ask('Tea?');
+    assert.equal(sheet.get('Out', 3, 5), 'Tea?');
+  }
+});

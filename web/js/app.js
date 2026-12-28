@@ -165,8 +165,8 @@ export function start(store, root) {
     return true;
   }
   function talkBox(el, { about }) {
-    let now = about, sent = false;
-    const box = Object.assign(document.createElement('textarea'), { rows: 1, value: store.word(now.key) ?? now.start ?? '' });
+    let now = about, sent = false, draft = store.word(now.key);
+    const box = Object.assign(document.createElement('textarea'), { rows: 1, value: draft ?? now.start ?? '' });
     const go = Object.assign(document.createElement('button'), { type: 'button', className: 'send' });
     const ready = () => filled(box.value) && box.value !== (now.start ?? '') && !(sent && now.editing);
     const grow = () => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`; go.disabled = !ready(); };
@@ -186,18 +186,30 @@ export function start(store, root) {
     go.setAttribute('aria-label', now.name);
     box.placeholder = now.hint;
     box.setAttribute('aria-label', now.hint);
-    box.oninput = () => { typing(); store.setWord(now.key, box.value === (now.start ?? '') ? '' : box.value); grow(); };
+    box.oninput = () => { typing(); store.setWord(now.key, box.value === (now.start ?? '') ? '' : box.value); draft = store.word(now.key); grow(); };
     box.onfocus = typing;
     box.onblur = () => store.typing(false);
     // On a computer Enter sends, and Shift + Enter starts a new line. While you pick Japanese letters, Enter only picks them.
     box.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.metaKey || e.ctrlKey || MOUSE.matches)) { e.preventDefault(); go.click(); } };
     go.onmousedown = (e) => e.preventDefault(); // The first tap sends. It doesn't only close the keyboard.
-    go.onclick = async () => {
+    go.onclick = () => {
       if (!ready()) return;
+      if (box.value !== (draft ?? now.start ?? '')) box.oninput(); // Some typing helpers change your words without telling the page.
+      const { key } = now, words = box.value;
+      // Two tabs may show the same words. Each new request gets its own free column, so only one tab may take them, also when both send in the same second.
+      // A reply has its own box, and that one is checked right before saving anyway.
+      const take = () => {
+        if (box.isConnected && now.key === key && box.value === words && ready()) submit();
+      };
+      if (key === 'ask' && !store.isDemo && navigator.locks) navigator.locks.request('soba.words', take);
+      else take();
+    };
+    const submit = async () => {
       const { key, send, start = '', editing } = now, words = box.value;
+      if (!store.takeWord(key, words)) { draft = store.word(key); box.value = draft ?? start; grow(); return; }
+      draft = undefined;
       if (!editing) box.value = start; // While you change old words, the box simply closes.
       sent = true;
-      store.setWord(key, '');
       grow();
       if (matchMedia('(pointer: coarse)').matches) box.blur(); // The keyboard goes, so you see what happens.
       store.typing(false); // An empty box has nothing to protect, so news comes in again.
@@ -213,9 +225,12 @@ export function start(store, root) {
     };
     const born = () => { grow(); if (now.focus || now.editing) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } };
     return { born, renew: ({ about: next }) => {
-      const other = next.key !== now.key, words = store.word(next.key) ?? (other ? next.start ?? '' : '');
-      now = next;
-      if (box.value !== words && (other || (filled(words) && (!box.matches(':focus') || !filled(box.value))))) box.value = words;
+      const other = next.key !== now.key, saved = store.word(next.key);
+      // Replace a focused draft only when the box still matches what we remembered.
+      const follows = draft !== undefined && box.value === draft;
+      now = next; draft = saved;
+      const words = saved ?? next.start ?? '';
+      if (box.value !== words && (other || follows || (filled(saved) && (!box.matches(':focus') || !filled(box.value))))) box.value = words;
       grow();
     } };
   }
@@ -612,8 +627,9 @@ export function start(store, root) {
   };
   view?.addEventListener('resize', size); view?.addEventListener('scroll', size);
 
-  // Leaving the page saves right away. Coming back reads the sheet again. In between it looks every 30 seconds.
-  document.addEventListener('visibilitychange', () => (document.hidden ? store.wentAway() : store.cameBack()));
+  // On a phone, going away may be the last thing this page hears, so it saves right away. On a computer you may only look at another tab, so the Undo time goes on.
+  // Coming back reads the sheet again. In between it looks every 30 seconds.
+  document.addEventListener('visibilitychange', () => (document.hidden ? store.wentAway({ closing: !MOUSE.matches }) : store.cameBack()));
   // You signed out in another tab? Then this one closes, too.
   addEventListener('storage', (e) => store.elsewhere(e.key === 'soba.sheet' || e.key === null));
   addEventListener('beforeunload', (e) => { if (store.unsaved) { store.wentAway(); e.preventDefault(); } });

@@ -25,13 +25,13 @@ export async function open() {
   };
   const send = (method, params = {}, sessionId) => new Promise((ok, no) => { n += 1; waiting.set(n, { ok, no, method }); line.send(JSON.stringify({ id: n, method, params, sessionId })); });
   return {
-    async page({ width = 375, height = 812, scale = 2, phone = true, dark = false, zone = 'Asia/Tokyo', still = true } = {}) {
-      const { browserContextId } = await send('Target.createBrowserContext');
+    async page({ share, width = 375, height = 812, scale = 2, phone = true, dark = false, zone = 'Asia/Tokyo', still = true } = {}) {
+      const browserContextId = share?.browserContextId ?? (await send('Target.createBrowserContext')).browserContextId;
       const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
       const tell = (method, params) => send(method, params, sessionId);
       const page = {
-        errors: [], asked: [], tell,
+        browserContextId, errors: [], asked: [], tell,
         size: (w, h, s = scale, p = phone) => tell('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: s, mobile: p }),
         look: (d, s = still) => tell('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: d ? 'dark' : 'light' }, { name: 'prefers-reduced-motion', value: s ? 'reduce' : 'no-preference' }] }),
         async run(code, ...given) {
