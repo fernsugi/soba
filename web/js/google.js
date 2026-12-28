@@ -155,6 +155,14 @@ export class Google {
     this.#key = ''; this.#until = 0;
     throw new SobaError(say('We can’t reach Google right now. Please try again.'));
   }
+  /** The key for another tab of this browser, while it still works. */
+  lend() { return this.#key && Date.now() < this.#until ? { key: this.#key, until: this.#until, who: this.who, email: this.#email } : null; }
+  /** Takes the key of another tab. That tab asked Google already whose it is. False means it's no use any more. */
+  borrow({ key, until, who, email } = {}) {
+    if (!this.ready || typeof key !== 'string' || !key || !who || !(until > Date.now())) return false;
+    this.#key = key; this.#until = until; this.who = who; this.#email = email ?? '';
+    return true;
+  }
   create() { return makeSheet(this.#key); }
   sheet(id) {
     const mine = this.#round;

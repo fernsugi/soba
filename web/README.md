@@ -58,7 +58,7 @@ Google also asks for a page with your privacy words. Ours is `privacy.html`. Rea
 ## What stays private 🤫
 
 - Your sheet goes straight from Google to your browser. Nobody else is in between, and there are no ads and no counters.
-- Google’s key stays in the open page only. Close the page, and it’s gone. It ends after about one hour anyway.
+- Google’s key stays in your open Soba tabs only, and it’s never saved. A new tab asks an open one for it. Close them all, and it’s gone. It ends after about one hour anyway. The tabs talk over the browser’s own channel, and every page at the same web address could listen there. So put your copy at an address where you trust all pages.
 - Your browser keeps a few small things: which sheet you opened last, a mark for the sign-in, when it first saw a card, words you typed but didn’t send yet, and notes with words that may not be saved. Words and notes are kept with a code for your account and the ID of your sheet. They aren’t encrypted. It never keeps a copy of your sheet.
 - “Sign out” closes your sheet in every tab of this browser, and clears all of it. Only what other accounts didn’t send yet waits here for them. [Your privacy](privacy.html) says more.
 - Want to end Soba’s access for good? Open your Google Account, look for the apps with access to it, and remove Soba there. That can sign you out of Soba on your iPhone too.

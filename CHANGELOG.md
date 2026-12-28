@@ -2,6 +2,12 @@
 
 The newest things come first.
 
+## December 29, 2026
+
+**Better in the browser**
+
+- You open Soba in a new tab, or load it again? It asks a Soba tab that is still open for Google’s key, so you don’t sign in again. The key is never saved. Is no other Soba tab open? Then you sign in like before.
+
 ## December 28, 2026
 
 **Fixed in the browser, when you sign in with Google**
