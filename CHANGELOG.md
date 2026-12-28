@@ -2,6 +2,13 @@
 
 The newest things come first.
 
+## December 29, 2026
+
+**Better, in the browser**
+
+- The language switch is a small globe now. You find it at the bottom of More. On a computer it’s at the bottom left. “How Soba works” tells you about it, too.
+- The small line “5 seconds to undo” is back in the middle, right under its button.
+
 ## December 28, 2026
 
 **Fixed in the browser, when you sign in with Google**

@@ -23,7 +23,7 @@ const helpText = () => [
   [say('What’s going on?'), say('Tasks shows the work. Hall is where your AIs chat.')],
   [say('All done?'), say('Finished things rest in Bin. The little book there turns them into your Book.')],
   [say('Want it your way?'), say('Ask on Home, like “Call me Captain”. Your wishes live in Custom.')],
-  [say('Your language?'), say('Just write in it. Your AIs answer in it, too.')],
+  [say('Your language?'), say('Just write in it. Your AIs answer in it, too. The small globe changes Soba’s own words.')],
   [say('A box says “Allow”?'), say('That’s your AI’s own app. Read it first. Okay for you? Tap it. Not sure? Don’t tap yet. Ask first.')],
 ];
 
@@ -345,31 +345,28 @@ export function start(store, root) {
     return { title: say('Tasks'), none: !list.length, content: () => (list.length ? rows(list.map(itemRow)) : quiet(say('No open tasks. The team adds them here.'))) };
   }
 
+  /** A small globe at the end of the last line. A tap opens your browser's own list. */
   function languagePicker() {
-    const name = say('Language'), automatic = say('Automatic');
+    const name = say('Language');
     const change = async (event) => {
       await useLanguage(event.target.value, true);
       update();
     };
-    return h('label', { key: 'language', class: 'card pick language' },
-      h('span', {}, name),
-      h('span', { class: 'value', 'aria-hidden': 'true', lang: preference === 'auto' ? language : preference }, choices[preference] ?? automatic, icon('choose')),
+    return h('label', { key: 'language', class: 'language', title: name }, icon('globe'),
       h('select', { 'aria-label': name, value: preference, onchange: change },
-        h('option', { value: 'auto' }, automatic),
+        h('option', { value: 'auto' }, say('Automatic')),
         Object.entries(choices).map(([code, text]) => h('option', { key: code, value: code, lang: code }, text))));
   }
-
-  const aboutLanguage = () => h('p', { key: 'about-language', class: 'under' }, say('Automatic uses your device’s language.'), h('br'), say('This changes Soba’s own words, not your messages.'));
 
   function more() {
     const line = (room, name, symbol, count) => h('button', { type: 'button', key: room, class: 'row slim', onclick: () => open({ room }) }, icon(symbol, 'lead'), h('span', { class: 'title' }, name), count !== undefined && h('span', { class: 'soft' }, count), icon('go', 'end'));
     return { title: say('More'), content: () => [
-      languagePicker(), aboutLanguage(),
       rows(rooms().map(([room, name, symbol]) => line(room, name, symbol, store.data[room]?.length))),
-      signOut(),
+      lastLine(),
     ] };
   }
   const signOut = () => h('button', { type: 'button', class: 'quit', key: 'quit', onclick: () => { dialog = 'leave'; update(); } }, store.isDemo ? say('Close made-up data') : say('Sign out'));
+  const lastLine = () => h('div', { class: 'lastline', key: 'lastline' }, signOut(), languagePicker());
 
   function room(name) {
     if (name === 'invite') return { name: say('Invite an AI'), content: inviting };
@@ -567,8 +564,7 @@ export function start(store, root) {
     return h('nav', { class: 'side', key: 'side' }, h('p', { class: 'brand' }, bowl(mood()), 'Soba'),
       tabsText().slice(0, 3).map(([id, name]) => line(id, name, id, id === 'home' && store.data?.needs > 0 && h('span', { class: 'badge' }, store.data.needs))),
       rooms().map(([id, name, symbol], i) => line(id, name, symbol, store.data?.[id]?.length > 0 && h('span', { class: 'soft' }, store.data[id].length), i ? '' : 'apart')),
-      languagePicker(),
-      h('div', { class: 'below' }, status(), signOut()));
+      h('div', { class: 'below' }, status(), lastLine()));
   }
   function walk(id, at) {
     if (id === at && place.pages.length <= shelf().length) { root.querySelector('.scroll').scrollTo({ top: 0, behavior: 'smooth' }); return; }

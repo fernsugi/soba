@@ -70,6 +70,7 @@ const PICTURES = {
   up: () => p('M12 20V4.5M5.5 10.8 12 4.3l6.5 6.5', pen(2.8)),
   open: () => [h('rect', { x: 3, y: 3, width: 18, height: 18, rx: 4.2, ...pen(2) }), p('m8.3 15.7 7-7M9.8 8.3h5.9v5.9', pen(2))],
   dots: () => [5, 12, 19].map((x) => c(x, 12, 2)),
+  globe: () => [c(12, 12, 9.2, pen(1.8)), p('M2.8 12h18.4M12 2.8c2.7 2.6 4 5.7 4 9.2s-1.3 6.6-4 9.2c-2.7-2.6-4-5.7-4-9.2s1.3-6.6 4-9.2z', pen(1.8))],
   choose: () => p('m8 9.5 4-4.2 4 4.2M8 14.5l4 4.2 4-4.2', pen(2)),
 };
 export const icon = (name, look = '') => h('svg', { class: `icon ${look}`, viewBox: '0 0 24 24', 'aria-hidden': 'true' }, PICTURES[name]());
