@@ -66,6 +66,8 @@ import SwiftUI
     private static let unsent = "unsent"
     private var hiding: Task<Void, Never>?
     private var away = false
+    /// You signed out yourself. Until the next page opens, no words go back into a box, so the next person never sees them.
+    @ObservationIgnored private var left = false
     /// Your real words, kept safe while you look at the made-up data.
     private var realWords: [String: String] = [:]
     var undoTime: Duration = .seconds(5)
@@ -99,6 +101,7 @@ import SwiftUI
     }
     func open(_ backend: Backend) async {
         soba = Soba(backend: backend, onlyNewest: onlyNewest); doubts = []
+        left = false
         visit += 1; saving = false; refreshing = false // A slow reading from before must not keep this page empty.
         real = nil; data = nil; problem = ""; phase = .open
         times = isDemo ? [:] : memory.dictionary(forKey: Self.since) as? [String: Date] ?? [:]
@@ -127,6 +130,7 @@ import SwiftUI
     }
     /// Not saved? Then your words go back into their box at once.
     func putBack(_ text: String, _ key: String, _ version: String) {
+        guard !left else { return }
         words[key] = text; versions[key] = version
         freeWords()
     }
@@ -218,12 +222,17 @@ import SwiftUI
     }
     func leave() async {
         let demo = isDemo
-        away = true; defer { away = false } // A save that fails now leaves a note, because this page is about to go.
-        commit() // What you did last still counts.
-        _ = await line?.value
-        // Also when Google closed the page during that last save: signing out means everything goes.
-        if !demo { await auth.signOut(); words = [:]; versions = [:]; forgetSeen(); Bell.shared.stop() }
+        away = true; defer { away = false } // A save that fails now leaves a note, because this page is gone.
+        // Signing out means stop: a tap you can still undo doesn't go out. It loses no words, because its card is back next time.
+        let stopped = stopWaiting() && !demo
+        // The page goes first, so nothing new can start. What was decided before still gets to the sheet.
         if phase == .open { close() } else { problem = "" }
+        if stopped { problem = say("You signed out, so your last tap stopped. Its card is back on Home next time.") }
+        guard !demo else { return }
+        left = true
+        signingIn = true; defer { signingIn = false } // A new sign-in waits until the old one is really gone.
+        _ = await line?.value
+        await auth.signOut(); words = [:]; realWords = [:]; versions = [:]; forgetSeen(); Bell.shared.stop()
     }
     /// Words you were typing stay, so a new Google sign-in never loses them.
     private func close() {
