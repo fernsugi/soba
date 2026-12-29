@@ -80,10 +80,10 @@ export const hint = (text) => (text.split('\n').find(filled) ?? '').replace(/^[�
 // MARK: places in the sheet
 
 const column = (n) => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
-/** {tab, row, col, rows, cols} the way the sheet writes it: 'Out'!C3:C5. Without rows it's the whole tab. */
+/** {tab, row, col, rows, cols} the way the sheet writes it: 'Out'!C3:C5. Without rows it goes to the end: 'Hall'!A440:E. Only a tab is the whole tab. */
 export function a1({ tab, row = 1, col = 1, rows, cols }) {
   const name = `'${tab.replaceAll("'", "''")}'`;
-  return rows ? `${name}!${column(col)}${row}:${column(col + cols - 1)}${row + rows - 1}` : name;
+  return cols ? `${name}!${column(col)}${row}:${column(col + cols - 1)}${rows ? row + rows - 1 : ''}` : name;
 }
 /** “Hall!B48:E48” back into numbers. */
 export function area(text) {
@@ -385,6 +385,15 @@ export class Snapshot {
 
 // MARK: every Soba action
 
+/** These two grow at the end, and they get long. This is how many boxes one of their rows has, and how many rows stand above the first one. */
+const GROWING = { Hall: 5, Bin: 2 }, ABOVE = { Hall: 3, Bin: 1 };
+/** Where the last ten rows before the first empty one begin. A new row can only go under them. */
+function lastTen(tab, rows = []) {
+  const cols = GROWING[tab], gap = rows.findIndex((line, i) => i >= ABOVE[tab] && !line.slice(0, cols).some(filled));
+  return Math.max(1, (gap < 0 ? rows.length : gap) - 9);
+}
+const alike = (a = [], b = [], cols = 0) => Array.from({ length: cols }, (_, c) => (a[c] ?? '') === (b[c] ?? '')).every(Boolean);
+
 /**
  * Each write reads the boxes first and stops if someone changed them.
  * `backend` is where the boxes live: Google Sheets, or made-up data. It can read(areas), write(area, values),
@@ -397,19 +406,34 @@ export class Soba {
   #missing = 0;
   /** What was on its way when the connection dropped. Did it land after all? Then a second try doesn't save it twice. */
   #tried = new Map();
+  /** Hall and Bin from the last reading, and when all of their rows were read. */
+  #kept = { at: 0, rows: {} };
   /** The store checks that the visit is still active after each read and just before each write. */
   beforeWrite = () => {};
   constructor(backend, clock = () => new Date()) { this.backend = backend; this.clock = clock; }
 
-  async load() {
-    const names = [...TABS, 'Hall', 'Role', 'Bin'], read = (tabs) => this.backend.read(tabs.map((tab) => ({ tab })));
+  /**
+   * The first reading asks for everything. After that, a long Hall or Bin only sends its last ten rows and what's new under them. That saves a lot on a phone without Wi-Fi.
+   * Aren't these ten the same any more? Then someone moved or changed something, and everything is read again. Every five minutes, too, for a change further up, like in the iPhone app.
+   */
+  async load(whole = false) {
+    const now = this.clock().getTime(), kept = whole || now - this.#kept.at > 300000 ? { at: now, rows: {} } : this.#kept;
+    const from = Object.fromEntries(Object.keys(GROWING).map((tab) => [tab, lastTen(tab, kept.rows[tab])]));
+    const names = [...TABS, 'Hall', 'Role', 'Bin'], read = (tabs) => this.backend.read(tabs.map((tab) => (from[tab] > 1 ? { tab, row: from[tab], cols: GROWING[tab] } : { tab })));
     if (this.#missing && this.clock() - this.#missing > 600000) { this.#newest = ['Custom', 'Book']; this.#missing = 0; }
     let grids;
     while (!grids) {
       try { grids = await read([...names, ...this.#newest]); }
-      catch (e) { if (!this.#newest.includes(e.noTab)) throw e; this.#newest = this.#newest.filter((t) => t !== e.noTab); this.#missing = this.clock().getTime(); }
+      catch (e) { if (e.noRow && !whole) return this.load(true); if (!this.#newest.includes(e.noTab)) throw e; this.#newest = this.#newest.filter((t) => t !== e.noTab); this.#missing = this.clock().getTime(); }
     }
     if (grids.length !== names.length + this.#newest.length) throw new SobaError(say('The sheet looks different today. Please try again.'));
+    for (const [tab, cols] of Object.entries(GROWING)) {
+      const i = names.indexOf(tab), above = from[tab] - 1, old = kept.rows[tab];
+      if (above && !old.slice(above).every((line, n) => alike(line, grids[i][n], cols))) return this.load(true);
+      if (above) grids[i] = [...old.slice(0, above), ...grids[i]];
+    }
+    // A slow reading that began before the last full one knows only the older rows, so it isn't kept.
+    if (kept.at >= this.#kept.at) this.#kept = { at: kept.at, rows: Object.fromEntries(Object.keys(GROWING).map((tab) => [tab, grids[names.indexOf(tab)]])) };
     const extra = (tab) => (this.#newest.includes(tab) ? grids[names.length + this.#newest.indexOf(tab)] : []);
     const s = new Snapshot(), [hall, role, bin] = grids.slice(TABS.length), custom = extra('Custom'), book = extra('Book');
     TABS.forEach((tab, i) => {

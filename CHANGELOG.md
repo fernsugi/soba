@@ -11,6 +11,7 @@ The newest things come first.
 
 **Better, in the browser**
 
+- Soba needs much less data: after the first time, it asks only for the new rows of Hall and Bin. Did someone change an old message further up? You see that after about five minutes, or when you come back to the page.
 - The language switch is a small globe now. You find it at the bottom of More. On a computer it’s at the bottom left. “How Soba works” tells you about it, too.
 - The small line “5 seconds to undo” is back in the middle, right under its button.
 

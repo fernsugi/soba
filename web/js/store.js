@@ -73,6 +73,8 @@ export class Store {
   #refused = [];
   /** Requests and replies you just sent. Two people can write in the same box in the same second, so the next readings look if yours is still there. */
   #sent = [];
+  /** You came back to the page? Then the next reading takes every row, also the old ones of a long Hall or Bin. The same when you have just sent something. */
+  #back = false;
   /** Words that may not be in the sheet: whose they are, and a note with them. */
   #lostOnes = [];
   /** The notes this tab keeps in the browser. Another tab's notes are left alone. */
@@ -333,8 +335,9 @@ export class Store {
   async #load(soba) {
     const mine = (this.#turn += 1);
     try {
-      const fresh = await soba.load();
+      const whole = this.#back || this.#sent.length > 0, fresh = await soba.load(whole);
       if (mine !== this.#turn || this.phase !== 'open') return;
+      if (whole) this.#back = false;
       if (this.#over) { this.leave(); return; } // It waits for the last save, and that save may be waiting for this reading. So nobody waits here.
       this.#refused = [];
       this.#lookFor(fresh); this.#noteTimes(fresh);
@@ -477,7 +480,7 @@ export class Store {
   get unsaved() { return this.#changes.some((c) => !c.demo); }
   /** Leaving the page ends the Undo time and saves right away, so a tap never gets lost. A tab that only goes behind another one on a computer isn't `closing`: you can come back and still undo. */
   async wentAway({ closing = true } = {}) { this.#away = true; if (closing) this.#commit(); await this.#line; }
-  async cameBack() { this.#away = false; await this.elsewhere(); if (this.phase === 'open') await this.quietRefresh(); }
+  async cameBack() { this.#away = false; this.#back = true; await this.elsewhere(); if (this.phase === 'open') await this.quietRefresh(); }
 
   // MARK: notes and messages
 

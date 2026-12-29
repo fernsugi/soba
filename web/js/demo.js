@@ -20,9 +20,9 @@ export class DemoSheet {
 
   async read(areas) {
     await this.trouble?.('read');
-    return areas.map(({ tab, row, col, rows, cols }) => {
+    return areas.map(({ tab, row = 1, col = 1, rows, cols }) => {
       if (!this.tabs[tab]) throw new SobaError(`The ${tab} tab is missing.`, { noTab: tab });
-      if (!rows) return structuredClone(this.tabs[tab]);
+      if (!rows) return this.tabs[tab].slice(row - 1).map((line) => line.slice(0, cols));
       return Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => this.get(tab, row + r, col + c)));
     });
   }

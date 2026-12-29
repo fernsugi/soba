@@ -77,7 +77,7 @@ export function oops(code, answer, saving = false) {
     if (tab) return Object.assign(shut(say('We can’t find the {tab} tab here. Is this your Soba? If you gave the tab a new name, change it back.', { tab })), { noTab: tab });
     if (said.includes('protected cell')) return new SobaError(say('This box is locked in the sheet. Ask the owner to unlock it.'));
     if (/above the limit of [\d,.]+ cells/i.test(said)) return new SobaError(say('This Google Sheet is completely full. It has no room for this.'));
-    if (said.includes('exceeds grid limits')) return new SobaError(say('This tab is full. Move something finished to Bin, then try again.'));
+    if (said.includes('exceeds grid limits')) return new SobaError(say('This tab is full. Move something finished to Bin, then try again.'), { noRow: !saving });
   }
   if (turnedOff && code === 403) return shut(say('Google Sheets isn’t turned on for this page yet. The person who runs it needs to turn on the Google Sheets API.'));
   if (notShared) return saving ? new SobaError(say('You can look at this sheet, but not write in it. Ask the owner to let you edit.'), { notShared }) : shut(say('This Google account can’t open this sheet. Try another account, or ask the owner to share it with you.'));
