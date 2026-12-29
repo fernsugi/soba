@@ -1,0 +1,106 @@
+# Tests the iPhone app on a Mac at GitHub. It puts nothing online and nothing on a phone.
+# It starts for every pull request, so “iPhone app” always gets an answer. Nothing changed in “iphone”, or in the examples it shares with the browser? Then the Mac isn't needed, and the answer is yes.
+# Is no Mac free at GitHub? Then nothing is broken, so it asks for one a second time by itself.
+name: Test the iPhone app
+on:
+  push:
+    branches: [main]
+    paths: ['iphone/**', 'web/tests/markdown.json', '.github/workflows/iphone.yml']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  look:
+    name: Did the iPhone app change?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.look.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: look
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          changed=yes
+          if [ "$EVENT" = pull_request ]; then
+            # A pull request is checked out as a merge. Its first parent is main.
+            files=$(git diff --name-only HEAD^1 HEAD -- iphone web/tests/markdown.json .github/workflows/iphone.yml)
+            [ -n "$files" ] || changed=no
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+  tests:
+    name: Tests on a pretend iPhone
+    needs: look
+    if: needs.look.outputs.changed == 'yes'
+    runs-on: macos-26
+    timeout-minutes: 30
+    outputs:
+      mac: ${{ steps.mac.outputs.mac }}
+    defaults:
+      run:
+        working-directory: iphone
+    steps: &steps
+      - id: mac
+        name: Here is a Mac
+        run: echo "mac=yes" >> "$GITHUB_OUTPUT"
+        working-directory: .
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - name: Make the project, with no values of anybody
+        run: |
+          cp Config.example.xcconfig Config.xcconfig
+          xcodegen generate
+      - name: Run all tests
+        run: |
+          xcodebuild -version
+          phone=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid // empty')
+          [ -n "$phone" ] || { echo "There is no pretend iPhone on this Mac."; exit 1; }
+          xcrun simctl list devices | grep "$phone"
+          xcodebuild test -project Soba.xcodeproj -scheme Soba -destination "platform=iOS Simulator,id=$phone" -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/tests.xcresult" -quiet
+      - name: Say how many tests ran
+        if: always()
+        run: |
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/tests.xcresult" > "$RUNNER_TEMP/summary.json"
+          jq '{result, totalTestCount, passedTests, failedTests, skippedTests, failures: [.testFailures[]? | {testName, failureText}]}' "$RUNNER_TEMP/summary.json"
+          jq -e '.passedTests > 0' "$RUNNER_TEMP/summary.json" > /dev/null
+  again:
+    name: The same tests, on the second try for a Mac
+    needs: [look, tests]
+    # Only when the first try never got a Mac. Did a test fail? Then it stays red.
+    if: ${{ !cancelled() && needs.look.outputs.changed == 'yes' && needs.tests.result != 'success' && needs.tests.outputs.mac != 'yes' }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    outputs:
+      mac: ${{ steps.mac.outputs.mac }}
+    defaults:
+      run:
+        working-directory: iphone
+    steps: *steps
+  answer:
+    # The one check to ask for in GitHub's settings. A job that is skipped counts as a yes there, so this one looks at all of them.
+    name: iPhone app
+    needs: [look, tests, again]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          LOOK: ${{ needs.look.result }}
+          CHANGED: ${{ needs.look.outputs.changed }}
+          TESTS: ${{ needs.tests.result }}
+          AGAIN: ${{ needs.again.result }}
+          MAC: ${{ needs.tests.outputs.mac || needs.again.outputs.mac }}
+        run: |
+          echo "look: $LOOK, changed: $CHANGED, tests: $TESTS, second try: $AGAIN"
+          [ "$LOOK" = success ] || exit 1
+          if [ "$CHANGED" = no ]; then echo "Nothing to test here."; exit 0; fi
+          if [ "$TESTS" = success ] || [ "$AGAIN" = success ]; then exit 0; fi
+          if [ "$AGAIN" != skipped ] && [ "$MAC" != yes ]; then echo "There was no free Mac at GitHub, two times. Nothing is broken. Please start it again."; fi
+          exit 1

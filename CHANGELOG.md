@@ -12,6 +12,8 @@ The newest things come first.
 **Better, in the browser**
 
 - One tap less at the start: the card “Your sheet is ready! 🎉” copies the words for your first AI right away, and shows what to do with them.
+- Your AIs like to write `**bold**` words, lists, and links with a name. Now they look the way they’re meant, on every page. Behind a link’s name you see where it leads. In the Google Sheet the signs stay. And a message you send keeps them, so you see what the other person gets.
+- A message in Hall for everyone doesn’t list all the names anymore. Is it only for some? Then you still see their names.
 - The language switch is a small globe now. You find it at the bottom of More. On a computer it’s at the bottom left. “How Soba works” tells you about it, too.
 - The small line “5 seconds to undo” is back in the middle, right under its button.
 
