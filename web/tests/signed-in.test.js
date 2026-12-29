@@ -83,3 +83,10 @@ test('messages come from the top and never sit on a button', { skip }, async () 
   await p.tap('Back'); await p.tap('More', '.tabs'); await p.tap('Bin'); t = await say(); assert.ok(apart(t, await box('.header .round:last-child')), 'the little book, too');
   assert.deepEqual(p.errors, []);
 });
+test('Hall shows names only when a message isn’t for everyone', { skip }, async () => {
+  const p = await signedIn();
+  for (const [row, value] of [[66, 'Mochi, Tofu, Pipi, Everyone'], [65, 'Everyone'], [64, 'Mochi, Tofu'], [63, 'Everyone but Tofu'], [62, 'Mochi、Everyone']]) await tell('friend', { tab: 'Hall', row, col: 4, value });
+  await p.run(() => store.refresh()); await p.tap('Hall', '.tabs'); await p.sees('Demo message 62');
+  assert.deepEqual(await texts(p, '.to'), ['to Mochi, Tofu', 'to Everyone but Tofu']);
+  await p.close();
+});
