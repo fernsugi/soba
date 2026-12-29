@@ -5,7 +5,7 @@ name: Test the iPhone app
 on:
   push:
     branches: [main]
-    paths: ['iphone/**', 'web/tests/markdown.json', '.github/workflows/iphone.yml']
+    paths: ['iphone/**', 'web/tests/*.json', '.github/workflows/iphone.yml']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -31,7 +31,7 @@ jobs:
           changed=yes
           if [ "$EVENT" = pull_request ]; then
             # A pull request is checked out as a merge. Its first parent is main.
-            files=$(git diff --name-only HEAD^1 HEAD -- iphone web/tests/markdown.json .github/workflows/iphone.yml)
+            files=$(git diff --name-only HEAD^1 HEAD -- iphone 'web/tests/*.json' .github/workflows/iphone.yml)
             [ -n "$files" ] || changed=no
           fi
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
