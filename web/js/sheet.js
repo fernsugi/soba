@@ -161,7 +161,7 @@ export function voices(text, names) {
   close(null);
   return list;
 }
-const SEND = ['send', 'it', 'this', 'now', 'please', 'just', 'ok', 'okay', 'yes', 'thanks'], NOT_SURE = /[?？؟¿❓❔⁉❌❎✖✗✘🚫⛔🛑✋🙅👎🤔⏳⏸]/u;
+const SEND = ['send', 'it', 'this', 'now', 'please', 'just', 'ok', 'okay', 'yes', 'thanks'], NOT_SURE = /[?？؟¿❓❔⁉❌❎✖✗✘🚫⛔🛑✋🙅👎🤔⏳⏸]|~~/u;
 /**
  * Words that only mean “send it”. In a draft's box they are the same as the button: never without a name, and with time to undo.
  * “send?” is a question, and “send 2” may mean the second one, so these go to your team. The iPhone app has the same one, saysSend in Sheet.swift. Both follow the same examples: tests/send.json.
