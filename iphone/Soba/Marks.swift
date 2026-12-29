@@ -46,7 +46,7 @@ struct Marks {
     private static let sign = find(#"[(（](?!`|\*\*[^*]{1,9}\*\*[)）])(?:[^\s()（）\p{L}\p{N}]|[\p{L}\p{N}](?![\p{L}\p{N}])){2,12}[)）]|\\[!-/:-@\[-`{-~]|`+|!?\[|<?"# + place + #"|\*+|_+|~~+"#)
     private static let named = find(#"!?\[((?:[^\[\]\\]|\\.|\[[^\[\]]*\])*)\]\(\s*<?([^\s()<>]*(?:\([^\s()<>]*\)[^\s()<>]*)*)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)"#)
     private static let mail = find(#"^mailto:([^?]+)"#, .caseInsensitive), http = find("^https?://", .caseInsensitive), looksLikeOne = find(#"^(?:https?:|www\.)"#, .caseInsensitive)
-    private static let front = find(#"^(?:https?://)?(?:www\.)?"#), pathOnly = find(#"^(?:[/?#:]\S*)?\z"#), faceEnds = find(#"^[^(\[（]{0,6}[)）]"#)
+    private static let front = find(#"^(?:https?://)?(?:www\.)?"#), pathOnly = find(#"^(?:[/?#:][\p{L}\p{M}\p{N}/?#:@!$&'*+,;=.~%_-]*)?\z"#), faceEnds = find(#"^[^(\[（]{0,6}[)）]"#)
     private static let cutLink = find(#"!?\[([^\[\]\n]*)\]\([^()\s]*…$"#)
     private static let fence = find(#"^\s*```+[^`]*$"#), rule = find(#"^\s*(?:(?:-\s*){3,}|(?:\*\s*){3,})$"#), quote = find(#"^\s*(?:>\s*)*>(?:\s+|$)"#), title = find(#"^\s{0,3}(#{1,6})\s+(?=\S)"#), titleEnd = find(#"\s#+$"#)
     private static let item = find(#"^(\s*)(?:([-*])\s+(?:\[([ xX])\]\s+)?|[0-9]{1,3}[.)]\s+)(?=\S)"#), noHead = find("^[•\\-–*0-9]")
