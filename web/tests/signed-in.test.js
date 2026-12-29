@@ -66,9 +66,13 @@ test('“Start new” makes a fresh sheet, opens it, and shows how to invite the
   await tell('again', {}); await p.go(`${address}/dev/pretend.html?test`);
   await p.tap('Start new'); await p.tap('Close this window'); await p.sees('one warm bowl');
   await p.tap('Start new'); await p.tap('Miso'); await p.sees('Your sheet is ready! 🎉');
-  await p.tap('Invite an AI'); await p.sees('My Soba link: https://docs.google.com/spreadsheets/d/new-soba/edit');
   await p.tell('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: address }).catch(() => {});
-  await p.tap('Copy the words'); await p.sees('Copied!');
+  await p.run(() => { const real = navigator.clipboard.writeText.bind(navigator.clipboard); navigator.clipboard.writeText = (words) => { window.copied = words; return window.broken ? Promise.reject(new Error('no')) : real(words); }; });
+  await p.tap('Copy the words'); await p.sees('Copied!'); // One tap copies the words, and the page shows what to do with them.
+  await p.sees('Paste them into a new chat with your AI.'); await p.sees('My Soba link: https://docs.google.com/spreadsheets/d/new-soba/edit');
+  assert.equal(await p.run(() => window.copied === document.querySelector('.letter').innerText), true, 'the same words as on the page');
+  await p.tap('Back'); await p.run(() => { window.broken = true; }); await p.sees('Your sheet is ready! 🎉');
+  await p.tap('Copy the words'); await p.sees('Copying didn’t work. Mark the words below and copy them.'); await p.sees('My Soba link:');
   await p.tap('Back'); await p.tap('What do you need?'); await p.type('Hello?'); await p.tap('Send'); await p.sees('With the team');
   await p.run(() => store.wentAway()); assert.equal((await sheet('new-soba')).Out[2][2], 'Hello?');
   await p.go(`${address}/dev/pretend.html?test`); await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('Hello?');

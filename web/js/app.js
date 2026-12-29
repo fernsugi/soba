@@ -425,13 +425,13 @@ export function start(store, root) {
 
   /** A new sheet has no helpers yet. */
   const firstBro = () => h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('Nobody here yet!')), h('p', { class: 'soft' }, say('Your AIs show up here, one little face for each.')), button(say('Invite an AI'), () => open({ room: 'invite' }), 'gold'));
-  const firstStep = () => h('article', { class: 'card focus', key: 'first' }, h('p', { class: 'big' }, say('Your sheet is ready! 🎉')), h('p', { class: 'words' }, say('Now invite your first AI. It joins with a few words from you.')), button(say('Invite an AI'), () => open({ room: 'invite' }), 'gold'));
+  const firstStep = () => h('article', { class: 'card focus', key: 'first' }, h('p', { class: 'big' }, say('Your sheet is ready! 🎉')), h('p', { class: 'words' }, say('Now invite your first AI. It joins with a few words from you.')), button(say('Copy the words'), () => { copyInvite(); open({ room: 'invite' }); }, 'gold')); // One tap copies the words and shows what to do with them.
   const sheetLink = () => (store.isDemo ? say('(the link to your own sheet)') : `https://docs.google.com/spreadsheets/d/${store.sheetID}/edit`);
   /** The words that bring a new AI to your sheet. */
+  async function copyInvite() { try { await navigator.clipboard.writeText(invite(sheetLink())); store.say(say('Copied! Paste it in your AI’s chat.'), 6); } catch { store.say(say('Copying didn’t work. Mark the words below and copy them.'), 6); } }
   function inviting() {
-    const words = invite(sheetLink()), copy = async () => { try { await navigator.clipboard.writeText(words); store.say(say('Copied! Paste it in your AI’s chat.'), 6); } catch { store.say(say('Copying didn’t work. Mark the words below and copy them.'), 6); } };
     return [h('ol', { class: 'steps' }, [say('Connect Google Sheets in your AI’s own settings. Claude, ChatGPT and many others can do that.'), say('Copy these words.'), say('Paste them into a new chat with your AI.'), say('Did you make a wish? A sheet can’t wake an AI, so tell it: “Check Soba.” Or ask it to look once an hour.')].map((s) => h('li', {}, s))),
-      button(say('Copy the words'), copy, 'gold'), h('p', { class: 'card letter words' }, words)];
+      button(say('Copy the words'), copyInvite, 'gold'), h('p', { class: 'card letter words' }, invite(sheetLink()))];
   }
   const big = (title, how) => h('h1', { class: title.length > 90 ? 'title long' : 'title', tabindex: -1 }, linked(title, false, how));
 
