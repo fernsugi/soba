@@ -255,6 +255,16 @@ test('two tabs, other words in the same box: sending the ones never loses the ot
   c.setWord('ask', ''); await a.elsewhere();
   assert.deepEqual([a.word('ask'), inside()], [undefined, '']);
 });
+test('what a card said when you began to type stays with your words, also in a closed page, and goes with them', async () => {
+  const memory = box(), a = (await make({ memory })).store, b = (await make({ memory })).store, item = a.data.items.In[0], key = item.box();
+  const all = () => [a.word(key), a.saw(key), b.word(key), b.saw(key), memory.getItem('soba.words')], none = [undefined, undefined, undefined, undefined, null];
+  a.setWord(key, 'Yes, that one'); a.setSaw(key, item.look); await b.elsewhere(); assert.equal(b.saw(key), item.look);
+  const later = (await make({ memory })).store; assert.deepEqual([later.word(key), later.saw(key), later.unsentWords], ['Yes, that one', item.look, ['Yes, that one']], 'the code is never shown as your words');
+  assert.ok(b.takeWord(key, 'Yes, that one')); await a.elsewhere(); assert.deepEqual(all(), none, 'sent in one tab: gone in both');
+  a.setWord(key, 'Yes'); a.setSaw(key, 'before'); await b.elsewhere(); b.setWord(key, 'Yes, that one'); b.setSaw(key, 'after'); await a.elsewhere();
+  b.setWord(key, ''); await a.elsewhere(); assert.deepEqual(all(), none, 'nothing stays behind, so new words never get an old code');
+  a.setWord(key, 'No'); a.setSaw(key, item.look); await a.leave(); assert.equal(memory.m.size, 0);
+});
 test('signing out tells you about notes from your other tab, too, without the words, and then they’re gone in both', async () => {
   const memory = box(), a = (await make({ memory })).store, b = (await make({ memory })).store;
   b.keep('only the other tab knew'); assert.match(b.notice, /only the other tab knew/); assert.equal(a.notice, null);

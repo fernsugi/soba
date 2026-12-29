@@ -196,7 +196,7 @@ h1.words, .words h1 { font-weight: 400; }
 ::placeholder { color: var(--soft); opacity: 1; font-size: min(1em, 34px); } /* Very big letters? The hint stops growing at twice the size, and the empty box, too. So the cards keep their room. */
 .talk textarea:placeholder-shown { font-size: min(1em, 34px); }
 .send { flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--fill); color: #fff; font-size: 16px; &:disabled { opacity: .35; } }
-.editing { display: flex; align-items: center; justify-content: space-between; margin-top: -8px; padding: 0 6px; > span { display: flex; align-items: center; gap: 6px; color: var(--word); font-size: .882rem; font-weight: 600; } }
+.editing { display: flex; align-items: center; justify-content: space-between; margin-top: -8px; padding: 0 6px; gap: 12px; &[hidden] { display: none; } > button { flex: none; max-width: 50%; } > span { display: flex; align-items: center; gap: 6px; color: var(--word); font-size: .882rem; font-weight: 600; } }
 
 /* The tabs float. With a keyboard open they make room. */
 .tabs {

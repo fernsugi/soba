@@ -175,11 +175,21 @@ export function start(store, root) {
     return true;
   }
   function talkBox(el, { about }) {
-    let now = about, sent = false, draft = store.word(now.key);
+    let now = about, sent = false, draft = store.word(now.key), came = 0;
+    /** The card isn't what it was when you began to type. So you read it again before you send. The iPhone app does the same. */
+    const changed = () => !!store.saw(now.key) && store.saw(now.key) !== now.look;
     const box = Object.assign(document.createElement('textarea'), { rows: 1, value: draft ?? now.start ?? '' });
     const go = Object.assign(document.createElement('button'), { type: 'button', className: 'send' });
-    const ready = () => filled(box.value) && box.value !== (now.start ?? '') && !(sent && now.editing);
-    const grow = () => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`; go.disabled = !ready(); };
+    const ready = () => filled(box.value) && box.value !== (now.start ?? '') && !changed() && !(sent && now.editing);
+    const grow = () => {
+      if (now.look && store.word(now.key) && !store.saw(now.key)) store.setSaw(now.key, now.look);
+      if (again.hidden && changed()) came = performance.now();
+      box.style.height = 'auto'; box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`; go.disabled = !ready(); again.hidden = !changed();
+    };
+    const news = document.createElement('div'), again = Object.assign(document.createElement('div'), { className: 'editing', hidden: true }), hint = document.createElement('span'), read = Object.assign(document.createElement('button'), { type: 'button', className: 'plain' });
+    // It may come up right under your finger, so it waits a moment, too.
+    read.onclick = () => { if (performance.now() - came < 600) return; store.setSaw(now.key, now.look); grow(); if (MOUSE.matches) box.focus(); };
+    news.setAttribute('role', 'status'); news.append(again); again.append(hint, read);
     const line = document.createElement('div');
     line.className = 'field';
     line.append(box, go);
@@ -190,6 +200,8 @@ export function start(store, root) {
       box.placeholder = now.hint;
       box.setAttribute('aria-label', now.hint);
       stop.textContent = say('Cancel');
+      hint.textContent = say('This changed. Read it again.');
+      read.textContent = say('I read it');
       const { kids } = h('span', {}, icon('pencil'), now.editing || '');
       draw(name, drawn, kids); drawn = kids;
     };
@@ -201,7 +213,7 @@ export function start(store, root) {
       top.append(name, stop);
       el.append(top);
     }
-    el.append(line);
+    el.append(news, line);
     draw(go, [], [icon(now.editing ? 'check' : 'up')]);
     box.oninput = () => { typing(); store.setWord(now.key, box.value === (now.start ?? '') ? '' : box.value); draft = store.word(now.key); grow(); };
     box.onfocus = typing;
@@ -222,7 +234,7 @@ export function start(store, root) {
       else take();
     };
     const submit = async () => {
-      const { key, send, start = '', editing } = now, words = box.value;
+      const { key, send, start = '', editing } = now, words = box.value, seen = store.saw(key);
       if (!store.takeWord(key, words)) { draft = store.word(key); box.value = draft ?? start; grow(); return; }
       draft = undefined;
       if (!editing) box.value = start; // While you change old words, the box simply closes.
@@ -234,7 +246,7 @@ export function start(store, root) {
       sent = false;
       if (saved === false && filled(store.word(key) ?? '')) store.keep(words); // You're typing the next words already, so these get a note.
       else if (saved === false) { // Your words come back, unless a note has them already.
-        store.setWord(key, words);
+        store.setWord(key, words); if (seen) store.setSaw(key, seen);
         if (now.key === key) box.value = words;
         update();
       }
@@ -444,10 +456,10 @@ export function start(store, root) {
     // Half words you typed: a helper made the draft better? They move along. It's gone, or a letter to someone else now? They come back as a note.
     const same = now && (now.tab !== 'Draft' || !filled(page.item.cells[1]) || now.cells[1] === page.item.cells[1]);
     if (store.data) for (const start of ['', 'edit-reply-', 'edit-request-']) {
-      const old = page.item.box(start), words = store.word(old), next = same && !(late && start === 'edit-request-') && !(newer && start === 'edit-reply-') && now.box(read && start === 'edit-reply-' ? '' : start);
+      const old = page.item.box(start), words = store.word(old), seen = store.saw(old), next = same && !(late && start === 'edit-request-') && !(newer && start === 'edit-reply-') && now.box(read && start === 'edit-reply-' ? '' : start);
       if (!words || next === old) continue;
       store.setWord(old, '');
-      if (next && !store.word(next)) store.setWord(next, words); else queueMicrotask(() => store.keep(words));
+      if (next && !store.word(next)) { store.setWord(next, words); if (seen) store.setSaw(next, seen); } else queueMicrotask(() => store.keep(words));
     }
     if (now) page.item = now; // The last version stays on the page, even if a helper tidies the item away while you read.
     const it = page.item, w = it.signed(names()), c = w.cells; live = now ?? null;
@@ -475,7 +487,7 @@ export function start(store, root) {
     let bar = null;
     if (!store.data) bar = null; // The page says why.
     else if (!live) bar = h('p', { class: 'late' }, say('This one was changed or moved to Bin.'));
-    else if (edit === 'reply') bar = talk({ key: it.box('edit-reply-'), place: it.box('edit-reply-', 1), hint: say('Your reply'), name: say('Save your reply'), start: it.said, editing: say('Change your reply'), cancel: stop, send: (words) => reply(it, words, () => { edit = null; }) });
+    else if (edit === 'reply') bar = talk({ key: it.box('edit-reply-'), place: it.box('edit-reply-', 1), look: it.look, hint: say('Your reply'), name: say('Save your reply'), start: it.said, editing: say('Change your reply'), cancel: stop, send: (words) => reply(it, words, () => { edit = null; }) });
     else if (edit === 'request') bar = talk({ key: it.box('edit-request-'), hint: say('Your request'), name: say('Save your request'), start: c[0], editing: say('Change your request'), cancel: stop, send: async (words) => {
       edit = null;
       const saving = store.rewrite(it, words);
@@ -485,7 +497,7 @@ export function start(store, root) {
       if (!ok) { page.item = it; update(); }
       return ok;
     } });
-    else if (it.tab !== 'Task' && !filled(it.said) && (it.tab !== 'Out' || it.answered)) bar = talk({ key: it.box(), place: it.box('', 1), hint: it.tab === 'Draft' ? say('Ask for a change') : say('Your reply'), name: it.tab === 'Draft' ? say('Send your change') : say('Send your reply'), focus: page.typing, send: (words) => reply(it, words, next) });
+    else if (it.tab !== 'Task' && !filled(it.said) && (it.tab !== 'Out' || it.answered)) bar = talk({ key: it.box(), place: it.box('', 1), look: it.look, hint: it.tab === 'Draft' ? say('Ask for a change') : say('Your reply'), name: it.tab === 'Draft' ? say('Send your change') : say('Send your reply'), focus: page.typing, send: (words) => reply(it, words, next) });
     return { content, bar, menu: live && [[say('Move to Bin'), 'bin', bin]] };
   }
 
