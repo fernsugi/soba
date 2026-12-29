@@ -385,11 +385,11 @@ export class Snapshot {
 
 // MARK: every Soba action
 
-/** These two grow at the end, and they get long. This is how many boxes one of their rows has. */
-const GROWING = { Hall: 5, Bin: 2 };
+/** These two grow at the end, and they get long. This is how many boxes one of their rows has, and how many rows stand above the first one. */
+const GROWING = { Hall: 5, Bin: 2 }, ABOVE = { Hall: 3, Bin: 1 };
 /** Where the last ten rows before the first empty one begin. A new row can only go under them. */
-function lastTen(rows = [], cols = 0) {
-  const gap = rows.findIndex((line, i) => i > 2 && !line.slice(0, cols).some(filled));
+function lastTen(tab, rows = []) {
+  const cols = GROWING[tab], gap = rows.findIndex((line, i) => i >= ABOVE[tab] && !line.slice(0, cols).some(filled));
   return Math.max(1, (gap < 0 ? rows.length : gap) - 9);
 }
 const alike = (a = [], b = [], cols = 0) => Array.from({ length: cols }, (_, c) => (a[c] ?? '') === (b[c] ?? '')).every(Boolean);
@@ -418,7 +418,7 @@ export class Soba {
    */
   async load(whole = false) {
     const now = this.clock().getTime(), kept = whole || now - this.#kept.at > 600000 ? { at: now, rows: {} } : this.#kept;
-    const from = Object.fromEntries(Object.entries(GROWING).map(([tab, cols]) => [tab, lastTen(kept.rows[tab], cols)]));
+    const from = Object.fromEntries(Object.keys(GROWING).map((tab) => [tab, lastTen(tab, kept.rows[tab])]));
     const names = [...TABS, 'Hall', 'Role', 'Bin'], read = (tabs) => this.backend.read(tabs.map((tab) => (from[tab] > 1 ? { tab, row: from[tab], cols: GROWING[tab] } : { tab })));
     if (this.#missing && this.clock() - this.#missing > 600000) { this.#newest = ['Custom', 'Book']; this.#missing = 0; }
     let grids;

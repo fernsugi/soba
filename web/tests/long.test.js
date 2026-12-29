@@ -63,6 +63,14 @@ test('a refresh asks only for the last ten rows of a long Hall and Bin, and for 
   s.tabs.Hall.splice(3, 200); s.tabs.Bin.splice(1, 201); got = await soba.load(); assert.deepEqual(asked.splice(0), [`'Hall'!A296:E 'Bin'!A193:B`, `'Hall' 'Bin'`]); assert.equal(got.bin.length, 0); assert.deepEqual(rows(got), rows(await all()));
 });
 
+test('an empty row right at the top of Hall or Bin: a new line that lands there comes at once', async () => {
+  for (const [tab, row] of [['Bin', 2], ['Bin', 3], ['Hall', 4]]) {
+    const { s, soba, all } = await longOne({ Hall: 60, Bin: 60 });
+    s.tabs[tab][row - 1] = []; await soba.load(true); s.tabs[tab][row - 1] = line(tab, 'at the top');
+    assert.deepEqual(rows(await soba.load()), rows(await all()), `${tab}, row ${row}`);
+  }
+});
+
 test('a slow old reading never brings back a message that was taken out', async () => {
   const s = new DemoSheet(), read = s.read.bind(s); let now = Date.parse('2026-12-27T07:30:00Z'), wait = null;
   const soba = new Soba({ read: async (areas) => { const got = await read(areas), slow = wait; wait = null; await slow; return got; } }, () => new Date(now)), text = (x) => x.hall.find((m) => m.row === 20).text;
