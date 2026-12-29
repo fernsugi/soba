@@ -1,10 +1,11 @@
 # Tests the iPhone app on a Mac at GitHub. It puts nothing online and nothing on a phone.
-# It starts for every pull request, so “iPhone app” always gets an answer. Nothing changed in “iphone”? Then the Mac isn't needed, and the answer is yes.
+# It starts for every pull request, so “iPhone app” always gets an answer. Nothing changed in “iphone”, or in the examples it shares with the browser? Then the Mac isn't needed, and the answer is yes.
+# Is no Mac free at GitHub? Then nothing is broken, so it asks for one a second time by itself.
 name: Test the iPhone app
 on:
   push:
     branches: [main]
-    paths: ['iphone/**', '.github/workflows/iphone.yml']
+    paths: ['iphone/**', 'web/tests/markdown.json', '.github/workflows/iphone.yml']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -30,7 +31,7 @@ jobs:
           changed=yes
           if [ "$EVENT" = pull_request ]; then
             # A pull request is checked out as a merge. Its first parent is main.
-            files=$(git diff --name-only HEAD^1 HEAD -- iphone .github/workflows/iphone.yml)
+            files=$(git diff --name-only HEAD^1 HEAD -- iphone web/tests/markdown.json .github/workflows/iphone.yml)
             [ -n "$files" ] || changed=no
           fi
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
@@ -40,10 +41,16 @@ jobs:
     if: needs.look.outputs.changed == 'yes'
     runs-on: macos-26
     timeout-minutes: 30
+    outputs:
+      mac: ${{ steps.mac.outputs.mac }}
     defaults:
       run:
         working-directory: iphone
-    steps:
+    steps: &steps
+      - id: mac
+        name: Here is a Mac
+        run: echo "mac=yes" >> "$GITHUB_OUTPUT"
+        working-directory: .
       - uses: actions/checkout@v7
       - run: brew install xcodegen
       - name: Make the project, with no values of anybody
@@ -63,10 +70,23 @@ jobs:
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/tests.xcresult" > "$RUNNER_TEMP/summary.json"
           jq '{result, totalTestCount, passedTests, failedTests, skippedTests, failures: [.testFailures[]? | {testName, failureText}]}' "$RUNNER_TEMP/summary.json"
           jq -e '.passedTests > 0' "$RUNNER_TEMP/summary.json" > /dev/null
-  answer:
-    # The one check to ask for in GitHub's settings. A job that is skipped counts as a yes there, so this one looks at both.
-    name: iPhone app
+  again:
+    name: The same tests, on the second try for a Mac
     needs: [look, tests]
+    # Only when the first try never got a Mac. Did a test fail? Then it stays red.
+    if: ${{ !cancelled() && needs.look.outputs.changed == 'yes' && needs.tests.result != 'success' && needs.tests.outputs.mac != 'yes' }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    outputs:
+      mac: ${{ steps.mac.outputs.mac }}
+    defaults:
+      run:
+        working-directory: iphone
+    steps: *steps
+  answer:
+    # The one check to ask for in GitHub's settings. A job that is skipped counts as a yes there, so this one looks at all of them.
+    name: iPhone app
+    needs: [look, tests, again]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -75,8 +95,12 @@ jobs:
           LOOK: ${{ needs.look.result }}
           CHANGED: ${{ needs.look.outputs.changed }}
           TESTS: ${{ needs.tests.result }}
+          AGAIN: ${{ needs.again.result }}
+          MAC: ${{ needs.tests.outputs.mac || needs.again.outputs.mac }}
         run: |
-          echo "look: $LOOK, changed: $CHANGED, tests: $TESTS"
+          echo "look: $LOOK, changed: $CHANGED, tests: $TESTS, second try: $AGAIN"
           [ "$LOOK" = success ] || exit 1
           if [ "$CHANGED" = no ]; then echo "Nothing to test here."; exit 0; fi
-          [ "$TESTS" = success ]
+          if [ "$TESTS" = success ] || [ "$AGAIN" = success ]; then exit 0; fi
+          if [ "$AGAIN" != skipped ] && [ "$MAC" != yes ]; then echo "There was no free Mac at GitHub, two times. Nothing is broken. Please start it again."; fi
+          exit 1
