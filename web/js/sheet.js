@@ -391,7 +391,7 @@ export class Snapshot {
 // MARK: every Soba action
 
 /**
- * Each write reads the boxes first and stops if someone changed them.
+ * Each write reads the boxes first and stops if someone changed them. Then it looks once more: did someone change them in that very moment? Then it takes its words out again.
  * `backend` is where the boxes live: Google Sheets, or made-up data. It can read(areas), write(area, values),
  * clear(area) and append(area, row). Words are stored just as typed, so “=1+1” never becomes a formula.
  * It can do nothing else. So whatever goes wrong here, no row ever moves or goes away.
@@ -459,19 +459,19 @@ export class Soba {
     if (item.sending) throw new SobaError(say('The team may be sending it already.'));
     if (item.tab === 'Draft' && saysSend(text) && !filled(item.cells[1])) throw new SobaError(noName());
     await this.#same(item);
-    await this.#put({ tab: item.tab, row: 2 + FIELDS[item.tab].length, col: item.col }, text);
+    await this.#fill(item, item.cells.length - 1, text);
   }
   /** Your own request can change until the team has answered it. */
   async rewrite(item, text) {
     text = need(text, say('Write your request first.'));
     if (item.tab !== 'Out' || item.answered) throw new SobaError(say('The team has answered this already. Send a reply instead.'));
     await this.#same(item);
-    await this.#put({ tab: 'Out', row: 3, col: item.col }, text);
+    await this.#fill(item, 0, text);
   }
   async setTask(item, { status, priority }) {
     await this.#same(item);
-    if (status !== undefined) await this.#put({ tab: 'Task', row: 5, col: item.col }, status);
-    if (priority !== undefined) await this.#put({ tab: 'Task', row: 4, col: item.col }, priority);
+    if (status !== undefined) { await this.#fill(item, 2, status); item = new Item('Task', item.col, item.cells.with(2, status)); }
+    if (priority !== undefined) await this.#fill(item, 1, priority);
   }
   /** Save a copy, check the copy, and only then clear the column. */
   async moveToBin(item) {
@@ -492,6 +492,22 @@ export class Soba {
     const [now, labels] = await this.backend.read([boxes(item), { tab: item.tab, row: FIRST, col: 2, rows: 8, cols: 1 }]);
     inPlace(item.tab, labels.map((_, y) => at(labels, y + 1, 1)));
     if (item.cells.some((c, i) => at(now, i + 1, 1) !== c)) throw changed();
+  }
+  /** Writes one box of a card, then reads the whole card back. Did someone change it in that very moment?
+   *  Then your words come out again, so a “send” or a “yes” never stays under something you haven't read. */
+  async #fill(item, i, text) {
+    const spot = { tab: item.tab, row: FIRST + i, col: item.col, rows: 1, cols: 1 };
+    this.beforeWrite();
+    await saving(() => this.backend.write(spot, [[text]]));
+    await afterSaving(async () => {
+      const [now] = await this.backend.read([boxes(item)]), others = item.cells.map((c, n) => [c, at(now, n + 1, 1)]).filter((_, n) => n !== i);
+      if (at(now, i + 1, 1) !== text) throw new SobaError(say('The sheet shows something else in that box. Take another look.'), { changed: true });
+      if (others.every(([old, cell]) => old === cell)) return;
+      // An old reply never goes under new words. And moved to Bin meanwhile? Then nothing stays behind in that column.
+      const empty = (item.tab !== 'Task' && i === item.cells.length - 1) || !others.some(([, cell]) => filled(cell));
+      await this.#put(spot, empty ? '' : item.cells[i]);
+      throw changed();
+    });
   }
   /** Writes only into an empty box or the one we just checked, then reads it back. */
   async #put(place, text) {
