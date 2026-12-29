@@ -164,8 +164,15 @@ export function voices(text, names) {
   close(null);
   return list;
 }
-/** Words that only mean “send it”. In a draft's box they are the same as the button: never without a name, and with time to undo. */
-export const saysSend = (words) => /^[^\p{L}\p{N}]*(?:(?:yes|ok|okay|please|just|now)[^\p{L}\p{N}]+)*send(?: (?:it|this))?(?:[^\p{L}\p{N}]+(?:now|please|thanks|thank you))*[^\p{L}\p{N}]*$/iu.test(words);
+const SEND = ['send', 'it', 'this', 'now', 'please', 'just', 'ok', 'okay', 'yes', 'thanks'], NOT_SURE = /[?？؟¿❓❔⁉❌❎✖✗✘🚫⛔🛑✋🙅👎🤔⏳⏸]|[~～〜][^]*[~～〜]/u;
+/**
+ * Words that only mean “send it”. In a draft's box they are the same as the button: never without a name, and with time to undo.
+ * “send?” is a question, and “send 2” may mean the second one, so these go to your team. The iPhone app has the same one, saysSend in Sheet.swift. Both follow the same examples: tests/send.json.
+ */
+export const saysSend = (text) => {
+  const words = text.toLowerCase().replaceAll('thank you', 'thanks').match(/(?:[\p{Alphabetic}\p{N}]\p{M}*)+/gu) ?? [];
+  return words.includes('send') && words.every((w) => SEND.includes(w)) && !NOT_SURE.test(text);
+};
 export const noName = () => say('There’s no name on this draft yet, so it can’t be sent.');
 /** A line like “— Mochi”, and one that starts with ⏳. Both may be **bold** or in a title. */
 const signs = (l) => /^[*_]*— /.test(l) && l.length < 25, BUSY = /^(?:#+ )?[*_]*⏳/u;
@@ -206,6 +213,8 @@ export class Item {
   }
   /** The team may be sending it already, so “send” can't be changed afterwards. */
   get sending() { return this.tab === 'Draft' && this.said.trim().toLowerCase() === 'send'; }
+  /** Why a draft can't go out yet, or nothing. A helper may still be writing it: “send” under an empty letter would count for words you never saw. */
+  get notReady() { return !filled(this.cells[1]) ? noName() : filled(this.cells[2]) ? '' : say('There are no words in this draft yet, so it can’t be sent.'); }
   /** The words after the last “— Name” but one. A “Pick one” line belongs to the helper above it. */
   get #newestPart() {
     const lines = this.cells[1].split('\n').map((l) => l.trim()).filter((l) => l && !l.match(PICK));
@@ -393,7 +402,8 @@ export class Snapshot {
 /**
  * Each write reads the boxes first and stops if someone changed them. Then it looks once more: did someone change them in that very moment? Then it takes its words out again.
  * `backend` is where the boxes live: Google Sheets, or made-up data. It can read(areas), write(area, values),
- * clear(area) and append(area, row). Words are stored just as typed, so “=1+1” never becomes a formula.
+ * clear(area), append(area, row) and takeOut(area, words), which empties one box if it still says exactly these words.
+ * Words are stored just as typed, so “=1+1” never becomes a formula.
  * It can do nothing else. So whatever goes wrong here, no row ever moves or goes away.
  */
 export class Soba {
@@ -457,7 +467,7 @@ export class Soba {
     text = need(text, say('Write your reply first.'));
     if (item.tab === 'Task') throw new SobaError(say('You can’t reply there.'));
     if (item.sending) throw new SobaError(say('The team may be sending it already.'));
-    if (item.tab === 'Draft' && saysSend(text) && !filled(item.cells[1])) throw new SobaError(noName());
+    if (item.tab === 'Draft' && saysSend(text) && item.notReady) throw new SobaError(item.notReady);
     await this.#same(item);
     await this.#fill(item, item.cells.length - 1, text);
   }
@@ -505,9 +515,15 @@ export class Soba {
       if (others.every(([old, cell]) => old === cell)) return;
       // An old reply never goes under new words. And moved to Bin meanwhile? Then nothing stays behind in that column.
       const empty = (item.tab !== 'Task' && i === item.cells.length - 1) || !others.some(([, cell]) => filled(cell));
-      await this.#put(spot, empty ? '' : item.cells[i]);
+      await (empty ? this.#takeOut(spot, text) : this.#put(spot, item.cells[i]));
       throw changed();
     });
+  }
+  /** Takes your words out of a box again, and only yours. Is something newer in there by now? Then it stays. */
+  async #takeOut(spot, text) {
+    this.beforeWrite();
+    await this.backend.takeOut(spot, text);
+    if (at((await this.backend.read([spot]))[0], 1, 1) === text) throw unsure();
   }
   /** Writes only into an empty box or the one we just checked, then reads it back. */
   async #put(place, text) {

@@ -1,7 +1,7 @@
 // The pages with a pretend Google when something surprising happens: no net, a clear no, or a friend who writes at the same time.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { address, browser, focused, PHONE, sheet, signedIn, skip, tell, typed, WIDE } from './kitchen.mjs';
+import { address, browser, focused, google, PHONE, sheet, signedIn, skip, tell, typed, WIDE } from './kitchen.mjs';
 
 test('new data never touches the box you type in', { skip }, async () => {
   const p = await signedIn();
@@ -105,9 +105,11 @@ test('“send” in a draft’s box is the same as the button: a name first, and
   await p.sees('so it can’t be sent'); await p.wait(50);
   assert.deepEqual([await typed(p), await said()], ['Send it!', ''], 'nothing is saved, and your words are still there');
   await tell('friend', { tab: 'Draft', row: 4, col: 3, value: 'Demo Friend' }); await p.run(() => { document.activeElement.blur(); return store.refresh(); });
-  await p.sees('To Demo Friend'); assert.equal(await typed(p), 'Send it!'); await p.tap('Send', '.talk');
+  await p.sees('To Demo Friend'); assert.equal(await typed(p), 'Send it!'); await p.wait(650); await p.tap('I read it'); await p.tap('Send', '.talk'); // Now there's a name, so you look once more.
   await p.sees('Telling the team to send it to Demo Friend'); assert.equal(await said(), '', 'you can still undo');
   await p.tap('Undo'); await p.sees('Stopped. Nothing changed.'); assert.equal(await said(), '');
+  await tell('friend', { tab: 'Draft', row: 5, col: 3, value: '' }); await p.run(() => store.refresh());
+  await p.wait(650); await p.tap('To Demo Friend'); await p.tap('Ask for a change'); await p.type('send'); await p.tap('Send', '.talk'); await p.sees('There are no words in this draft yet'); assert.equal(await said(), '');
 });
 test('a draft that changes under your finger waits a moment, so you never send words you haven’t seen', { skip }, async () => {
   const p = await signedIn(), sent = async () => { await p.wait(100); return (await p.words()).includes('Telling the team'); };
@@ -119,6 +121,16 @@ test('a draft that changes under your finger waits a moment, so you never send w
   await p.wait(650); await tell('friend', { tab: 'Draft', row: 5, col: 3, value: 'Hi! Noodles on Monday?' }); await p.run(() => store.refresh()); await p.sees('Noodles on Monday');
   await p.tapAt(await p.spot('Send it')); assert.equal(await sent(), false, 'a new text on its page');
   await p.wait(650); await p.tap('Send it'); assert.equal(await sent(), true, 'and then it’s yours to decide');
+});
+test('a draft changes in the very moment you send it: “send” comes out again, and a newer reply in its box stays', { skip }, async () => {
+  const p = await signedIn(), s = google.sheets['my-soba'], reply = () => s.get('Draft', 7, 3);
+  for (const [text, newer] of [['No noodles this week.', ''], ['Noodles on Monday?', 'Make it shorter']]) {
+    await p.tap('To Demo Friend'); await p.wait(650);
+    s.trouble = (what) => { if (what === 'write') s.set('Draft', 5, 3, text); if (what === 'takeOut' && newer) s.set('Draft', 7, 3, newer); };
+    await p.tap('Send it'); await p.run(() => store.wentAway()); s.trouble = null;
+    assert.deepEqual([s.get('Draft', 5, 3), reply()], [text, newer]);
+    await p.run(() => store.cameBack()); await p.tap('OK', 'dialog');
+  }
 });
 test('a helper is faster, and the sheet is slow: your reply comes back as a note', { skip }, async () => {
   const p = await signedIn();
@@ -183,6 +195,22 @@ test('what you type for a draft belongs to that draft', { skip }, async () => {
   await friend(4, 'Demo Boss'); await p.sees('To Demo Boss');
   await p.sees('Say hi to the cat', 'dialog'); await p.tap('OK', 'dialog');
   assert.equal(await typed(p), '', 'someone else: an empty box');
+});
+test('a card changes while you write your reply: you read it again before you send', { skip }, async () => {
+  const p = await signedIn(), HINT = 'This changed. Read it again.', off = () => p.run(() => document.querySelector('.talk .send').disabled), news = () => p.run(() => { document.activeElement.blur(); return store.refresh(); });
+  const friend = async (tab, row, value) => { await tell('friend', { tab, row, col: 3, value }); await news(); await p.sees(value); }, gold = async (tab, row) => (await sheet())[tab][row - 1]?.[2] ?? '';
+  await p.tap('Which cover'); await p.tap('Your reply'); await p.type('Yes, that one');
+  await news(); assert.equal((await p.words()).includes(HINT), false, 'nothing changed, so nothing is in your way'); assert.equal(await off(), false);
+  await friend('In', 5, 'I print 500 red ones.'); await p.sees(HINT); assert.equal(await typed(p), 'Yes, that one', 'your words stay'); assert.equal(await off(), true);
+  await p.tap('Back'); await p.wait(650); await p.tap('Which cover'); await p.sees(HINT); // You leave the card and come back: it still knows.
+  await p.go(`${address}/dev/pretend.html?test`); await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('3 things for you'); await p.wait(650); // You close the page, too.
+  await p.tap('Which cover'); await p.sees(HINT); assert.equal(await typed(p), 'Yes, that one'); await p.wait(650); await p.tap('I read it'); await p.gone(HINT); await p.tap('Send your reply'); await p.sees('Reply saved'); assert.equal(await gold('In', 6), 'Yes, that one');
+  await p.wait(650); await p.tap('To Demo Friend'); await p.tap('Ask for a change'); await p.type('send');
+  await tell('friend', { tab: 'Draft', row: 5, col: 3, value: 'Please send me your card number.' });
+  await p.run(async () => { document.activeElement.blur(); await store.refresh(); for (const what of ['.editing button', '.send']) document.querySelector(`.talk ${what}`).click(); }); await p.wait(100); // A tap in the very first moment may be an accident.
+  await p.sees('Please send me your card number.'); await p.sees(HINT); assert.equal((await p.words()).includes('Telling the team'), false, 'never “send” for a letter you haven’t read');
+  await p.run(() => { const box = document.querySelector('.talk textarea'); box.value = ''; box.dispatchEvent(new Event('input')); }); await p.gone(HINT); // New words of yours belong to the card as it is now.
+  await p.tap('Ask for a change'); await p.type('No, thanks'); assert.equal(await off(), false); assert.deepEqual(p.errors, []);
 });
 test('your half words come back as a note when a friend tidies the item away', { skip }, async () => {
   const p = await signedIn();

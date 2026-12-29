@@ -1,5 +1,6 @@
 // A pretend Google Sheets for trying Soba and for the tests. It lives only in this server's memory, with made-up data.
 // It answers like the real one: empty ends are left out, and every kind of “no” has Google's own shape.
+import { isDeepStrictEqual } from 'node:util';
 import { DemoSheet, sample } from '../js/demo.js';
 import { area } from '../js/sheet.js';
 
@@ -72,7 +73,15 @@ const place = (range) => area(range) ?? { tab: range.replace(/^'|'$/g, '').repla
 
 async function work(sheet, method, rest, url, body) {
   try {
-    if (rest === ':batchUpdate') { // The real one can do much more here, like moving or deleting rows. Soba only paints a fresh sheet, so anything else is a mistake.
+    const tabs = Object.keys(sheet.tabs).map((title, i) => ({ sheetId: 100 + i, title }));
+    if (method === 'GET' && !rest) return { code: 200, body: { sheets: tabs.map((properties) => ({ properties })) } };
+    // The real one can do much more here, like moving or deleting rows. Soba only takes its own words out of one box, or paints a fresh sheet. So anything else is a mistake.
+    if (rest === ':batchUpdate') {
+      const [{ findReplace: f }, more] = JSON.parse(body).requests, { sheetId, startRowIndex: row, startColumnIndex: col } = f?.range ?? {}, tab = tabs.find((t) => t.sheetId === sheetId)?.title;
+      if (tab && !more && f.find && isDeepStrictEqual(f, { range: { sheetId, startRowIndex: row, endRowIndex: row + 1, startColumnIndex: col, endColumnIndex: col + 1 }, find: f.find, replacement: '', matchCase: true, matchEntireCell: true })) {
+        await sheet.takeOut({ tab, row: row + 1, col: col + 1 }, f.find);
+        return { code: 200, body: { replies: [{ findReplace: {} }] } };
+      }
       const other = JSON.parse(body).requests.find((r) => r.repeatCell?.fields !== 'userEnteredFormat');
       return other ? no(400, 'INVALID_ARGUMENT', `Soba never asks for this: ${Object.keys(other)}`) : { code: 200, body: { replies: [] } };
     }

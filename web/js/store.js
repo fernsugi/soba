@@ -151,9 +151,13 @@ export class Store {
   get #place() { return `${this.#me} ${this.sheetID}`; }
   get #box() { return this.isDemo ? this.#demoWords : (this.#words[this.#place] ??= {}); }
   word(key) { return this.#box[key]; }
+  /** What the card said when you began to type, as a short code. It stays with your words as long as they're there, also when you close the page. */
+  saw(key) { return this.#box[`saw-${key}`]; }
+  setSaw(key, look) { this.setWord(`saw-${key}`, look); }
   /** Keeps your words in this browser, so a closed page loses nothing. */
   setWord(key, text) {
     if (this.phase !== 'open') return; // Signed out, so nothing is kept any more.
+    if (!filled(text) && this.saw(key)) this.setSaw(key, '');
     const mine = this.#box, before = mine[key];
     if (filled(text)) mine[key] = text; else delete mine[key];
     if (this.isDemo || this.#over) return;
@@ -162,7 +166,7 @@ export class Store {
     if (!Object.keys(kept).length) delete all[this.#place];
     const saved = this.#store(WORDS, Object.keys(all).length ? JSON.stringify(all) : '');
     if (saved) this.#keptWords = all;
-    if (filled(text) || !saved) this.#own.add(spot); else this.#own.delete(spot);
+    if ((filled(text) && !key.startsWith('saw-')) || !saved) this.#own.add(spot); else this.#own.delete(spot);
   }
   /** Takes your words out of the box to send them. Another tab may have sent the same ones a moment ago, and this one didn't hear of it yet. So it looks right now, and false means “they're gone already”. */
   takeWord(key, words) {
@@ -183,7 +187,7 @@ export class Store {
     if (this.isDemo) return [];
     const known = new Set(Object.values(this.data?.items ?? {}).flat().flatMap((i) => i.cells).map((c) => c.trim()));
     const mine = [this.#stored(WORDS, {}), this.#words].flatMap((all) => Object.entries(all)).filter(([place]) => place.startsWith(`${this.#me} `));
-    return [...new Set(mine.flatMap(([, box]) => Object.values(box)).map((w) => w.trim()))].filter((w) => w && !known.has(w));
+    return [...new Set(mine.flatMap(([, box]) => Object.entries(box)).map(([key, w]) => (key.startsWith('saw-') ? '' : w.trim())))].filter((w) => w && !known.has(w));
   }
   get isTyping() { return this.#typing; }
   /** Someone types or talks into a box. New data waits until they're done. */

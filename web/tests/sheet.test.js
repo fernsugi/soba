@@ -1,5 +1,6 @@
 // The rules of a Soba sheet. The same checks as in the iPhone app, plus a few that try to break it.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { blank, longLists } from '../js/blank.js';
 import { DemoSheet, sample } from '../js/demo.js';
@@ -140,6 +141,19 @@ test('someone changes a card in the very moment you write: your words come out a
   justBefore(sheet, () => [3, 4, 5, 6].forEach((row) => sheet.set('In', row, 3, '')));
   await changed(soba.reply(tidied, 'Red bowl'));
   same((await soba.load()).items.In, [], 'nothing stays behind in an empty column');
+});
+test('your words come out again, and a newer reply in the same box stays', async () => {
+  const [sheet, soba] = make(), draft = async () => (await soba.load()).items.Draft[0], box = () => sheet.get('Draft', 7, 3); let n = 0;
+  const thenSo = (work) => { sheet.trouble = (what) => { if (what === 'write') sheet.set('Draft', 5, 3, `Text ${n += 1}`); if (what === 'takeOut') work(); }; };
+  thenSo(() => sheet.set('Draft', 7, 3, 'Make it shorter'));
+  await changed(soba.reply(await draft(), 'send'));
+  same(box(), 'Make it shorter', 'your phone wrote this in the very moment the browser took out its “send”');
+  // Google says no, or it says yes and the words are still there? Then nobody empties the box blindly, and you hear “Check if it’s there”.
+  const look = (e) => e instanceof SobaError && e.maybeSaved && !e.changed;
+  thenSo(() => { throw new SobaError('no'); });
+  await assert.rejects(soba.reply(await draft(), 'send'), look); same(box(), 'send');
+  sheet.set('Draft', 7, 3, ''); sheet.takeOut = async () => {};
+  await assert.rejects(soba.reply(await draft(), 'send it'), look); same(box(), 'send it');
 });
 test('the same for a task and for your own request: they get their old words back', async () => {
   const [sheet, soba] = make(), task = (await soba.load()).items.Task[0];
@@ -416,8 +430,9 @@ test('two finished things with the same words both get their own row in Bin', as
   assert.equal(sheet.tabs.Bin.length - rows, 2);
 });
 test('typing “send” in a draft’s box is the same as the button, so never without a name', async () => {
-  for (const words of ['send', 'Send!', ' SEND it ', 'Yes, send it', 'ok send', 'please send it now', 'send 📨', '“send”']) assert.ok(saysSend(words), words);
-  for (const words of ['Send it to Mia instead', 'don’t send', 'Don’t send it yet', 'sender', 'send it but shorter', 'No, wait', '']) assert.ok(!saysSend(words), words);
+  const { yes, no } = JSON.parse(readFileSync(new URL('send.json', import.meta.url), 'utf8')); // The iPhone app's tests read the same list.
+  for (const words of yes) assert.ok(saysSend(words), words);
+  for (const words of no) assert.ok(!saysSend(words), words);
   const [sheet, soba] = make();
   sheet.set('Draft', 4, 3, '');
   const [d] = (await soba.load()).items.Draft;
@@ -425,6 +440,9 @@ test('typing “send” in a draft’s box is the same as the button, so never w
   same([sheet.get('Draft', 7, 3), sheet.writes], ['', 0]);
   await soba.reply(d, 'Send it to Mia');
   assert.equal(sheet.get('Draft', 7, 3), 'Send it to Mia', 'a change is fine');
+  sheet.set('Draft', 4, 3, 'Ann'); sheet.set('Draft', 5, 3, ''); sheet.set('Draft', 7, 3, ''); // A helper is still writing it.
+  await assert.rejects(soba.reply((await soba.load()).items.Draft[0], 'send'), /no words in this draft/);
+  assert.equal(sheet.get('Draft', 7, 3), '');
 });
 test('the team’s ⏳ isn’t counted', async () => {
   const [sheet, soba] = make();
