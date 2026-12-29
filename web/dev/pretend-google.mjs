@@ -68,7 +68,10 @@ function trim(grid) {
   while (rows.length && !rows.at(-1).length) rows.pop();
   return rows;
 }
-const place = (range) => area(range) ?? { tab: range.replace(/^'|'$/g, '').replaceAll("''", "'") };
+const place = (range) => {
+  const [, tab = range, row, last] = /^(.+)!A(\d+):([A-Z])$/.exec(range) ?? []; // “'Hall'!A440:E” goes to the end.
+  return area(range) ?? { tab: tab.replace(/^'|'$/g, '').replaceAll("''", "'"), ...(row && { row: Number(row), cols: last.charCodeAt(0) - 64 }) };
+};
 
 async function work(sheet, method, rest, url, body) {
   try {
@@ -77,7 +80,9 @@ async function work(sheet, method, rest, url, body) {
       return other ? no(400, 'INVALID_ARGUMENT', `Soba never asks for this: ${Object.keys(other)}`) : { code: 200, body: { replies: [] } };
     }
     if (method === 'GET') {
-      const ranges = url.searchParams.getAll('ranges');
+      const ranges = url.searchParams.getAll('ranges'), end = (tab) => Math.max(1000, sheet.tabs[tab]?.length ?? 0); // A new tab has 1,000 rows.
+      const over = ranges.find((r) => { const { tab, row, rows } = place(r); return row && !rows && row > end(tab); });
+      if (over) return no(400, 'INVALID_ARGUMENT', `Range (${over.replaceAll("'", '')}) exceeds grid limits. Max rows: ${end(place(over).tab)}, max columns: 24`);
       const grids = await sheet.read(ranges.map(place));
       return { code: 200, body: { valueRanges: grids.map((g, i) => { const values = trim(g); return { range: ranges[i], majorDimension: 'ROWS', ...(values.length && { values }) }; }) } };
     }
