@@ -1,0 +1,22 @@
+{
+  "about": "What you can type under a draft. “yes” is the same as the button “Send it”: it needs a name, and you have five seconds to undo. “no” goes to your team as words. Both apps follow this list.",
+  "yes": [
+    "send", "Send!", " SEND it ", "Send it!", "Send it.", "ok send",
+    "ok, send", "Okay, send it", "Yes, send it", "yes send", "please send it now", "Please send this now 📨",
+    "just send", "Just send it", "send now", "send it now, please", "send, thanks", "Send it, thank you!",
+    "Send it, yes", "send, ok", "send please", "send\nplease", "“send”", "\"send\"",
+    "👍 send", "send 📨", "send 👍", "send 🙏", "send…", "send~"
+  ],
+  "no": [
+    "", "it", "yes", "ok", "please", "No, wait",
+    "send?", "send it?", "Send it now?", "send？", "send ❓", "Can you send it?",
+    "Should I send it?", "don’t send", "don't send it", "Don’t send it yet", "do not send", "not now, send it later",
+    "send later", "send tomorrow", "send 2", "send #2", "2 send", "send 2️⃣",
+    "send 🅰️", "send at 5", "❌ send", "send ❌", "🚫 send", "send 👎",
+    "❎ send", "send ✗", "✘ send", "¿send", "⏳ send", "⏸️ send",
+    "🙅 send", "✋ send", "send 🤔", "send it but shorter", "Send it, but shorter", "Send it to Mia instead",
+    "Send it to Ann", "send you", "send me", "thank you", "thanks", "sender",
+    "Resend", "sending", "sent", "unsend", "보내", "send 해줘",
+    "送って", "sendして"
+  ]
+}

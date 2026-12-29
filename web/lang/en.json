@@ -194,6 +194,7 @@
   "Someone just updated this. Take another look, then try again.": "Someone just updated this. Take another look, then try again.",
   "The connection dropped while saving. Check if it’s there before you do it again.": "The connection dropped while saving. Check if it’s there before you do it again.",
   "There’s no name on this draft yet, so it can’t be sent.": "There’s no name on this draft yet, so it can’t be sent.",
+  "There are no words in this draft yet, so it can’t be sent.": "There are no words in this draft yet, so it can’t be sent.",
   "Go for it": "Go for it",
   "To {name}": "To {name}",
   "(no words yet)": "(no words yet)",

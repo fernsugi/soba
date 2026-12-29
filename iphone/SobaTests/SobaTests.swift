@@ -56,8 +56,12 @@ final class SobaTests: XCTestCase {
 
     /// 1. Typing “send” is the Send button: only with a name, and with time to undo.
     @MainActor func testTypingSendIsTheSendButton() async throws {
-        for yes in ["send", " Send it! ", "ok, send", "Please send this now 📨"] { XCTAssertTrue(Soba.saysSend(yes), yes) }
-        for no in ["Send it, but shorter", "don't send it", "send?", "it", "Resend", "Send it to Ann"] { XCTAssertFalse(Soba.saysSend(no), no) }
+        // The browser's tests read the same list.
+        struct List: Decodable { let yes, no: [String] }
+        let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: "web/tests/send.json")
+        let list = try JSONDecoder().decode(List.self, from: Data(contentsOf: file))
+        for yes in list.yes { XCTAssertTrue(Soba.saysSend(yes), yes) }
+        for no in list.no { XCTAssertFalse(Soba.saysSend(no), no) }
         let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
         await sheet.set("Draft", 4, 3, "")
         await store.open(sheet)

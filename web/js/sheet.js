@@ -161,8 +161,15 @@ export function voices(text, names) {
   close(null);
   return list;
 }
-/** Words that only mean “send it”. In a draft's box they are the same as the button: never without a name, and with time to undo. */
-export const saysSend = (words) => /^[^\p{L}\p{N}]*(?:(?:yes|ok|okay|please|just|now)[^\p{L}\p{N}]+)*send(?: (?:it|this))?(?:[^\p{L}\p{N}]+(?:now|please|thanks|thank you))*[^\p{L}\p{N}]*$/iu.test(words);
+const SEND = ['send', 'it', 'this', 'now', 'please', 'just', 'ok', 'okay', 'yes', 'thanks'], NOT_SURE = /[?？؟¿❓❔⁉❌❎✖✗✘🚫⛔🛑✋🙅👎🤔⏳⏸]/u;
+/**
+ * Words that only mean “send it”. In a draft's box they are the same as the button: never without a name, and with time to undo.
+ * “send?” is a question, and “send 2” may mean the second one, so these go to your team. The iPhone app has the same one, saysSend in Sheet.swift. Both follow the same examples: tests/send.json.
+ */
+export const saysSend = (text) => {
+  const words = text.toLowerCase().replaceAll('thank you', 'thanks').match(/[\p{Alphabetic}\p{N}]+/gu) ?? [];
+  return words.includes('send') && words.every((w) => SEND.includes(w)) && !NOT_SURE.test(text);
+};
 export const noName = () => say('There’s no name on this draft yet, so it can’t be sent.');
 /** Plain web links: they open the app when it's there, and the website when it isn't. */
 const HELPERS = [['Claude', 'https://claude.ai/code/'], ['Codex', 'https://chatgpt.com/codex/open-app'], ['ChatGPT', 'https://chatgpt.com/']];
@@ -201,6 +208,8 @@ export class Item {
   }
   /** The team may be sending it already, so “send” can't be changed afterwards. */
   get sending() { return this.tab === 'Draft' && this.said.trim().toLowerCase() === 'send'; }
+  /** Why a draft can't go out yet, or nothing. A helper may still be writing it: “send” under an empty letter would count for words you never saw. */
+  get notReady() { return !filled(this.cells[1]) ? noName() : filled(this.cells[2]) ? '' : say('There are no words in this draft yet, so it can’t be sent.'); }
   /** The words after the last “— Name” but one. A “Pick one” line belongs to the helper above it. */
   get #newestPart() {
     const lines = this.cells[1].split('\n').map((l) => l.trim()).filter((l) => l && !l.match(PICK));
@@ -452,7 +461,7 @@ export class Soba {
     text = need(text, say('Write your reply first.'));
     if (item.tab === 'Task') throw new SobaError(say('You can’t reply there.'));
     if (item.sending) throw new SobaError(say('The team may be sending it already.'));
-    if (item.tab === 'Draft' && saysSend(text) && !filled(item.cells[1])) throw new SobaError(noName());
+    if (item.tab === 'Draft' && saysSend(text) && item.notReady) throw new SobaError(item.notReady);
     await this.#same(item);
     await this.#fill(item, item.cells.length - 1, text);
   }

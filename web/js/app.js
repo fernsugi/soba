@@ -168,7 +168,7 @@ export function start(store, root) {
   /** The words from a draft's box. “send” there does the same as the button. */
   function reply(item, words, then) {
     const send = item.tab === 'Draft' && saysSend(words);
-    if (send && !filled(item.cells[1])) { store.say(noName(), 8); return false; }
+    if (send && item.notReady) { store.say(item.notReady, 8); return false; }
     then();
     if (!send) return store.answer(item, words);
     store.sendDraft(item, shortName(item));

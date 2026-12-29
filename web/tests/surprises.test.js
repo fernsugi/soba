@@ -108,6 +108,8 @@ test('“send” in a draft’s box is the same as the button: a name first, and
   await p.sees('To Demo Friend'); assert.equal(await typed(p), 'Send it!'); await p.wait(650); await p.tap('I read it'); await p.tap('Send', '.talk'); // Now there's a name, so you look once more.
   await p.sees('Telling the team to send it to Demo Friend'); assert.equal(await said(), '', 'you can still undo');
   await p.tap('Undo'); await p.sees('Stopped. Nothing changed.'); assert.equal(await said(), '');
+  await tell('friend', { tab: 'Draft', row: 5, col: 3, value: '' }); await p.run(() => store.refresh());
+  await p.wait(650); await p.tap('To Demo Friend'); await p.tap('Ask for a change'); await p.type('send'); await p.tap('Send', '.talk'); await p.sees('There are no words in this draft yet'); assert.equal(await said(), '');
 });
 test('a draft that changes under your finger waits a moment, so you never send words you haven’t seen', { skip }, async () => {
   const p = await signedIn(), sent = async () => { await p.wait(100); return (await p.words()).includes('Telling the team'); };

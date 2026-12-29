@@ -554,10 +554,12 @@ struct Soba {
     }
 
     static var noName: String { say("There’s no name on this draft yet, so it can’t be sent.") }
-    /// “send”, “Send it!” or “ok, send” means the Send button. “Send it, but shorter” is a change.
+    /// “send”, “Send it!” or “ok, send” means the Send button. “Send it, but shorter” is a change, “send?” is a question, and “send 2” may mean the second one.
+    /// The browser has the same one, saysSend in web/js/sheet.js. Both follow the same examples: web/tests/send.json.
     static func saysSend(_ text: String) -> Bool {
-        let words = text.lowercased().split { !$0.isLetter }.map(String.init)
-        return words.contains("send") && !text.contains("?") && words.allSatisfy { ["send", "it", "this", "now", "please", "ok", "okay", "yes"].contains($0) }
+        let words = text.lowercased().replacingOccurrences(of: "thank you", with: "thanks").split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        return words.contains("send") && words.allSatisfy { ["send", "it", "this", "now", "please", "just", "ok", "okay", "yes", "thanks"].contains($0) }
+            && !text.unicodeScalars.contains { "?？؟¿❓❔⁉❌❎✖✗✘🚫⛔🛑✋🙅👎🤔⏳⏸".unicodeScalars.contains($0) }
     }
 
     /// Your own request can change until the team has answered it.

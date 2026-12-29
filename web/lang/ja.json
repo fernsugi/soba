@@ -194,6 +194,7 @@
   "Someone just updated this. Take another look, then try again.": "たったいま、誰かが内容を変えました。もう一度見てから、お試しください。",
   "The connection dropped while saving. Check if it’s there before you do it again.": "保存中に接続が切れました。やり直す前に、保存されているか確認してください。",
   "There’s no name on this draft yet, so it can’t be sent.": "まだ宛先の名前がないので、この下書きは送れません。",
+  "There are no words in this draft yet, so it can’t be sent.": "まだ本文がないので、この下書きは送れません。",
   "Go for it": "お願いします",
   "To {name}": "{name}へ",
   "(no words yet)": "（まだ何もありません）",
