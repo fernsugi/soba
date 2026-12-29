@@ -124,6 +124,36 @@ test('a reply stops when the sheet changed', async () => {
   await changed(soba.reply(item, 'A'));
   assert.equal(sheet.get('In', 6, 3), '');
 });
+/** Someone changes the sheet after Soba looked, right before it writes. */
+const justBefore = (sheet, change) => { sheet.trouble = (what) => { if (what === 'write') { sheet.trouble = null; change(); } }; };
+test('someone changes a card in the very moment you write: your words come out again', async () => {
+  const [sheet, soba] = make(), first = async (tab) => (await soba.load()).items[tab][0], draft = await first('Draft');
+  justBefore(sheet, () => sheet.set('Draft', 5, 3, 'Another text'));
+  await changed(soba.reply(draft, 'send'));
+  same([sheet.get('Draft', 5, 3), sheet.get('Draft', 7, 3)], ['Another text', ''], 'no “send” under a new text');
+  await soba.reply(await first('In'), 'Blue bowl');
+  const asked = await first('In');
+  justBefore(sheet, () => sheet.set('In', 4, 3, 'Another why'));
+  await changed(soba.reply(asked, 'Red bowl'));
+  same([sheet.get('In', 4, 3), sheet.get('In', 6, 3)], ['Another why', ''], 'an old reply never goes under new words');
+  const tidied = await first('In');
+  justBefore(sheet, () => [3, 4, 5, 6].forEach((row) => sheet.set('In', row, 3, '')));
+  await changed(soba.reply(tidied, 'Red bowl'));
+  same((await soba.load()).items.In, [], 'nothing stays behind in an empty column');
+});
+test('the same for a task and for your own request: they get their old words back', async () => {
+  const [sheet, soba] = make(), task = (await soba.load()).items.Task[0];
+  justBefore(sheet, () => sheet.set('Task', 3, 3, 'Another task'));
+  await changed(soba.setTask(task, { status: 'Done' }));
+  same([sheet.get('Task', 3, 3), sheet.get('Task', 5, 3)], ['Another task', task.cells[2]]);
+  await soba.setTask((await soba.load()).items.Task[0], { status: 'Waiting', priority: 'Low' });
+  same([sheet.get('Task', 5, 3), sheet.get('Task', 4, 3)], ['Waiting', 'Low'], 'two changes in one go still work');
+  await soba.ask('Tea?');
+  const wish = (await soba.load()).items.Out.at(-1);
+  justBefore(sheet, () => sheet.set('Out', 4, wish.col, 'Green or black?\n— Miso'));
+  await changed(soba.rewrite(wish, 'Coffee?'));
+  same([sheet.get('Out', 3, wish.col), sheet.get('Out', 4, wish.col)], ['Tea?', 'Green or black?\n— Miso'], 'the answer still stands under its own question');
+});
 test('a new row above your reply: Soba stops, so your words never land in the wrong box', async () => {
   const [sheet, soba] = make(), s = await soba.load(), moved = (work) => assert.rejects(work, /^SobaError: The rows in “(In|Out)” are different now|^Error: The rows in “(In|Out)” are different now/);
   for (const tab of ['In', 'Out']) sheet.tabs[tab].splice(4, 0, ['', '🔗  Link']);

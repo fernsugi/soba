@@ -16,6 +16,11 @@ The newest things come first.
 - The language switch is a small globe now. You find it at the bottom of More. On a computer it’s at the bottom left. “How Soba works” tells you about it, too.
 - The small line “5 seconds to undo” is back in the middle, right under its button.
 
+**Safer, in the browser**
+
+- A draft changes in the very moment you tap “Send it”? Then your “send” comes out again, and Soba asks you to take another look. So nothing goes out that you haven’t read. The iPhone app does this already.
+- An AI puts a card in Bin a moment too fast and never sees your reply? Then you get your words back in a note.
+
 **Better, on the iPhone**
 
 - `**Bold**` words, lists, and links with a name look the way they’re meant here, too, just like in the browser. A message you send keeps every sign.
