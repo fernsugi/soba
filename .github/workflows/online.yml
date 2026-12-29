@@ -1,17 +1,40 @@
 # Puts the browser version online. It starts by itself when a change in “web” is merged into main. Someone who runs this project can also press “Run workflow”.
 # First all tests run. Is one red? Then nothing goes online, and the old page stays. In a pull request only the tests run.
+# It starts for every pull request, so “Web page” always gets an answer. Nothing changed in “web”? Then there is nothing to test, and the answer is yes.
 name: Put Soba online
 on:
   push:
     branches: [main]
     paths: ['web/**']
   pull_request:
-    paths: ['web/**', '.github/workflows/online.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  look:
+    name: Did the web page change?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.look.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: look
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          changed=yes
+          if [ "$EVENT" = pull_request ]; then
+            # A pull request is checked out as a merge. Its first parent is main.
+            files=$(git diff --name-only HEAD^1 HEAD -- web .github/workflows/online.yml)
+            [ -n "$files" ] || changed=no
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
   tests:
+    needs: look
+    if: needs.look.outputs.changed == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -25,6 +48,23 @@ jobs:
           node-version: 24
       - run: node --test --test-timeout=60000 --test-concurrency=1 --test-shard=${{ matrix.part }}/6 "tests/*.test.js"
         working-directory: web
+  answer:
+    # The one check to ask for in GitHub's settings. A job that is skipped counts as a yes there, so this one looks at both.
+    name: Web page
+    needs: [look, tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          LOOK: ${{ needs.look.result }}
+          CHANGED: ${{ needs.look.outputs.changed }}
+          TESTS: ${{ needs.tests.result }}
+        run: |
+          echo "look: $LOOK, changed: $CHANGED, tests: $TESTS"
+          [ "$LOOK" = success ] || exit 1
+          if [ "$CHANGED" = no ]; then echo "Nothing to test here."; exit 0; fi
+          [ "$TESTS" = success ]
   online:
     needs: tests
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
