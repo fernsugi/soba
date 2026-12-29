@@ -44,6 +44,10 @@ a { color: var(--word); }
 h1.words, .words h1 { font-weight: 400; }
 .title, .big, .button, .plain { text-wrap: pretty; }
 .words { line-height: 1.4; }
+/* **Bold**, `code` and links from the helpers. */
+code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, currentColor 9%, transparent); font: .9em ui-monospace, 'SF Mono', Menlo, monospace; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.head { font-size: 1.15em; }
+.words a, .title a, .wish a { unicode-bidi: isolate; }
 .soft, .quiet { color: var(--soft); }
 .quiet { padding: 8px 4px; }
 .under { margin-top: -10px; padding: 0 4px; text-align: center; text-wrap: balance; } /* It belongs to the button above it. */
@@ -149,7 +153,7 @@ h1.words, .words h1 { font-weight: 400; }
 .busy { color: var(--gold-ink); }
 .steps { display: grid; gap: 8px; padding: 0 4px 0 1.6rem; line-height: 1.4; }
 .help { display: grid; gap: 4px; padding: 16px; }
-.wish { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; padding: 16px; border-radius: 22px; h2 { align-self: center; overflow-wrap: anywhere; } }
+.wish { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; padding: 16px; border-radius: 22px; h2 { align-self: center; white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; } }
 .topping { display: block; width: 44px; height: 44px; border-radius: 50%; background: var(--tint); }
 .chips { display: flex; gap: 8px; margin: -4px -16px; padding: 0 16px; overflow: auto hidden; scrollbar-width: none; }
 .chips button {

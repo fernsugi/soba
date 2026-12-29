@@ -1,6 +1,7 @@
 // What a Soba sheet looks like, and how to read and write it safely.
 // The same rules as in the iPhone app. No page code in here, so it can be tested on its own.
 
+import { bare } from './marks.js';
 import { language, say } from './words.js';
 
 /** The four tabs with one item per column, and the labels of their boxes from row 3 down. */
@@ -33,7 +34,9 @@ export const split = (s) => Array.from(letters.segment(s), (x) => x.segment);
 export const number = (words) => { let n = 5381; for (const c of words) n = (Math.imul(n, 33) ^ c.codePointAt(0)) >>> 0; return n.toString(36); };
 /** “Ｓｏｂａ” in wide letters is “soba”, too. */
 const plain = (s) => s.normalize('NFKC').toLocaleLowerCase();
-export const has = (s, words) => plain(s).includes(plain(words));
+/** Without the signs of Markdown, quickly. So “bold word” finds “a **bold** word”, too. */
+const light = (s) => s.replace(/\]\([^()\s]*\)|[*_~`[\]\\]+/g, '');
+export const has = (s, words) => { const all = plain(s), find = plain(words), some = light(find); return all.includes(find) || (some !== '' && light(all).includes(some)); };
 
 /** The first part of a long text, or null when it's short enough already. */
 export function short(text, size, lines) {
@@ -75,7 +78,7 @@ export function when(text, today = stamp().slice(0, 10)) {
 }
 
 /** The first line of a page in your Book, without its dot. */
-export const hint = (text) => (text.split('\n').find(filled) ?? '').replace(/^[•\-–*\s]+|[•\-–*\s]+$/g, '');
+export const hint = (text) => (bare(text).split('\n').find(filled) ?? '').replace(/^[•·▎\-–*\s]+|[•·\-–*\s]+$/g, '');
 
 // MARK: places in the sheet
 
@@ -140,7 +143,7 @@ const OPEN_HOW = /\b(?:write|type|reply|say|tell|pick|choose|which)\b|(?:써|적
 export function voices(text, names) {
   const known = names.map((n) => n.trim()).filter(filled), lines = text.split('\n'), last = lines.findLastIndex(filled);
   if (!known.length || !/[—–]/.test(text)) return filled(text) ? [{ name: null, text: text.trim() }] : [];
-  const sign = new RegExp(`(?:^|\\s)[—–]\\s*(${known.map((n) => n.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')).join('|')})[^\\p{L}\\p{N}]*$`, 'iu');
+  const sign = new RegExp(`(?:^|\\s)[*_]*[—–]\\s*[*_]*(${known.map((n) => n.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')).join('|')})[^\\p{L}\\p{N}]*$`, 'iu');
   const list = [];
   let part = [];
   const close = (name) => {
@@ -171,6 +174,8 @@ export const saysSend = (text) => {
   return words.includes('send') && words.every((w) => SEND.includes(w)) && !NOT_SURE.test(text);
 };
 export const noName = () => say('There’s no name on this draft yet, so it can’t be sent.');
+/** A line like “— Mochi”, and one that starts with ⏳. Both may be **bold** or in a title. */
+const signs = (l) => /^[*_]*— /.test(l) && l.length < 25, BUSY = /^(?:#+ )?[*_]*⏳/u;
 /** Plain web links: they open the app when it's there, and the website when it isn't. */
 const HELPERS = [['Claude', 'https://claude.ai/code/'], ['Codex', 'https://chatgpt.com/codex/open-app'], ['ChatGPT', 'https://chatgpt.com/']];
 
@@ -195,9 +200,9 @@ export class Item {
    *  Do they also ask you something with “Pick one”? Then it's your turn, unless ⏳ comes first. An older “Pick one” above doesn't count. */
   get stillGoing() {
     if (this.tab !== 'Out' || !this.cells[1].includes('⏳')) return false;
-    const lines = this.cells[1].split('\n').map((l) => l.trim()).filter(Boolean), start = lines.slice(0, -1).findLastIndex((l) => l.startsWith('— ') && l.length < 25) + 1;
+    const lines = this.cells[1].split('\n').map((l) => l.trim()).filter(Boolean), start = lines.slice(0, -1).findLastIndex(signs) + 1;
     const newest = lines.slice(start), ask = this.#pick;
-    return newest[0].startsWith('⏳') || ((!ask || ask.over) && newest.some((l) => l.startsWith('⏳')));
+    return BUSY.test(newest[0]) || ((!ask || ask.over) && newest.some((l) => BUSY.test(l)));
   }
   get answered() { return this.tab === 'Out' && filled(this.cells[1]); }
   get done() { return this.tab === 'Task' && this.cells[2] === 'Done'; }
@@ -213,13 +218,13 @@ export class Item {
   /** The words after the last “— Name” but one. A “Pick one” line belongs to the helper above it. */
   get #newestPart() {
     const lines = this.cells[1].split('\n').map((l) => l.trim()).filter((l) => l && !l.match(PICK));
-    return lines.slice(lines.slice(0, -1).findLastIndex((l) => l.startsWith('— ') && l.length < 25) + 1).join('\n');
+    return lines.slice(lines.slice(0, -1).findLastIndex(signs) + 1).join('\n');
   }
   /** An app you're asked to open, in In or in the newest part of an answer. “Open Claude”, “open the Claude app” and “open our chat in Claude” count, a helper's signature doesn't.
    *  Not after a no, like “Don't open Claude” or “You don't have to open Claude”. */
   get app() {
     if (!['In', 'Out'].includes(this.tab) || !this.needsYou) return null;
-    const words = this.tab === 'In' ? this.cells.slice(0, 3).join('\n') : this.#newestPart;
+    const words = bare(this.tab === 'In' ? this.cells.slice(0, 3).join('\n') : this.#newestPart);
     const found = HELPERS.find(([name]) => new RegExp(`(?<!\\b(?:don['’]t|do not|never|no need to|don['’]t (?:need|have) to|do not (?:need|have) to) )\\bopen (?:(?:the |your )?|[^.!?\\n]{1,60} in (?:the |your )?)${name}\\b`, 'i').test(words));
     return found ? { name: found[0], link: found[1] } : null;
   }
@@ -229,7 +234,7 @@ export class Item {
   /** The line there that sets your one-tap answers: “Pick one: yes / no / later”. ⏳ or ✅ in front of a line below it means: a helper took your answer already, so that question is over. */
   get #pick() {
     const line = [...this.#asked.matchAll(PICK)].at(-1);
-    if (line) line.over = this.#asked.slice(line.index + line[0].length).split('\n').some((l) => /^[⏳✅]/u.test(l.trim()));
+    if (line) line.over = this.#asked.slice(line.index + line[0].length).split('\n').some((l) => /^[*_]*[⏳✅]/u.test(l.trim()));
     return line;
   }
   /** All the answers in that line. */

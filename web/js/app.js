@@ -2,6 +2,7 @@
 import { bowl, face, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
+import { bare, marks } from './marks.js';
 import { around, filled, FULL, has, hint, KINDS, kindNames, noName, PRIORITIES, saysSend, short, STATUSES, shown as label, voices, when } from './sheet.js';
 import { choices, days, language, preference, say, useLanguage } from './words.js';
 
@@ -9,6 +10,10 @@ const tabsText = () => [['home', say('Home')], ['hall', say('Hall')], ['tasks', 
 /** What's behind “More”: its place, its name and its picture. On a computer they're in the menu on the left. */
 const rooms = () => [['bros', say('The bros'), 'bros'], ['book', say('Book'), 'books'], ['bin', say('Bin'), 'bin'], ['custom', say('Custom'), 'custom'], ['help', say('How Soba works'), 'book']];
 const SYMBOL = { In: 'ask', Out: 'answer', Draft: 'mail', Task: 'check' };
+/** How a piece of Markdown looks on the page. */
+const LOOKS = [['code', 'code'], ['gone', 's'], ['slanted', 'em'], ['bold', 'strong']];
+/** “Mochi, Tofu, Everyone” is for everyone, too. Then the names say nothing new. */
+const forAll = (to) => to.split(/[,，、\n]/).some((x) => x.trim() === 'Everyone');
 /** On a computer the menu stays on the left. In a wide window the list and the one you read sit side by side. A phone on its side stays a phone. “em” counts letters, so with big letters the simpler page comes sooner. */
 const DESK = matchMedia('(min-width: 45em) and (min-height: 31.25em)'), WIDE = matchMedia('(min-width: 67.5em) and (min-height: 31.25em)');
 /** A low page, like on a phone on its side. */
@@ -96,33 +101,26 @@ export function start(store, root) {
   const tag = (text, gold) => h('span', { class: gold ? 'tag gold' : 'tag' }, text);
   const color = (name) => { const i = store.data?.bros.findIndex((b) => b.name === name) ?? 0; return Math.max(i, 0) % 7; };
 
-  /** Plain words from the sheet, with web links you can tap. With `heads`, a short line that ends with “:” is a small heading. */
-  function linked(text, heads = false) {
-    const out = [];
-    let from = 0;
-    for (const m of text.matchAll(/https?:\/\/[^\s<>"“”„«»「」、。]+/g)) {
-      const url = m[0].replace(/[.,;:!?'’)\]]+$/, (end) => (end.includes(')') && m[0].includes('(') ? end.slice(0, end.indexOf(')') + 1) : ''));
-      if (!URL.canParse(url)) continue;
-      out.push(...plain(text.slice(from, m.index), heads), h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, url));
-      from = m.index + url.length;
-    }
-    return [...out, ...plain(text.slice(from), heads)];
-  }
-  function plain(text, heads) {
-    if (!heads) return [text];
-    return text.split(/(\n)/).map((l) => (l.length < 80 && l.endsWith(':') && !/^[•\-–*0-9]/.test(l) ? h('strong', {}, l) : l));
-  }
+  /** Words from the sheet, the way they're meant: **bold**, lists, and web links you can tap. With `heads`, a short line that ends with “:” is a small heading. */
+  const linked = (text, heads = false, { flat, ...how } = {}) => marks(text, { heads, ...how }).map(({ words, url, soft, big, ...look }) => {
+    let kid = words;
+    for (const [name, as] of LOOKS) if (look[name]) kid = h(as, name === 'bold' && big ? { class: 'head' } : {}, kid);
+    if (url && !flat) return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, kid); // A card on Home is one big button, so there a link is only words.
+    return soft ? h('span', { class: 'soft' }, kid) : kid;
+  });
+  /** A title on one row. Who gets your draft is shown just as it stands there. */
+  const named = (x, tab = x.tab) => (tab === 'Draft' ? x.title : bare(x.title));
   /** Long words start short, so a page stays easy to look over. */
   function fold(key, text, size = 260, lines = 5, heads = false, as = 'p') {
     const less = short(text, size, lines), tabindex = as === 'h1' ? -1 : null;
     if (less === null) return h(as, { class: 'words', tabindex }, linked(text, heads));
     const all = folds.has(key);
-    return h('div', { class: 'words' }, h(as, { tabindex }, linked(all ? text : less, heads)),
+    return h('div', { class: 'words' }, h(as, { tabindex }, linked(all ? text : less, heads, { cut: !all })),
       h('button', { type: 'button', class: 'plain small', 'aria-expanded': String(all), onclick: () => { if (all) folds.delete(key); else folds.add(key); update(); } }, all ? say('Show less') : say('Show more')));
   }
   /** Only a very long text starts small. */
   const long = (key, text, as = 'p') => (text.length > 600 ? fold(key, text, 320, 6, true, as) : h(as, { class: 'words', tabindex: as === 'h1' ? -1 : null }, linked(text, true)));
-  const part = (label, text) => filled(text) && h('div', { class: 'part' }, label && h('h2', {}, label), h('p', { class: 'words' }, linked(text.trim(), true)));
+  const part = (label, text, how) => filled(text) && h('div', { class: 'part' }, label && h('h2', {}, label), h('p', { class: 'words' }, linked(text.trim(), true, how)));
 
   const names = () => store.data?.names ?? [];
   /** Who wrote the words below: a helper's face and name. No name in the sheet? Then it says “Your team”, never a guess. */
@@ -143,7 +141,7 @@ export function start(store, root) {
   /** The team hasn't touched it for more than a day? Then it says for how long. */
   const state = (i) => (store.waited(i) ? `${i.state} · ${days(store.waited(i))}` : i.state);
   const itemRow = (i) => row({
-    key: i.id, id: i.id, from: from(i), title: i.title, state: state(i), look: i.needsYou ? 'gold' : i.done ? 'done' : '', onclick: () => open({ item: i }),
+    key: i.id, id: i.id, from: from(i), title: named(i), state: state(i), look: i.needsYou ? 'gold' : i.done ? 'done' : '', onclick: () => open({ item: i }),
     symbol: i.tab === 'Task' ? (i.done ? 'check' : 'tasks') : i.tab === 'Out' && !i.needsYou ? 'clock' : SYMBOL[i.tab], // No check mark with the team: it would look finished.
   });
   const rows = (list) => h('div', { class: 'card rows' }, list);
@@ -307,14 +305,15 @@ export function start(store, root) {
   /** The one thing to look at now. You can only answer here when you can see all of it. */
   function focusCard(item) {
     const write = (words, symbol) => (symbol ? link(words, symbol, () => open({ item, typing: true }), { class: 'plain wide', key: 'write' }) : button(words, () => open({ item, typing: true }), 'gold', { key: 'write' }));
-    const w = item.signed(names()), title = short(item.title, 110, 3) ?? item.title, words = (text) => filled(text) && h('span', { class: 'words' }, short(text, 240, 7) ?? text);
+    const less = (text, size, lines) => { const start = short(text, size, lines); return linked(start ?? text.trim(), false, { flat: true, cut: start !== null, exact: item.tab === 'Draft' }); };
+    const w = item.signed(names()), title = less(item.title, 110, 3), words = (text) => filled(text) && h('span', { class: 'words' }, less(text, 240, 7));
     // Too long for the card? Then the first helper's words, and the page has them all.
     const said = item.tab === 'Out' ? voices(item.how, names()).slice(0, item.readFirst ? 1 : undefined) : [];
     return h('article', { class: 'card focus', key: `card-${item.id}-${item.look}`, born: calm, leave: slideOut },
       h('button', { type: 'button', class: 'open', onclick: () => open({ item }) },
         h('span', { class: 'first' }, tag(item.state, item.needsYou), icon('go', 'end')),
         item.tab === 'Out' ? h('span', { class: 'you' }, h('span', { class: 'who' }, youLabel()), h('span', { class: 'big mine' }, title)) : [by(w.name), h('span', { class: 'big' }, title)],
-        item.tab === 'Draft' && filled(item.cells[0]) && h('span', { class: 'where' }, short(item.cells[0], 110, 3) ?? item.cells[0].trim()),
+        item.tab === 'Draft' && filled(item.cells[0]) && h('span', { class: 'where' }, less(item.cells[0], 110, 3)),
         item.tab === 'Out' ? said.map((v) => [by(v.name), words(v.text)]) : words((item.tab === 'In' ? [w.cells[1], w.name ? w.cells[2] : item.how] : [w.cells[2]]).filter(filled).join('\n\n'))),
       item.readFirst ? button(say('Read all'), () => open({ item }), 'gold', { key: 'read' }) : [
         openApp(item),
@@ -347,7 +346,7 @@ export function start(store, root) {
       tooLong('Hall'),
       !list.length && quiet(q ? say('No messages match that.') : say('No messages yet.')),
       h('div', { class: 'hall' }, list.slice(0, n).map((m) => h('article', { key: m.row }, face(color(m.from)),
-        h('header', {}, h('h2', {}, m.from), h('span', {}, when(m.time))), filled(m.to) && m.to.trim() !== 'Everyone' && h('p', { class: 'to' }, say('to {name}', { name: m.to })), fold(`hall-${m.row}`, m.text)))),
+        h('header', {}, h('h2', {}, m.from), h('span', {}, when(m.time))), filled(m.to) && !forAll(m.to) && h('p', { class: 'to' }, say('to {name}', { name: m.to })), fold(`hall-${m.row}`, m.text)))),
       list.length > n && button(say('Show earlier'), () => { shown.hall = n + 40; update(); }),
     ] };
   }
@@ -384,11 +383,11 @@ export function start(store, root) {
     if (name === 'invite') return { name: say('Invite an AI'), content: inviting };
     if (name === 'book') return book();
     if (name === 'bros') return { name: say('The bros'), content: () => (!store.data.bros.length ? firstBro() : [rows(store.data.bros.map((b) => h('article', { class: 'bro', key: b.name }, face(color(b.name), !filled(b.now)),
-      h('h2', {}, b.name), h('p', { class: filled(b.now) ? 'busy' : 'soft' }, filled(b.now) ? b.now : say('Free right now')), filled(b.role) && fold(`bro-${b.name}`, b.role)))), link(say('Invite an AI'), 'open', () => open({ room: 'invite' }), { class: 'plain wide' })]) };
+      h('h2', {}, b.name), h('p', { class: filled(b.now) ? 'busy' : 'soft' }, filled(b.now) ? linked(b.now) : say('Free right now')), filled(b.role) && fold(`bro-${b.name}`, b.role)))), link(say('Invite an AI'), 'open', () => open({ room: 'invite' }), { class: 'plain wide' })]) };
     if (name === 'help') return { name: say('How Soba works'), content: () => [rows(helpText().map(([title, text]) => h('article', { class: 'help', key: title }, h('h2', {}, title), h('p', {}, text)))),
       h('a', { class: 'plain wide', key: 'faq', href: 'https://github.com/fernsugi/soba/blob/main/docs/faq.md', target: '_blank', rel: 'noopener noreferrer' }, icon('open'), say('More questions?'))] };
     if (name === 'custom') return { name: say('Custom'), content: () => (store.data.custom.length ? [ // Your wishes on top of Soba, newest first, each on a card of its own. You only look: a helper writes them down.
-      store.data.custom.toReversed().map((w) => h('article', { class: 'card wish', key: w.row }, topping(w.row), h('h2', {}, w.text))),
+      store.data.custom.toReversed().map((w) => h('article', { class: 'card wish', key: w.row }, topping(w.row), h('h2', {}, linked(w.text)))),
       quiet(say('Your team does it your way. Want to change something? Just ask on Home.')),
     ] : h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('Plain noodles so far!')), h('p', { class: 'soft' }, say('Want Soba your way? Just ask on Home, like “Call me Captain” or “Short answers, please”.')))) };
     const q = (finds.bin ?? '').trim(), n = shown.bin ?? 40, all = store.data?.bin ?? [], kinds = KINDS.filter((k) => all.some((b) => b.kind === k)), kind = kinds.includes(finds.kind) ? finds.kind : null;
@@ -402,8 +401,8 @@ export function start(store, root) {
       tooLong('Bin'),
       all.length > 0 && !list.length && quiet(say('Nothing in Bin matches that.')),
       list.length > 0 && rows(list.slice(0, n).map((b) => row({
-        key: b.row, id: `bin-${b.row}`, symbol: b.item ? SYMBOL[b.item.tab] : 'bin', title: b.title, state: [b.label, when(b.time)].filter(filled).join(' · '),
-        more: !q || has(b.title, q) ? null : around(b.words, q), onclick: () => open({ old: b }),
+        key: b.row, id: `bin-${b.row}`, symbol: b.item ? SYMBOL[b.item.tab] : 'bin', title: named(b, b.item?.tab), state: [b.label, when(b.time)].filter(filled).join(' · '),
+        more: !q || has(b.title, q) ? null : around(bare(b.words), q) ?? around(b.words, q), onclick: () => open({ old: b }),
       }))),
       list.length > n && button(say('Show older'), () => { shown.bin = n + 40; update(); }),
     ] };
@@ -415,7 +414,7 @@ export function start(store, root) {
       all.length > 6 && search('book'),
       !list.length && quiet(say('Nothing in your Book matches that.')),
       list.map((c) => [heading(c.name), rows(c.pages.map((p) => h('button', { type: 'button', key: p.row, class: 'row slim', 'aria-current': here === `leaf-${p.row}` ? 'true' : null, onclick: () => open({ leaf: p }) },
-        h('span', { class: 'lines' }, h('span', { class: 'title' }, p.title), filled(hint(p.text)) && h('span', { class: 'state one' }, hint(p.text))), icon('go', 'end'))))]),
+        h('span', { class: 'lines' }, h('span', { class: 'title' }, bare(p.title)), filled(hint(p.text)) && h('span', { class: 'state one' }, hint(p.text))), icon('go', 'end'))))]),
     ] : h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('No pages yet!')), h('p', { class: 'soft' }, store.data.bookOnItsWay ? say('Your AIs are writing it. Look again a bit later.') : say('Open Bin and tap the little book at the top. Your AIs keep the good parts here, short and tidy.')))) };
   }
   /** One page of your Book. If a helper just made it better, you see the newest words. */
@@ -434,15 +433,15 @@ export function start(store, root) {
     return [h('ol', { class: 'steps' }, [say('Connect Google Sheets in your AI’s own settings. Claude, ChatGPT and many others can do that.'), say('Copy these words.'), say('Paste them into a new chat with your AI.'), say('Did you make a wish? A sheet can’t wake an AI, so tell it: “Check Soba.” Or ask it to look once an hour.')].map((s) => h('li', {}, s))),
       button(say('Copy the words'), copy, 'gold'), h('p', { class: 'card letter words' }, words)];
   }
-  const big = (title) => h('h1', { class: title.length > 90 ? 'title long' : 'title', tabindex: -1 }, linked(title));
+  const big = (title, how) => h('h1', { class: title.length > 90 ? 'title long' : 'title', tabindex: -1 }, linked(title, false, how));
 
   /** One finished item, to read again. Nothing here can be changed. */
   function binned({ old }) {
-    const it = old.item, tab = it?.tab, w = it?.signed(names()), c = w?.cells ?? [];
-    const parts = { In: [[say('Why'), c[1]], [say('How'), c[2]]], Out: [], Draft: [[say('Where'), c[0]], [say('Words'), c[2]], [say('Why'), c[3]]], Task: [[say('Status'), label(c[2])], [say('Priority'), label(c[1])], [say('Until'), c[3]]] };
+    const it = old.item, tab = it?.tab, w = it?.signed(names()), c = w?.cells ?? [], how = { exact: tab === 'Draft' };
+    const parts = { In: [[say('Why'), c[1]], [say('How'), c[2]]], Out: [], Draft: [[say('Where'), c[0], how], [say('Words'), c[2], how], [say('Why'), c[3]]], Task: [[say('Status'), label(c[2])], [say('Priority'), label(c[1])], [say('Until'), c[3]]] };
     return { content: () => h('article', { class: 'read' },
-      h('div', { class: 'top' }, old.label && tag(old.label), tab === 'Out' ? you(asked(`old-${old.row}`, old.title)) : [it && tab !== 'Task' && by(w.name), big(tab === 'In' && w.name ? c[0].trim() : old.title)], h('p', { class: 'time' }, when(old.time))),
-      it ? [parts[tab].map(([l, t]) => part(l, t)), tab === 'Out' && answers(c[1]), tab === 'Task' && filled(c[4]) && h('div', { class: 'part voice' }, by(w.name), h('p', { class: 'words' }, linked(c[4], true))),
+      h('div', { class: 'top' }, old.label && tag(old.label), tab === 'Out' ? you(asked(`old-${old.row}`, old.title)) : [it && tab !== 'Task' && by(w.name), big(tab === 'In' && w.name ? c[0].trim() : old.title, how)], h('p', { class: 'time' }, when(old.time))),
+      it ? [parts[tab].map((p) => part(...p)), tab === 'Out' && answers(c[1]), tab === 'Task' && filled(c[4]) && h('div', { class: 'part voice' }, by(w.name), h('p', { class: 'words' }, linked(c[4], true))),
         tab !== 'Task' && filled(it.said) && you(h('p', { class: 'words' }, linked(it.said, true)))] : part(null, old.text.replaceAll(' | ', '\n\n'))) };
   }
 
@@ -462,17 +461,17 @@ export function start(store, root) {
       if (next && !store.word(next)) { store.setWord(next, words); if (seen) store.setSaw(next, seen); } else queueMicrotask(() => store.keep(words));
     }
     if (now) page.item = now; // The last version stays on the page, even if a helper tidies the item away while you read.
-    const it = page.item, w = it.signed(names()), c = w.cells; live = now ?? null;
+    const it = page.item, w = it.signed(names()), c = w.cells, how = { exact: it.tab === 'Draft' }; live = now ?? null; // What you send is shown just as it goes out.
     const bin = () => { store.finish(it); leave(it); }, next = () => leave(it);
     const small = (what) => link(say('Edit'), 'pencil', () => { edit = what; update(); });
     const pick = (name, value, list, change) => h('label', { class: 'pick' }, h('span', {}, name), h('span', { class: 'value' }, filled(value) ? label(value) : say('Not set'), icon('choose')),
       h('select', { value, onchange: (e) => { if (e.target.value !== value) store.setTask(it, { [change]: e.target.value }); } }, [...new Set([...list, value])].map((v) => h('option', { key: v, value: v }, filled(v) ? label(v) : say('Not set')))));
     const content = () => h('article', { class: 'read', key: it.look, born: calm },
       h('div', { class: 'top' }, (it.tab !== 'Task' || !live) && tag(it.state, it.needsYou),
-        it.tab === 'Out' ? you(asked(`ask-${it.id}`, it.title), !it.answered && live && !edit && small('request')) : [it.tab !== 'Task' && by(w.name), big(it.tab === 'In' && w.name ? c[0].trim() : it.title)]),
+        it.tab === 'Out' ? you(asked(`ask-${it.id}`, it.title), !it.answered && live && !edit && small('request')) : [it.tab !== 'Task' && by(w.name), big(it.tab === 'In' && w.name ? c[0].trim() : it.title, how)]),
       it.tab === 'In' && [part(say('Why'), c[1]), part(say('How'), !w.name && live ? it.how : c[2])],
       it.tab === 'Out' && answers(live ? it.how : c[1]),
-      it.tab === 'Draft' && [part(say('Where'), c[0]), filled(c[2]) && h('p', { class: 'card letter words' }, linked(c[2], true)), part(say('Why'), c[3])],
+      it.tab === 'Draft' && [part(say('Where'), c[0], how), filled(c[2]) && h('p', { class: 'card letter words' }, linked(c[2], true, how)), part(say('Why'), c[3])],
       it.tab === 'Task' && [live && h('div', { class: 'card picks' }, pick(say('Status'), c[2], STATUSES, 'status'), pick(say('Priority'), c[1], [...PRIORITIES, ''], 'priority')), part(say('Until'), c[3]),
         filled(c[4]) && h('div', { class: 'part voice' }, by(w.name), long(`note-${it.id}`, c[4]))],
       it.tab !== 'Task' && filled(it.said) && you(h('p', { class: 'words' }, linked(it.said, true)), live && !it.sending && !edit && small('reply')),
