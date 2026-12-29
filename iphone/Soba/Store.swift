@@ -29,6 +29,9 @@ import SwiftUI
     @ObservationIgnored private var heldTurn = 0
     /// Only the newest reading of the sheet counts.
     @ObservationIgnored private var turn = 0
+    /// The last reading of everything that came in, and the last one that began before Soba came back to the front.
+    @ObservationIgnored private var full = 0
+    @ObservationIgnored private var back = 0
     private(set) var isDemo = false
 
     let auth: GoogleAuth
@@ -288,14 +291,14 @@ import SwiftUI
         phase = .welcome; real = nil; data = nil; held = nil; typing = false; typist = nil; soba = nil; toast = nil; isDemo = false
     }
 
-    func refresh() async {
+    func refresh(quick: Bool = false) async {
         guard let soba, !saving, !refreshing else { return }
         refreshing = true
         defer { refreshing = false }
-        await load(soba)
+        await load(soba, quick: quick)
     }
-    /// The app's own refresh. It stays away while you type or talk.
-    func quietRefresh() async { if !typing { await refresh() } }
+    /// The app's own refresh. It stays away while you type or talk. It's a quick look, but not when you just came back or sent something.
+    func quietRefresh() async { if !typing { await refresh(quick: full > back && sent.isEmpty) } }
     /// Each box says it for itself, so a page that goes away never stops the box you're in now.
     func typing(_ on: Bool, by box: UUID) {
         guard on || typist == box else { return }
@@ -314,12 +317,13 @@ import SwiftUI
         for c in changes where c.visit == visit { c.show(&s) }
         if s != data { data = s }
     }
-    private func load(_ soba: Soba) async {
+    private func load(_ soba: Soba, quick: Bool = false) async {
         turn += 1
         let mine = turn
         do {
-            let fresh = try await soba.load()
+            let fresh = try await soba.load(quick: quick)
             guard mine == turn, phase == .open else { return }
+            if !quick { full = mine }
             noteTimes(fresh)
             if typing { held = fresh; heldTurn = mine } else { held = nil; real = fresh; draw(); lookForSent(in: fresh, from: mine); freeWords() }
             updated = Date(); problem = ""
@@ -440,7 +444,7 @@ import SwiftUI
         if phase == .open, !isDemo { rememberSeen(); Bell.shared.next() }
     }
     func cameBack() async {
-        away = false
+        away = false; back = turn
         Bell.shared.clear()
         if phase == .open { await quietRefresh() }
     }

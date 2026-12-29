@@ -68,10 +68,19 @@ struct Long: Sendable {
     let tab: String, first: Int, cols: Int
     static let hall = Long(tab: "Hall", first: 4, cols: 5), bin = Long(tab: "Bin", first: 2, cols: 2)
 }
+/// Hall and Bin as we last read them, so a quick look only asks for what's new. They stay in memory, and only while this page is open.
+struct Kept: Sendable {
+    /// When we last began to read everything.
+    let at: Date
+    let hall: [Message], bin: [Binned]
+}
 /// Remembers where the newest rows are, so the next look can start there.
 actor Ends {
     static let step = 200
     private var want: [String: Int] = [:], last: [String: Int] = [:]
+    private(set) var kept: Kept?
+    /// A slow reading that began before the last full one knows only older rows, so it isn't kept.
+    func keep(_ new: Kept) { if new.at >= kept?.at ?? .distantPast { kept = new } }
     func start(_ l: Long) -> Int? { last[l.tab].map { max(l.first, $0 - (want[l.tab] ?? Self.step) + 1) } }
     /// Nil means: look for the end again.
     func saw(_ l: Long, _ row: Int?) { last[l.tab] = row }
@@ -430,6 +439,18 @@ extension Array where Element == [String] {
     }
     var width: Int { map(\.count).max() ?? 0 }
 }
+/// For the rows of Hall and Bin. Their `id` is the row in the sheet.
+extension Array where Element: Identifiable & Equatable, Element.ID == Int {
+    /// Where the last ten rows before the first empty one begin, but never above `top`, where our reading begins. A new row can only go below these ten.
+    func tail(_ top: Int, _ l: Long) -> Int { Swift.max(top, reduce(Swift.max(top, l.first)) { $1.id == $0 ? $0 + 1 : $0 } - 10) }
+    /// Our own rows from `top` to `row`, and the `new` ones below. Nil when the rows we have down there aren't the same any more.
+    func with(_ new: Self, from row: Int, top: Int) -> Self? {
+        guard row > top else { return new }
+        let there = Dictionary(uniqueKeysWithValues: new.map { ($0.id, $0) })
+        guard allSatisfy({ $0.id < row || there[$0.id] == $0 }) else { return nil }
+        return filter { (top..<row).contains($0.id) } + new
+    }
+}
 
 /// Every Soba action. Each write re-reads the cells first and stops if they changed.
 struct Soba {
@@ -446,7 +467,12 @@ struct Soba {
     var onlyNewest = false
     let ends = Ends()
 
-    func load() async throws -> Snapshot {
+    /// `quick` is for the app's own look every 30 seconds. Of a long Hall or Bin it asks only for the last ten rows and what's new below them.
+    /// Aren't these ten the same any more? Then someone moved or changed something, and we read everything again. Every five minutes, too, for a change further up.
+    func load(quick: Bool = false) async throws -> Snapshot {
+        if quick, let kept = await ends.kept, (0..<300).contains(clock().timeIntervalSince(kept.at)) {
+            do { if let s = try await look(kept) { return s } } catch let e as SobaError where e.noTab {} // Rows were deleted below us.
+        }
         do { if let s = try await look() { return s } }
         catch let e as SobaError where e.noTab {
             // Rows were deleted below us? Then the end is somewhere else now.
@@ -458,10 +484,13 @@ struct Soba {
         return s
     }
     /// Nil when Hall or Bin is empty where the newest rows were. Then someone cleared or moved them.
-    private func look() async throws -> Snapshot? {
-        let names = Tab.allCases.map(\.rawValue) + ["Hall", "Role", "Bin"]
+    /// With `kept`, it's a quick look. Then nil also means: the rows we have don't fit any more.
+    private func look(_ kept: Kept? = nil) async throws -> Snapshot? {
+        let at = kept?.at ?? clock(), names = Tab.allCases.map(\.rawValue) + ["Hall", "Role", "Bin"]
         async let hallSpot = newest(.hall), binSpot = newest(.bin)
-        let spots = try await [hallSpot, binSpot]
+        var spots = try await [hallSpot, binSpot]
+        let tops = spots.map(\.row)
+        if let kept { spots[0].row = kept.hall.tail(tops[0], .hall); spots[1].row = kept.bin.tail(tops[1], .bin) }
         let areas = Tab.allCases.map { Area(tab: $0.rawValue) } + [spots[0], Area(tab: "Role"), spots[1]]
         // An older sheet may not have the newest tabs yet. Everything else still opens.
         var grids: [Grid] = [], extra: [String] = []
@@ -494,10 +523,15 @@ struct Soba {
         s.bin = bin.indices.compactMap { i in
             spots[1].row + i >= Long.bin.first && (bin.at(i + 1, 1).filled || bin.at(i + 1, 2).filled) ? Binned(row: spots[1].row + i, when: bin.at(i + 1, 1), text: bin.at(i + 1, 2)) : nil
         }
-        for (l, spot, last) in [(Long.hall, spots[0], s.hall.last?.row), (Long.bin, spots[1], s.bin.last?.row)] {
-            if spot.row > l.first { if last == nil { return nil }; s.older.insert(l.tab) }
+        if let kept {
+            guard let hall = kept.hall.with(s.hall, from: spots[0].row, top: tops[0]), let bin = kept.bin.with(s.bin, from: spots[1].row, top: tops[1]) else { return nil }
+            s.hall = hall; s.bin = bin
+        }
+        for (l, top, last) in [(Long.hall, tops[0], s.hall.last?.row), (Long.bin, tops[1], s.bin.last?.row)] {
+            if top > l.first { if last == nil { return nil }; s.older.insert(l.tab) }
             await ends.saw(l, last ?? l.first - 1)
         }
+        await ends.keep(Kept(at: at, hall: s.hall, bin: s.bin))
         s.custom = custom.indices.dropFirst().compactMap { i in
             custom.at(i + 1, 2).filled ? Wish(row: i + 1, when: custom.at(i + 1, 1), text: custom.at(i + 1, 2)) : nil
         }

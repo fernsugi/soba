@@ -39,7 +39,7 @@ While it’s in “Testing”, Google asks you to sign in again every 7 days. Is
 - Two people on one iPhone? Every sign-in is its own visit, and nothing goes along to the next person. We tested that with two made-up people, not yet with two real Google accounts.
 - “Send it” only writes “send” in the sheet. Your AI does the sending, and it may ask again in its own chat. Typing “send” in a draft’s box does the same: it needs a name, and you can Undo.
 - Google Sheets has no real lock. The app looks at a box right before and right after it writes. Two people in the same box in the same second can still clash. After your reply it looks for two more minutes: if someone wrote over your words, you get them back in a note.
-- Each look reads all of Hall and Bin today, so a sheet with many thousands of rows gets slow. Reading only the newest part comes next.
+- The first look reads all of Hall and Bin. After that, the look every 30 seconds asks only for their new rows. Did someone change an old row further up? You see it after five minutes at the latest, or when you come back to Soba or pull the page down. A sheet with many thousands of rows still opens slowly. Reading only its newest part comes next.
 - Notes can be late, sometimes by hours: the iPhone decides when Soba may look. They stop when you swipe Soba away in the list of open apps.
 - Want answers with one tap? Your AIs end a question with a line like “Pick one: yes / no / later”. Two to four short choices become buttons, but never words like “send” or “delete”. Is one of those in the line? Then the others stay buttons if there are at least two, and you still see the whole line.
 
