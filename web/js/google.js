@@ -24,7 +24,7 @@ export class GoogleSheets {
     if (!spot) throw new SobaError(say('Google answered in a new way. Please check the sheet.'), { changed: true });
     return spot;
   }
-  /** Empties one box, but only if it still says exactly these words. Google looks and empties in one step, so something newer in there always stays. */
+  /** Empties one box, but only if it still says exactly these words. Google looks and empties in one step, so something newer in there stays. Only in the very same blink, about a tenth of a second, two changes can still cross. */
   async takeOut({ tab, row, col }, words) {
     const { sheets = [] } = await this.#send('GET', '?fields=sheets.properties(sheetId,title)'), sheetId = sheets.find((s) => s.properties.title === tab)?.properties.sheetId;
     if (sheetId === undefined) return; // Without its number, Google would look in the first tab.

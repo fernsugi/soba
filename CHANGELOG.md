@@ -16,10 +16,10 @@ The newest things come first.
 
 **Safer, in the browser**
 
-- A draft changes in the very moment you tap “Send it”? Then your “send” comes out again, and Soba asks you to take another look. So nothing goes out that you haven’t read. The iPhone app does this already.
-- Two phones or tabs at the same time? A newer reply always stays in its box.
+- A draft changes in the very moment you tap “Send it”? Then your “send” comes out again, and Soba asks you to take another look. The iPhone app does this already.
+- Two phones or tabs at the same time? A newer reply stays in its box now. Only in the very same blink one can still get lost. Then Soba tells you.
 - A card changes while your words still wait in the box? Then you see “This changed. Read it again.”, and you can send after you tap “I read it”.
-- What counts as “send” is the same in both apps now. “send?” is a question, so nothing goes out.
+- What counts as “send” is the same in both apps now. “send?” is a question, so it goes to your team as words.
 - An AI puts a card in Bin a moment too fast and never sees your reply? Then you get your words back in a note.
 
 ## December 28, 2026
