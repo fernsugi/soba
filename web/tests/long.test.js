@@ -10,16 +10,19 @@ import { BOOK_WISH, Soba } from '../js/sheet.js';
 import { google, PHONE, sheet as saved, signedIn, skip, tell, WIDE } from './kitchen.mjs';
 
 /** Google's own names for everything that adds, moves, sorts, cuts or deletes rows, boxes or tabs, or writes in many places at once. */
+const ONE_BOX = "{ findReplace: { range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: col - 1, endColumnIndex: col }, find: words, replacement: '', matchCase: true, matchEntireCell: true } }";
 const MOVES = /\b(?:add|append|delete|duplicate|insert|move|sort|randomize|cut|copy|paste|update)(?:Dimension|Range|Cells|Sheet|Table|Duplicates|Paste)\w*|\b(?:pasteData|findReplace|textToColumns|trimWhitespace|autoFill|mergeCells)\b|INSERT_ROWS|copyTo/;
 test('nothing in the app can ask Google to move, cut or delete a row', () => {
-  const home = new URL('../js/', import.meta.url), files = readdirSync(home).map((f) => [f, readFileSync(new URL(f, home), 'utf8')]);
+  const home = new URL('../js/', import.meta.url), all = readdirSync(home).map((f) => [f, readFileSync(new URL(f, home), 'utf8')]);
+  // One “find and replace” is fine, in exactly this shape: it empties one box, and only if the box still says exactly our words. Any other one is a no.
+  assert.equal(all.map(([, code]) => code).join('').split(ONE_BOX).length, 2); const files = all.map(([f, code]) => [f, code.replace(ONE_BOX, 'ONE_BOX')]);
   assert.ok(files.length >= 12); for (const words of ['deleteDimension', 'cutPaste', 'insertDimension', 'moveDimension', 'deleteRange', 'deleteSheet', 'sortRange', 'updateCells', 'copyPaste', 'pasteData', 'insertDataOption=INSERT_ROWS']) assert.match(words, MOVES);
   assert.deepEqual(files.filter(([, code]) => MOVES.test(code)).map(([f, code]) => `${f}: ${MOVES.exec(code)[0]}`), []);
-  // Google's door for many things in one step is used at one place only: to paint a sheet that Soba has just made. It changes the look, never a word.
-  assert.deepEqual(files.flatMap(([f, code]) => code.split('\n').filter((l) => /batch(?:Update|Clear)/i.test(l)).map((l) => `${f}: ${l.trim().split(' // ')[0]}`)), ["google.js: await send(net, 'POST', `${all}/${id}:batchUpdate`, key, longLists()).catch(() => {});"]);
+  // Google's door for many things in one step is used at two places only: for this one box, and to paint a sheet that Soba has just made. That changes the look, never a word.
+  assert.deepEqual(files.flatMap(([f, code]) => code.split('\n').filter((l) => /batch(?:Update|Clear)/i.test(l)).map((l) => `${f}: ${l.trim().split(' // ')[0]}`)), ["google.js: await this.#send('POST', ':batchUpdate', { requests: [ONE_BOX] });", "google.js: await send(net, 'POST', `${all}/${id}:batchUpdate`, key, longLists()).catch(() => {});"]);
   for (const r of longLists().requests) assert.deepEqual([Object.keys(r), r.repeatCell.fields, Object.keys(r.repeatCell.cell)], [['repeatCell'], 'userEnteredFormat', ['userEnteredFormat']]);
   // And this is all it can do with your sheet. “clear” only empties boxes.
-  assert.deepEqual(Object.getOwnPropertyNames(GoogleSheets.prototype).sort(), ['append', 'clear', 'constructor', 'read', 'write']);
+  assert.deepEqual(Object.getOwnPropertyNames(GoogleSheets.prototype).sort(), ['append', 'clear', 'constructor', 'read', 'takeOut', 'write']);
 });
 
 test('“All done” while a helper moves the old rows for your Book, at every possible moment: one copy in Bin, the box is empty, and no old row is lost', async () => {

@@ -151,9 +151,13 @@ export class Store {
   get #place() { return `${this.#me} ${this.sheetID}`; }
   get #box() { return this.isDemo ? this.#demoWords : (this.#words[this.#place] ??= {}); }
   word(key) { return this.#box[key]; }
+  /** What the card said when you began to type, as a short code. It stays with your words as long as they're there, also when you close the page. */
+  saw(key) { return this.#box[`saw-${key}`]; }
+  setSaw(key, look) { this.setWord(`saw-${key}`, look); }
   /** Keeps your words in this browser, so a closed page loses nothing. */
   setWord(key, text) {
     if (this.phase !== 'open') return; // Signed out, so nothing is kept any more.
+    if (!filled(text) && this.saw(key)) this.setSaw(key, '');
     const mine = this.#box, before = mine[key];
     if (filled(text)) mine[key] = text; else delete mine[key];
     if (this.isDemo || this.#over) return;
@@ -162,7 +166,7 @@ export class Store {
     if (!Object.keys(kept).length) delete all[this.#place];
     const saved = this.#store(WORDS, Object.keys(all).length ? JSON.stringify(all) : '');
     if (saved) this.#keptWords = all;
-    if (filled(text) || !saved) this.#own.add(spot); else this.#own.delete(spot);
+    if ((filled(text) && !key.startsWith('saw-')) || !saved) this.#own.add(spot); else this.#own.delete(spot);
   }
   /** Takes your words out of the box to send them. Another tab may have sent the same ones a moment ago, and this one didn't hear of it yet. So it looks right now, and false means “they're gone already”. */
   takeWord(key, words) {
@@ -183,7 +187,7 @@ export class Store {
     if (this.isDemo) return [];
     const known = new Set(Object.values(this.data?.items ?? {}).flat().flatMap((i) => i.cells).map((c) => c.trim()));
     const mine = [this.#stored(WORDS, {}), this.#words].flatMap((all) => Object.entries(all)).filter(([place]) => place.startsWith(`${this.#me} `));
-    return [...new Set(mine.flatMap(([, box]) => Object.values(box)).map((w) => w.trim()))].filter((w) => w && !known.has(w));
+    return [...new Set(mine.flatMap(([, box]) => Object.entries(box)).map(([key, w]) => (key.startsWith('saw-') ? '' : w.trim())))].filter((w) => w && !known.has(w));
   }
   get isTyping() { return this.#typing; }
   /** Someone types or talks into a box. New data waits until they're done. */
@@ -354,19 +358,24 @@ export class Store {
     }
   }
   #pause() { this.paused = true; this.problem = paused(); }
-  /** Is what you just sent still there? If someone wrote over it, you get a note with your words. */
+  /** Is what you just sent still there? If someone wrote over it, or a helper tidied a moment too fast, you get a note with your words. */
   #lookFor(fresh) {
     const flat = (words) => words.replace(/\s+/g, ' ').trim();
     this.#sent = this.#sent.filter((x) => x.soba === this.#soba && Date.now() < x.until);
     for (const x of this.#sent.splice(0)) {
-      const mine = flat(x.words), said = x.item && fresh.items[x.item.tab].find((i) => i.id === x.item.id)?.said;
-      // A request is in Out, or in Bin already. A reply is still in its box, or a helper has cleared it after reading. Only other words in its place are a problem.
-      if (x.item && !filled(said)) continue; // A helper has read it. What someone writes there later is something new.
-      const fine = x.item ? flat(said) === mine : fresh.items.Out.some((i) => flat(i.cells[0]) === mine) || fresh.bin.some((b) => (b.item ? b.item.tab === 'Out' && flat(b.item.cells[0]) === mine : flat(b.text).includes(mine)));
+      const mine = flat(x.words), { item } = x, list = item ? fresh.items[item.tab] : fresh.items.Out;
+      const name = (i) => flat(i.cells.slice(0, i.tab === 'Draft' ? 2 : 1).join(' ')), now = item && list.find((i) => i.col === item.col && name(i) === name(item));
+      if (now && !filled(now.said)) continue; // A helper has read it. What someone writes there later is something new.
+      // A request is in Out, or in Bin already. A reply is still in its box. Went its card to Bin? Then your words are in the copy, too. If not, the helper never saw them.
+      const fine = !item ? list.some((i) => flat(i.cells[0]) === mine) || fresh.bin.some((b) => (b.item ? b.item.tab === 'Out' && flat(b.item.cells[0]) === mine : flat(b.text).includes(mine)))
+        : now ? flat(now.said) === mine
+        : list.some((i) => i.col === item.col && flat(i.said) === mine) // Only the question has other words now.
+          || fresh.bin.some((b) => !x.old.has(b.time + b.text) && (b.item ? b.item.tab === item.tab && name(b.item) === name(item) && flat(b.item.said).includes(mine) : flat(b.text).includes(mine)));
       if (fine) this.#sent.push(x); else { this.#lose({ demo: this.isDemo, who: this.#me, note: x.item ? say('Reply: {words}', { words: x.words }) : say('Your request: {words}', { words: x.words }) }); this.#remember(); }
     }
   }
-  #sentNow(soba, words, item) { this.#sent.push({ soba, words, item, until: Date.now() + 120000 }); }
+  /** `old` is what Bin has already: an older copy of something alike proves nothing. */
+  #sentNow(soba, words, item) { this.#sent.push({ soba, words, item, old: new Set((this.#real?.bin ?? []).map((b) => b.time + b.text)), until: Date.now() + 120000 }); }
   async #reply(soba, item, words) {
     this.#sent = this.#sent.filter((x) => x.item?.id !== item.id); // Your new words take the place of your old ones.
     await soba.reply(item, words);

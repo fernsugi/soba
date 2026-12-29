@@ -255,6 +255,16 @@ test('two tabs, other words in the same box: sending the ones never loses the ot
   c.setWord('ask', ''); await a.elsewhere();
   assert.deepEqual([a.word('ask'), inside()], [undefined, '']);
 });
+test('what a card said when you began to type stays with your words, also in a closed page, and goes with them', async () => {
+  const memory = box(), a = (await make({ memory })).store, b = (await make({ memory })).store, item = a.data.items.In[0], key = item.box();
+  const all = () => [a.word(key), a.saw(key), b.word(key), b.saw(key), memory.getItem('soba.words')], none = [undefined, undefined, undefined, undefined, null];
+  a.setWord(key, 'Yes, that one'); a.setSaw(key, item.look); await b.elsewhere(); assert.equal(b.saw(key), item.look);
+  const later = (await make({ memory })).store; assert.deepEqual([later.word(key), later.saw(key), later.unsentWords], ['Yes, that one', item.look, ['Yes, that one']], 'the code is never shown as your words');
+  assert.ok(b.takeWord(key, 'Yes, that one')); await a.elsewhere(); assert.deepEqual(all(), none, 'sent in one tab: gone in both');
+  a.setWord(key, 'Yes'); a.setSaw(key, 'before'); await b.elsewhere(); b.setWord(key, 'Yes, that one'); b.setSaw(key, 'after'); await a.elsewhere();
+  b.setWord(key, ''); await a.elsewhere(); assert.deepEqual(all(), none, 'nothing stays behind, so new words never get an old code');
+  a.setWord(key, 'No'); a.setSaw(key, item.look); await a.leave(); assert.equal(memory.m.size, 0);
+});
 test('signing out tells you about notes from your other tab, too, without the words, and then they’re gone in both', async () => {
   const memory = box(), a = (await make({ memory })).store, b = (await make({ memory })).store;
   b.keep('only the other tab knew'); assert.match(b.notice, /only the other tab knew/); assert.equal(a.notice, null);
@@ -567,6 +577,32 @@ test('a reply that a helper has read, or that you changed yourself, is not “lo
   sheet.set('In', 6, 3, 'One more thing, from my phone');
   await store.refresh();
   assert.equal(store.notice, null, 'and what comes into the empty box later is something new');
+});
+test('a helper tidies faster than you answer: a reply that nobody has read comes back as a note', async () => {
+  const { store, sheet } = await make(), card = () => store.data.items.In[0], old = card().cells;
+  const back = async () => { old.forEach((c, i) => sheet.set('In', 3 + i, 3, c)); await store.refresh(); };
+  const tidy = async (said) => {
+    const row = sheet.tabs.Bin.length + 1;
+    sheet.set('Bin', row, 1, '2026-12-27 15:00 JST'); sheet.set('Bin', row, 2, `In | What?: ${old[0]} | Why?: ${old[1]} | How?: ${old[2]} | Your reply: ${said}`);
+    old.forEach((_, i) => sheet.set('In', 3 + i, 3, '')); await store.refresh();
+  };
+  assert.ok(await store.answer(card(), 'Red bowl')); await tidy('(blank)');
+  assert.match(store.notice, /Reply: Red bowl/, 'the copy was made before your words got there'); store.seen();
+  await back(); await store.answer(card(), 'Green bowl'); await tidy('Green bowl');
+  assert.equal(store.notice, null, 'your words are in the copy');
+  await back(); await store.answer(card(), 'Gold bowl'); sheet.set('In', 6, 3, ''); await store.refresh(); await tidy('(blank)');
+  assert.equal(store.notice, null, 'a helper read it, cleared the box, and tidied later');
+  await back(); await store.answer(card(), 'Green bowl'); await tidy('(blank)');
+  assert.match(store.notice, /Reply: Green bowl/, 'an older copy with the same words proves nothing');
+});
+test('a draft changes while “send” is on its way: “send” comes out again, and you hear about it', async () => {
+  const { store, sheet } = await make({ undo: 20 });
+  sheet.trouble = (what) => { if (what === 'write') { sheet.trouble = null; sheet.set('Draft', 5, 3, 'Another text'); } };
+  store.sendDraft(draft(store), 'Demo Friend'); await wait(90);
+  assert.deepEqual([sheet.get('Draft', 7, 3), draft(store).said, draft(store).cells[2]], ['', '', 'Another text']);
+  assert.match(store.toast.text, /Someone just updated this/);
+  store.sendDraft(draft(store), 'Demo Friend'); await wait(90);
+  assert.equal(sheet.get('Draft', 7, 3), 'send', 'you read the new one and send it: that one stays');
 });
 test('only your own request in Bin counts, not the same word somewhere else', async () => {
   const { store, sheet } = await make();

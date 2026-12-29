@@ -157,56 +157,85 @@ struct Under: View {
 }
 extension Store { static var undoFirst: String { say("5 seconds to undo, if you stay in Soba.") } }
 
-/// Plain words from the sheet, with web links you can tap.
+/// Words from the sheet, the way they're meant: **bold**, lists, and web links you can tap.
 struct Linked: View {
     private let text: Text
     private let pick: Bool
     /// Words you can select are slower to draw, so long lists leave `pick` off.
-    init(_ s: String, pick: Bool = false) { text = LinkFinder.text(s, heads: pick); self.pick = pick }
+    init(_ s: String, pick: Bool = false, cut: Bool = false, exact: Bool = false, size: Font.TextStyle = .body, weight: Font.Weight = .regular) {
+        text = Looks.text(s, .init(heads: pick, cut: cut, exact: exact, size: size, weight: weight)); self.pick = pick
+    }
     var body: some View {
-        let t = text.lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+        let t = text.fontDesign(nil).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
         if pick { t.textSelection(.enabled) } else { t }
     }
 }
-/// Looks for links once per text and remembers the result, so scrolling back costs nothing.
-@MainActor private enum LinkFinder {
-    private static let finder = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
-    private static var known: [String: AttributedString] = [:]
-    /// With `heads`, a short line that ends with ":" is a small heading, so a long plan is easier to look over.
-    static func text(_ s: String, heads: Bool = false) -> Text {
-        let lines: [Substring] = heads ? s.split(separator: "\n").filter { $0.count < 80 && $0.last == ":" && !"•-–*0123456789".contains($0.first ?? "•") } : []
-        guard s.contains(".") || !lines.isEmpty else { return Text(verbatim: s) } // No dot, no link.
-        let key = lines.isEmpty ? s : "\n" + s
-        if let a = known[key] { return Text(a) }
-        var a = AttributedString(s)
-        for l in lines {
-            if let from = AttributedString.Index(l.startIndex, within: a), let to = AttributedString.Index(l.endIndex, within: a) { a[from..<to].inlinePresentationIntent = .stronglyEmphasized }
-        }
-        for m in finder?.matches(in: s, range: NSRange(s.startIndex..., in: s)) ?? [] {
-            guard let url = m.url, ["http", "https"].contains(url.scheme?.lowercased() ?? ""), let r = Range(m.range, in: s),
-                  let from = AttributedString.Index(r.lowerBound, within: a), let to = AttributedString.Index(r.upperBound, within: a) else { continue }
-            a[from..<to].link = url
-            a[from..<to].underlineStyle = .single
+/// Every piece brings its own letters. So the view around it needs `.fontDesign(nil)`: else the round letters of the app win, and code and slanted words look like all the others.
+/// Reads the Markdown once per text and remembers the result, so scrolling back costs nothing.
+@MainActor enum Looks {
+    struct How: Hashable {
+        /// A short line that ends with “:” is a small heading, so a long plan is easier to look over.
+        var heads = false
+        /// The end is missing: what's still open ends there.
+        var cut = false
+        /// A message you send keeps every sign, so you see what the other person gets.
+        var exact = false
+        /// How big and how bold the plain words are. A title is bold already.
+        var size = Font.TextStyle.body, weight = Font.Weight.regular
+        /// No links: the card on Home is one big button.
+        var flat = false
+    }
+    private struct Key: Hashable { var text: String, how: How }
+    private static var known: [Key: AttributedString] = [:], names: [String: String] = [:]
+
+    static func text(_ s: String, _ how: How = How()) -> Text { Text(words(s, how)) }
+    static func words(_ s: String, _ how: How = How()) -> AttributedString {
+        let key = Key(text: s, how: how)
+        if let a = known[key] { return a }
+        var all = AttributedString()
+        for m in Marks.read(s, heads: how.heads, cut: how.cut, exact: how.exact) {
+            var a = AttributedString(m.words), look: InlinePresentationIntent = []
+            if m.bold { look.insert(.stronglyEmphasized) }
+            if m.slanted { look.insert(.emphasized) } // For VoiceOver and copying.
+            if m.code { look.insert(.code); a.backgroundColor = Color.primary.opacity(0.08) }
+            if !look.isEmpty { a.inlinePresentationIntent = look }
+            if m.gone { a.strikethroughStyle = .single }
+            if m.soft { a.foregroundColor = Theme.soft }
+            let big = m.big && how.weight == .regular, size = big ? Font.TextStyle.title3 : how.size, weight = m.bold || big ? .bold : how.weight
+            if m.code { a.font = .system(size, design: .monospaced, weight: weight) }
+            else if m.slanted { a.font = .system(size, design: .default, weight: weight).italic() } // The round letters have no slanted ones.
+            else { a.font = .system(size, design: .rounded, weight: weight) }
+            if let url = m.url, !how.flat { a.link = url; a.underlineStyle = .single }
+            all += a
         }
         if known.count > 400 { known = [:] }
-        known[key] = a
-        return Text(a)
+        known[key] = all
+        return all
+    }
+    /// Only the words, for a title on one row.
+    static func bare(_ s: String) -> String {
+        if let b = names[s] { return b }
+        if names.count > 400 { names = [:] }
+        let b = Marks.bare(s)
+        names[s] = b
+        return b
     }
 }
 
 /// Long words start short, so a page stays easy to look over. Tap them to see the rest.
 struct Fold: View {
     var text: String
+    var size = Font.TextStyle.body
     @State private var open = false
     var body: some View {
         if let short = text.short(260, lines: 5) {
-            let more = Text(open ? "\nShow less" : "\nShow more").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.word)
+            let more = Text(open ? "\nShow less" : "\nShow more").font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(Theme.word)
             // One text instead of a text and a button: that draws much faster in long lists.
-            Text("\(LinkFinder.text(open ? text : short))\(more)").lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+            Text("\(Looks.text(open ? text : short, .init(cut: !open, size: size)))\(more)").fontDesign(nil).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 .contentShape(.rect).onTapGesture { open.toggle() }
                 .accessibilityAction(named: open ? "Show less" : "Show more") { open.toggle() }
         } else {
-            Linked(text)
+            Linked(text, size: size)
         }
     }
 }

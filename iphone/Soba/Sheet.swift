@@ -116,14 +116,17 @@ struct Item: Identifiable, Hashable {
     var stillGoing: Bool {
         guard tab == .out, cells[1].contains("⏳") else { return false }
         let lines = cells[1].split(whereSeparator: \.isNewline).map { String($0).trimmed }.filter(\.filled)
-        let start = lines.dropLast().lastIndex { $0.hasPrefix("— ") && $0.count < 25 }.map { $0 + 1 } ?? 0
+        let start = lines.dropLast().lastIndex(where: Self.signs).map { $0 + 1 } ?? 0
         let newest = lines[start...]
-        return newest.first?.hasPrefix("⏳") == true || (pickLine == nil && newest.contains { $0.hasPrefix("⏳") })
+        return newest.first.map(Self.busy) == true || (pickLine == nil && newest.contains(where: Self.busy))
     }
+    /// A line like “— Mochi”, and one that starts with ⏳. Both may be **bold** or in a title.
+    private static func signs(_ l: String) -> Bool { l.count < 25 && l.range(of: "^[*_]*— ", options: .regularExpression) != nil }
+    private static func busy(_ l: String) -> Bool { l.range(of: "^(?:#+ )?[*_]*⏳", options: .regularExpression) != nil }
     /// The words after the last “— Name” but one. A “Pick one” line belongs to the bro above it.
     private var newestPart: String {
         let lines = cells[1].split(whereSeparator: \.isNewline).map { String($0).trimmed }.filter { $0.filled && $0.range(of: Self.pick, options: [.regularExpression, .caseInsensitive]) == nil }
-        let start = lines.dropLast().lastIndex { $0.hasPrefix("— ") && $0.count < 25 }.map { $0 + 1 } ?? 0
+        let start = lines.dropLast().lastIndex(where: Self.signs).map { $0 + 1 } ?? 0
         return lines[start...].joined(separator: "\n")
     }
     var answered: Bool { tab == .out && cells[1].filled }
@@ -144,7 +147,7 @@ struct Item: Identifiable, Hashable {
     /// An app you're asked to open, in In or in the newest part of an answer. Only a clear "open Claude" or "open our chat in Claude" counts, not a bro's signature.
     var app: HelperApp? {
         guard tab == .inbox || tab == .out, needsYou else { return nil }
-        let words = tab == .inbox ? cells[0...2].joined(separator: "\n") : newestPart
+        let words = Marks.bare(tab == .inbox ? cells[0...2].joined(separator: "\n") : newestPart)
         return HelperApp.allCases.first { words.range(of: $0.asks, options: [.regularExpression, .caseInsensitive]) != nil }
     }
 }
@@ -157,7 +160,7 @@ extension Item {
     private var lastPick: (line: Substring, over: Bool)? {
         let lines = asked.split(whereSeparator: \.isNewline)
         guard let i = lines.lastIndex(where: { $0.range(of: Self.pick, options: [.regularExpression, .caseInsensitive]) != nil }) else { return nil }
-        return (lines[i], lines[(i + 1)...].contains { l in ["⏳", "✅"].contains { String(l).trimmed.hasPrefix($0) } })
+        return (lines[i], lines[(i + 1)...].contains { String($0).trimmed.range(of: "^[*_]*[⏳✅]", options: .regularExpression) != nil })
     }
     /// A line with ⏳ or ✅ below it means a bro took your answer already, so that question is over.
     private var pickLine: Substring? { lastPick.flatMap { $0.over ? nil : $0.line } }
@@ -236,7 +239,7 @@ extension String {
         let known = names.map(\.trimmed).filter(\.filled)
         let lines = components(separatedBy: "\n"), last = lines.lastIndex(where: \.filled) ?? 0
         guard !known.isEmpty, contains("—") || contains("–"),
-              let sign = try? NSRegularExpression(pattern: #"(?:^|\s)[—–]\s*("# + known.map(NSRegularExpression.escapedPattern).joined(separator: "|") + #")[^\p{L}\p{N}]*$"#, options: .caseInsensitive)
+              let sign = try? NSRegularExpression(pattern: #"(?:^|\s)[*_]*[—–]\s*[*_]*("# + known.map(NSRegularExpression.escapedPattern).joined(separator: "|") + #")[^\p{L}\p{N}]*$"#, options: .caseInsensitive)
         else { return filled ? [Voice(text: trimmed)] : [] }
         var list: [Voice] = [], part: [String] = []
         func close(_ name: String?) {
@@ -300,7 +303,7 @@ struct Leaf: Identifiable, Hashable {
     var row: Int, chapter, title, text, from: String
     var id: Int { row }
     /// The first line, without its dot.
-    var hint: String { String(text.split(whereSeparator: \.isNewline).first { String($0).filled } ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "•-–* \t")) }
+    var hint: String { String(Marks.bare(text).split(whereSeparator: \.isNewline).first { String($0).filled } ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "•·▎-–* \t\u{2003}")) }
 }
 struct Chapter: Identifiable, Equatable { var name: String; var pages: [Leaf]; var id: String { name } }
 struct Binned: Identifiable, Hashable {
@@ -411,7 +414,27 @@ extension String {
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
     var filled: Bool { !trimmed.isEmpty }
     /// Wide letters, like “ｓｏｂａ” from a Japanese keyboard, find the same words.
-    func has(_ words: String) -> Bool { range(of: words, options: [.caseInsensitive, .widthInsensitive], locale: .current) != nil }
+    func has(_ words: String) -> Bool {
+        func find(_ words: String, in all: String) -> Bool { all.range(of: words, options: [.caseInsensitive, .widthInsensitive], locale: .current) != nil }
+        if find(words, in: self) { return true }
+        let some = words.light
+        return some.filled && find(some, in: light)
+    }
+    /// Without the signs of Markdown, quickly. So “bold word” finds “a **bold** word”, too.
+    var light: String {
+        let all = Array(utf8), signs = Array("*_~`[]\\".utf8)
+        guard all.contains(where: signs.contains) else { return self }
+        var out: [UInt8] = [], i = 0
+        out.reserveCapacity(all.count)
+        while i < all.count {
+            // “](https://…)” goes away as a whole.
+            if all[i] == UInt8(ascii: "]"), i + 1 < all.count, all[i + 1] == UInt8(ascii: "("),
+               let end = all[(i + 2)...].firstIndex(where: { $0 <= 32 || $0 == UInt8(ascii: "(") || $0 == UInt8(ascii: ")") }), all[end] == UInt8(ascii: ")") { i = end + 1; continue }
+            if !signs.contains(all[i]) { out.append(all[i]) }
+            i += 1
+        }
+        return String(decoding: out, as: UTF8.self)
+    }
     /// The words around the first match, on one line.
     func around(_ words: String) -> String? {
         guard let r = range(of: words, options: [.caseInsensitive, .widthInsensitive], locale: .current) else { return nil }
@@ -554,10 +577,12 @@ struct Soba {
     }
 
     static var noName: String { say("There’s no name on this draft yet, so it can’t be sent.") }
-    /// “send”, “Send it!” or “ok, send” means the Send button. “Send it, but shorter” is a change.
+    /// “send”, “Send it!” or “ok, send” means the Send button. “Send it, but shorter” is a change, “send?” is a question, and “send 2” may mean the second one.
+    /// The browser has the same one, saysSend in web/js/sheet.js. Both follow the same examples: web/tests/send.json.
     static func saysSend(_ text: String) -> Bool {
-        let words = text.lowercased().split { !$0.isLetter }.map(String.init)
-        return words.contains("send") && !text.contains("?") && words.allSatisfy { ["send", "it", "this", "now", "please", "ok", "okay", "yes"].contains($0) }
+        let words = text.lowercased().replacingOccurrences(of: "thank you", with: "thanks").split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        return words.contains("send") && words.allSatisfy { ["send", "it", "this", "now", "please", "just", "ok", "okay", "yes", "thanks"].contains($0) }
+            && text.unicodeScalars.filter { "~～〜".unicodeScalars.contains($0) }.count < 2 && !text.unicodeScalars.contains { "?？؟¿❓❔⁉❌❎✖✗✘🚫⛔🛑✋🙅👎🤔⏳⏸".unicodeScalars.contains($0) }
     }
 
     /// Your own request can change until the team has answered it.
