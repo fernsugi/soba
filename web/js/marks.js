@@ -46,7 +46,7 @@ export function marks(text, { heads = false, cut = false, exact = false } = {}) 
   /** The real place stands behind the name, so nobody is led astray. Another address as the name? Then you see the real one. Only the address alone needs no place behind it: “bad.example (bank.example)” does. */
   function link(name, address, look) {
     const { hostname, username } = new URL(address), site = hostname.replace(/^www\./, ''), start = name.toLowerCase().replace(/^(?:https?:\/\/)?(?:www\.)?/, '');
-    const told = start.startsWith(site) && /^(?:[/?#:]\S*)?$/.test(start.slice(site.length)), fake = !told && /^(?:https?:|www\.)/i.test(name), plain = !name || fake;
+    const told = start.startsWith(site) && /^(?:[/?#:][\p{L}\p{M}\p{N}/?#:@!$&'*+,;=.~%_-]*)?$/u.test(start.slice(site.length)), fake = !told && /^(?:https?:|www\.)/i.test(name), plain = !name || fake;
     put(plain ? address : name, { ...look, url: address });
     if (plain ? username : !told) put(` (${site})`, { ...look, soft: true, site: true });
   }
