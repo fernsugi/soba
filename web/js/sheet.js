@@ -414,10 +414,10 @@ export class Soba {
 
   /**
    * The first reading asks for everything. After that, a long Hall or Bin only sends its last ten rows and what's new under them. That saves a lot on a phone without Wi-Fi.
-   * Aren't these ten the same any more? Then someone moved or changed something, and everything is read again. Every ten minutes, too, for a change further up.
+   * Aren't these ten the same any more? Then someone moved or changed something, and everything is read again. Every five minutes, too, for a change further up, like in the iPhone app.
    */
   async load(whole = false) {
-    const now = this.clock().getTime(), kept = whole || now - this.#kept.at > 600000 ? { at: now, rows: {} } : this.#kept;
+    const now = this.clock().getTime(), kept = whole || now - this.#kept.at > 300000 ? { at: now, rows: {} } : this.#kept;
     const from = Object.fromEntries(Object.keys(GROWING).map((tab) => [tab, lastTen(tab, kept.rows[tab])]));
     const names = [...TABS, 'Hall', 'Role', 'Bin'], read = (tabs) => this.backend.read(tabs.map((tab) => (from[tab] > 1 ? { tab, row: from[tab], cols: GROWING[tab] } : { tab })));
     if (this.#missing && this.clock() - this.#missing > 600000) { this.#newest = ['Custom', 'Book']; this.#missing = 0; }

@@ -55,9 +55,9 @@ test('a refresh asks only for the last ten rows of a long Hall and Bin, and for 
   let got = await soba.load(); assert.deepEqual(asked.splice(0), [`'Hall'!A294:E 'Bin'!A192:B`]);
   assert.equal(got.hall.at(-1).text, 'New 2'); assert.equal(got.bin.at(-1).title, 'New 1'); assert.deepEqual(rows(got), rows(await all()));
   await soba.load(); assert.deepEqual(asked.splice(0), [`'Hall'!A296:E 'Bin'!A193:B`]);
-  // Someone corrects one of the last messages: that's seen at once. Further up, it's there after ten minutes.
+  // Someone corrects one of the last messages: that's seen at once. Further up, it's there after five minutes.
   s.set('Hall', 300, 5, 'A better word'); got = await soba.load(); assert.deepEqual(asked.splice(0), [`'Hall'!A296:E 'Bin'!A193:B`, `'Hall' 'Bin'`]); assert.deepEqual(rows(got), rows(await all()));
-  s.set('Hall', 20, 5, 'An old word'); later(9); await soba.load(); assert.deepEqual(asked.splice(0), [`'Hall'!A296:E 'Bin'!A193:B`]);
+  s.set('Hall', 20, 5, 'An old word'); later(4); await soba.load(); assert.deepEqual(asked.splice(0), [`'Hall'!A296:E 'Bin'!A193:B`]);
   later(2); got = await soba.load(); assert.deepEqual(asked.splice(0), [`'Hall' 'Bin'`]); assert.equal(got.hall.find((m) => m.row === 20).text, 'An old word');
   // The old rows went to the Freezer. Then nothing fits any more.
   s.tabs.Hall.splice(3, 200); s.tabs.Bin.splice(1, 201); got = await soba.load(); assert.deepEqual(asked.splice(0), [`'Hall'!A296:E 'Bin'!A193:B`, `'Hall' 'Bin'`]); assert.equal(got.bin.length, 0); assert.deepEqual(rows(got), rows(await all()));
