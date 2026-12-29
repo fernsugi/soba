@@ -5,7 +5,7 @@
     "ok, send", "Okay, send it", "Yes, send it", "yes send", "please send it now", "Please send this now 📨",
     "just send", "Just send it", "send now", "send it now, please", "send, thanks", "Send it, thank you!",
     "Send it, yes", "send, ok", "send please", "send\nplease", "“send”", "\"send\"",
-    "👍 send", "send 📨", "send 👍", "send 🙏", "send…", "send~"
+    "👍 send", "send 📨", "send 👍", "send 🙏", "send…", "send~", "send〜"
   ],
   "no": [
     "", "it", "yes", "ok", "please", "No, wait",
@@ -14,7 +14,7 @@
     "send later", "send tomorrow", "send 2", "send #2", "2 send", "send 2️⃣",
     "send 🅰️", "send at 5", "❌ send", "send ❌", "🚫 send", "send 👎",
     "❎ send", "send ✗", "✘ send", "¿send", "⏳ send", "⏸️ send",
-    "~~send~~", "~~send it~~ ok",
+    "~~send~~", "~~send it~~ ok", "~send~", "send~~", "～～send～～", "s̶e̶n̶d̶", "send̶",
     "🙅 send", "✋ send", "send 🤔", "send it but shorter", "Send it, but shorter", "Send it to Mia instead",
     "Send it to Ann", "send you", "send me", "thank you", "thanks", "sender",
     "Resend", "sending", "sent", "unsend", "보내", "send 해줘",

@@ -559,7 +559,7 @@ struct Soba {
     static func saysSend(_ text: String) -> Bool {
         let words = text.lowercased().replacingOccurrences(of: "thank you", with: "thanks").split { !$0.isLetter && !$0.isNumber }.map(String.init)
         return words.contains("send") && words.allSatisfy { ["send", "it", "this", "now", "please", "just", "ok", "okay", "yes", "thanks"].contains($0) }
-            && !text.contains("~~") && !text.unicodeScalars.contains { "?？؟¿❓❔⁉❌❎✖✗✘🚫⛔🛑✋🙅👎🤔⏳⏸".unicodeScalars.contains($0) }
+            && text.unicodeScalars.filter { "~～〜".unicodeScalars.contains($0) }.count < 2 && !text.unicodeScalars.contains { "?？؟¿❓❔⁉❌❎✖✗✘🚫⛔🛑✋🙅👎🤔⏳⏸".unicodeScalars.contains($0) }
     }
 
     /// Your own request can change until the team has answered it.

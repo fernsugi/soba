@@ -142,6 +142,19 @@ test('someone changes a card in the very moment you write: your words come out a
   await changed(soba.reply(tidied, 'Red bowl'));
   same((await soba.load()).items.In, [], 'nothing stays behind in an empty column');
 });
+test('your words come out again, and a newer reply in the same box stays', async () => {
+  const [sheet, soba] = make(), draft = async () => (await soba.load()).items.Draft[0], box = () => sheet.get('Draft', 7, 3); let n = 0;
+  const thenSo = (work) => { sheet.trouble = (what) => { if (what === 'write') sheet.set('Draft', 5, 3, `Text ${n += 1}`); if (what === 'takeOut') work(); }; };
+  thenSo(() => sheet.set('Draft', 7, 3, 'Make it shorter'));
+  await changed(soba.reply(await draft(), 'send'));
+  same(box(), 'Make it shorter', 'your phone wrote this in the very moment the browser took out its “send”');
+  // Google says no, or it says yes and the words are still there? Then nobody empties the box blindly, and you hear “Check if it’s there”.
+  const look = (e) => e instanceof SobaError && e.maybeSaved && !e.changed;
+  thenSo(() => { throw new SobaError('no'); });
+  await assert.rejects(soba.reply(await draft(), 'send'), look); same(box(), 'send');
+  sheet.set('Draft', 7, 3, ''); sheet.takeOut = async () => {};
+  await assert.rejects(soba.reply(await draft(), 'send it'), look); same(box(), 'send it');
+});
 test('the same for a task and for your own request: they get their old words back', async () => {
   const [sheet, soba] = make(), task = (await soba.load()).items.Task[0];
   justBefore(sheet, () => sheet.set('Task', 3, 3, 'Another task'));

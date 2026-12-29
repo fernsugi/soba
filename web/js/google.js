@@ -24,6 +24,12 @@ export class GoogleSheets {
     if (!spot) throw new SobaError(say('Google answered in a new way. Please check the sheet.'), { changed: true });
     return spot;
   }
+  /** Empties one box, but only if it still says exactly these words. Google looks and empties in one step, so something newer in there always stays. */
+  async takeOut({ tab, row, col }, words) {
+    const { sheets = [] } = await this.#send('GET', '?fields=sheets.properties(sheetId,title)'), sheetId = sheets.find((s) => s.properties.title === tab)?.properties.sheetId;
+    if (sheetId === undefined) return; // Without its number, Google would look in the first tab.
+    await this.#send('POST', ':batchUpdate', { requests: [{ findReplace: { range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: col - 1, endColumnIndex: col }, find: words, replacement: '', matchCase: true, matchEntireCell: true } }] });
+  }
   #send(method, path, body) { return send(this.#net, method, this.#base + path, this.#key(), body); }
 }
 

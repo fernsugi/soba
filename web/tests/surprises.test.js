@@ -1,7 +1,7 @@
 // The pages with a pretend Google when something surprising happens: no net, a clear no, or a friend who writes at the same time.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { address, browser, focused, PHONE, sheet, signedIn, skip, tell, typed, WIDE } from './kitchen.mjs';
+import { address, browser, focused, google, PHONE, sheet, signedIn, skip, tell, typed, WIDE } from './kitchen.mjs';
 
 test('new data never touches the box you type in', { skip }, async () => {
   const p = await signedIn();
@@ -121,6 +121,16 @@ test('a draft that changes under your finger waits a moment, so you never send w
   await p.wait(650); await tell('friend', { tab: 'Draft', row: 5, col: 3, value: 'Hi! Noodles on Monday?' }); await p.run(() => store.refresh()); await p.sees('Noodles on Monday');
   await p.tapAt(await p.spot('Send it')); assert.equal(await sent(), false, 'a new text on its page');
   await p.wait(650); await p.tap('Send it'); assert.equal(await sent(), true, 'and then it’s yours to decide');
+});
+test('a draft changes in the very moment you send it: “send” comes out again, and a newer reply in its box stays', { skip }, async () => {
+  const p = await signedIn(), s = google.sheets['my-soba'], reply = () => s.get('Draft', 7, 3);
+  for (const [text, newer] of [['No noodles this week.', ''], ['Noodles on Monday?', 'Make it shorter']]) {
+    await p.tap('To Demo Friend'); await p.wait(650);
+    s.trouble = (what) => { if (what === 'write') s.set('Draft', 5, 3, text); if (what === 'takeOut' && newer) s.set('Draft', 7, 3, newer); };
+    await p.tap('Send it'); await p.run(() => store.wentAway()); s.trouble = null;
+    assert.deepEqual([s.get('Draft', 5, 3), reply()], [text, newer]);
+    await p.run(() => store.cameBack()); await p.tap('OK', 'dialog');
+  }
 });
 test('a helper is faster, and the sheet is slow: your reply comes back as a note', { skip }, async () => {
   const p = await signedIn();

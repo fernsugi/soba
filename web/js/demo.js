@@ -39,6 +39,10 @@ export class DemoSheet {
     await this.write(spot, [row]);
     return spot;
   }
+  async takeOut({ tab, row, col }, words) {
+    await this.trouble?.('takeOut');
+    if (this.get(tab, row, col) === words) this.set(tab, row, col, '');
+  }
   async clear({ tab, row, col, rows, cols }) {
     await this.trouble?.('clear');
     for (let r = 0; r < rows; r += 1) for (let c = 0; c < cols; c += 1) this.set(tab, row + r, col + c, '');

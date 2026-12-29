@@ -82,6 +82,17 @@ test('a new row tells where it landed', async () => {
   assert.deepEqual(await sheet({ updates: { updatedRange: "'Bin'!A25:B25" } }).append({ tab: 'Bin', row: 24, col: 1, rows: 1, cols: 2 }, ['a', 'b']), { tab: 'Bin', row: 25, col: 1, rows: 1, cols: 2 });
   await assert.rejects(sheet({}).append({ tab: 'Bin', row: 24, col: 1, rows: 1, cols: 2 }, ['a', 'b']), (e) => e.changed);
 });
+test('taking your words out of a box again: this one box, exactly these words, and nothing else', async () => {
+  const asked = [], sheet = new GoogleSheets('id', () => 'k', async (url, { method, body }) => {
+    asked.push([method, url.split('/id')[1], body && JSON.parse(body)]);
+    return answer(200, method === 'GET' ? { sheets: ['Hall', 'In', 'Draft'].map((title, i) => ({ properties: { sheetId: i * 7, title } })) } : { replies: [{}] });
+  });
+  const which = ['GET', '?fields=sheets.properties(sheetId,title)', undefined];
+  await sheet.takeOut({ tab: 'Draft', row: 7, col: 3, rows: 1, cols: 1 }, 'send');
+  assert.deepEqual(asked, [which, ['POST', ':batchUpdate', { requests: [{ findReplace: { range: { sheetId: 14, startRowIndex: 6, endRowIndex: 7, startColumnIndex: 2, endColumnIndex: 3 }, find: 'send', replacement: '', matchCase: true, matchEntireCell: true } }] }]]);
+  asked.length = 0; await sheet.takeOut({ tab: 'Drafts', row: 7, col: 3, rows: 1, cols: 1 }, 'send');
+  assert.deepEqual(asked, [which], 'the tab has a new name? Then it touches nothing, and never the first tab');
+});
 test('“Start new” asks Google once for the sheet, then makes the long lists pretty', async () => {
   const asked = [], net = (...answers) => async (url, more) => { asked.push([url, more]); const a = answers.shift(); if (a instanceof Error) throw a; return a; };
   assert.equal(await makeSheet('secret-key', net(answer(200, { spreadsheetId: 'new' }), answer(200, {}))), 'new');
