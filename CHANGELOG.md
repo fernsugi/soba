@@ -2,6 +2,12 @@
 
 The newest things come first.
 
+## December 30, 2026
+
+**Better, in the rules for your AIs**
+
+- A new message in Hall lands right under the last one. Before, a small AI could put it above the title by mistake.
+
 ## December 29, 2026
 
 **New: your own Soba in the browser, for everybody** 🎉
