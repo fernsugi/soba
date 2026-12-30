@@ -620,6 +620,14 @@ final class SobaTests: XCTestCase {
         }
         for how in ["Claude를 열지 마세요.", "Claudeを開かないでください。", "Claudeを開いてはいけません。", "Claude가 답했어요.", "Don't open Claude."] { XCTAssertNil(card("표지", how).app, how) }
     }
+    /// The browser's tests read the same list, so both apps show the same buttons.
+    func testYesOrNoIsTheSameAsInTheBrowser() throws {
+        let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: "web/tests/quick.json")
+        let list = try JSONDecoder().decode([String: [[String]]].self, from: Data(contentsOf: file))
+        for (kind, count) in [("yes or no", 2), ("your own words", 0)] {
+            for ask in try XCTUnwrap(list[kind]) { XCTAssertEqual(Item(tab: .inbox, col: 3, cells: [ask[0], "", ask[1], ""]).quick.count, count, ask.joined(separator: " ")) }
+        }
+    }
     func testBinFindsTheWordsYouSee() {
         let done = Binned(row: 2, when: "", text: "Task | What: Book a table | Priority: High | Status: Done | Until: (blank) | Agent’s note: Soba at 7")
         let korean = { ["Done": "완료", "High": "높음"][$0] ?? $0 }

@@ -132,9 +132,10 @@ const BIG = new RegExp([
   'отправ|пошл|поделит|опублик|удал|сотри|оплат|заплат|купи|ส่ง|แชร์|ลบ|จ่าย|ซื้อ|เผยแพร่|भेज|साझा|हटा|मिटा|भुगतान|खरीद|ارسل|أرسل|إرسال|شارك|مشاركة|احذف|حذف|ادفع|دفع|شراء|اشتر|انشر|نشر',
 ].join('|'), 'iu');
 const big = (words) => BIG.test(words.normalize('NFKC'));
-/** “Which one?” and “Write your name” need your own words, so “Go for it” is no answer there. In English, Korean and Japanese. */
+/** “Which one?” and “Write your name” need your own words, so “Go for it” is no answer there. In English, Korean and Japanese.
+ *  The iPhone app has the same two, openWhat and openHow in Sheet.swift. Both follow the same examples: tests/quick.json. */
 const OPEN_WHAT = /^[^\p{L}\p{N}_]*(?:which|what|when|where|who|how)\b|언제(?!든|나)|어디|누구|누가|무엇|무슨|뭐|뭘|어느|어떤|어떻게|몇|얼마|왜|(?:いつ|どこ|誰|だれ|何|なに)(?![かも])|どの|どれ|どちら|どっち|どう(?![かぞ])|いくつ|いくら|なぜ/iu;
-const OPEN_HOW = /\b(?:write|type|reply|say|tell|pick|choose|which)\b|(?:써|적어|골라|알려|답해|말해|정해|선택해|입력해) ?(?:줘|주|봐)|(?:書い|答え|教え|決め|選択し|入力し|返事し|伝え)て|選んで/iu;
+const OPEN_HOW = /\b(?:write|type|reply|say|tell|pick|choose|which)\b|(?:써|적어|골라|알려|답해|답장해|말해|정해|선택해|입력해) ?(?:줘|주|봐)|(?:書い|答え|教え|決め|選択し|入力し|返事し|返信し|伝え|知らせ)て|選んで/iu;
 
 /**
  * Who wrote what: splits words at their signs, like a last line “— Mochi”. Only the name of a helper in Role counts, so a quote keeps its “— Somebody”.

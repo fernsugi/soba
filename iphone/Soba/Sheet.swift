@@ -194,9 +194,10 @@ extension Item {
             + #")(?!\p{L})"#,
     ].joined(separator: "|")
     private static func big(_ words: String) -> Bool { words.precomposedStringWithCompatibilityMapping.range(of: bigWords, options: [.regularExpression, .caseInsensitive]) != nil }
-    /// “Which one?”, “when?” or “write it to me” in Korean and Japanese. One too many is fine: then you write your own answer.
-    private static let askWords = "어떤|어느|어떻게|어디|언제|누구|누가|무엇|무슨|뭐|뭘|몇|얼마|왜|알려 ?주|적어 ?주|써 ?주|말해 ?주|골라|고르|선택|답장|"
-        + "どの|どれ|どちら|どっち|どう|どこ|どんな|何|なに|なん|いつ|だれ|誰|いくつ|いくら|なぜ|教えて|書いて|選んで|選び|知らせて|返事|返信"
+    /// “Which one?” and “Write your name” need your own words, so “Go for it” is no answer there. In English, Korean and Japanese.
+    /// The browser has the same two, OPEN_WHAT and OPEN_HOW in web/js/sheet.js. Both follow the same examples: web/tests/quick.json.
+    private static let openWhat = #"^[^\p{L}\p{N}_]*(?:which|what|when|where|who|how)\b|언제(?!든|나)|어디|누구|누가|무엇|무슨|뭐|뭘|어느|어떤|어떻게|몇|얼마|왜|(?:いつ|どこ|誰|だれ|何|なに)(?![かも])|どの|どれ|どちら|どっち|どう(?![かぞ])|いくつ|いくら|なぜ"#
+    private static let openHow = #"\b(?:write|type|reply|say|tell|pick|choose|which)\b|(?:써|적어|골라|알려|답해|답장해|말해|정해|선택해|입력해) ?(?:줘|주|봐)|(?:書い|答え|教え|決め|選択し|入力し|返事し|返信し|伝え|知らせ)て|選んで"#
     /// How, or the answer in Out, without the line that your buttons say already.
     var how: String {
         guard !quick.isEmpty, quick.count == offered.count, let line = pickLine else { return asked }
@@ -223,9 +224,8 @@ extension Item {
         list = list.filter { $0.filled && seen.insert($0.lowercased()).inserted }
         if !list.isEmpty { return list.contains(where: Self.big) ? [] : Array(list.prefix(4)) }
         // "Ok" is no answer to "Reply with a name", so then you write your own.
-        let asks = cells[2].range(of: #"\b(write|type|reply|say|tell|pick|choose|which)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
-            || (cells[0] + "\n" + cells[2]).range(of: Self.askWords, options: .regularExpression) != nil
-        return asks || cells[0].range(of: #"^\W*(which|what|when|where|who|how)\b"#, options: [.regularExpression, .caseInsensitive]) != nil ? [] : [say(LocalizedStringResource("Go for it", comment: "A button. The words go into the sheet as the user’s reply. Never use a word like send, delete or pay here.")),
+        func open(_ words: String, _ pattern: String) -> Bool { words.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil }
+        return open(cells[2], Self.openHow) || open(cells[0], Self.openWhat) ? [] : [say(LocalizedStringResource("Go for it", comment: "A button. The words go into the sheet as the user’s reply. Never use a word like send, delete or pay here.")),
                                                         say(LocalizedStringResource("Not now", comment: "A button. Next to “Go for it”, these words go into the sheet as the user’s reply."))]
     }
 }
