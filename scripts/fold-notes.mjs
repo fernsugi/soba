@@ -5,6 +5,8 @@ import { pathToFileURL } from 'node:url';
 
 const START_MARKER = '<!-- notes-start -->';
 const END_MARKER = '<!-- notes-end -->';
+const START_LINE_RE = /^[ \t]*<!-- notes-start -->[ \t]*$/;
+const END_LINE_RE = /^[ \t]*<!-- notes-end -->[ \t]*$/;
 const NOTE_FILENAME_RE = /^(\d{4})-(\d{2})-(\d{2})-[A-Za-z0-9._-]+\.md$/;
 
 const MONTH_NAMES = [
@@ -51,6 +53,9 @@ function parseNoteFile(name, raw) {
   }
   for (let i = 1; i < lines.length; i += 1) {
     const ln = lines[i];
+    if (START_LINE_RE.test(ln) || END_LINE_RE.test(ln)) {
+      throw new Error(`Note file must not contain standalone boundary marker line: ${name}`);
+    }
     if (ln !== '' && !ln.startsWith('- ') && !ln.startsWith('  ')) {
       throw new Error(`Malformed note line in ${name} (must start with "- " or two-space indent): ${ln}`);
     }
@@ -65,21 +70,24 @@ function parseNoteFile(name, raw) {
 }
 
 function splitChangelog(normalizedChangelog) {
-  const startIdx = normalizedChangelog.indexOf(START_MARKER);
-  const endIdx = normalizedChangelog.indexOf(END_MARKER);
+  const lines = normalizedChangelog.split('\n');
+  const startLines = [];
+  const endLines = [];
 
-  if (startIdx !== -1 || endIdx !== -1) {
-    if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) {
-      throw new Error(`Malformed ${START_MARKER} / ${END_MARKER} markers in CHANGELOG.md`);
-    }
-    if (
-      normalizedChangelog.indexOf(START_MARKER, startIdx + START_MARKER.length) !== -1 ||
-      normalizedChangelog.indexOf(END_MARKER, endIdx + END_MARKER.length) !== -1
-    ) {
+  for (let i = 0; i < lines.length; i += 1) {
+    if (START_LINE_RE.test(lines[i])) startLines.push(i);
+    if (END_LINE_RE.test(lines[i])) endLines.push(i);
+  }
+
+  if (startLines.length > 0 || endLines.length > 0) {
+    if (startLines.length > 1 || endLines.length > 1) {
       throw new Error(`Duplicate ${START_MARKER} / ${END_MARKER} markers in CHANGELOG.md`);
     }
-    const header = normalizedChangelog.slice(0, startIdx).replace(/\n*$/, '');
-    const history = normalizedChangelog.slice(endIdx + END_MARKER.length).replace(/^\n+/, '');
+    if (startLines.length !== 1 || endLines.length !== 1 || endLines[0] < startLines[0]) {
+      throw new Error(`Malformed ${START_MARKER} / ${END_MARKER} markers in CHANGELOG.md`);
+    }
+    const header = lines.slice(0, startLines[0]).join('\n').replace(/\n*$/, '');
+    const history = lines.slice(endLines[0] + 1).join('\n').replace(/^\n+/, '');
     return { header, history };
   }
 

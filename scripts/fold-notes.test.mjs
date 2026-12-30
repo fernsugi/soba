@@ -160,11 +160,58 @@ test('refuses invalid filename, empty/malformed note, or duplicate history marke
   assert.equal(fs.existsSync(path.join(dir, 'notes', '2026-12-30-good.md')), true);
 });
 
-test('works cleanly with the current main CHANGELOG.md as the historical fixture', () => {
+test('distinguishes real standalone boundary markers from inline documentation examples', () => {
+  const changelogWithDocExample = `# What’s new in Soba 🍜
+
+Notes are generated between \`<!-- notes-start -->\` and \`<!-- notes-end -->\`.
+
+## December 29, 2026
+
+- Documented \`<!-- notes-start -->\` and \`<!-- notes-end -->\` in README.
+`;
+  const dir = makeTempRepo(changelogWithDocExample);
+  fs.writeFileSync(
+    path.join(dir, 'notes', '2026-12-30-doc.md'),
+    '- Mentions `<!-- notes-start -->` and `<!-- notes-end -->` inline.\n',
+    'utf8'
+  );
+
+  const r1 = foldNotes({ rootDir: dir });
+  assert.equal(r1.status, 'updated');
+  const after1 = fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8');
+  assert.ok(after1.includes('Notes are generated between `<!-- notes-start -->` and `<!-- notes-end -->`.'));
+  assert.ok(after1.includes('- Mentions `<!-- notes-start -->` and `<!-- notes-end -->` inline.'));
+  assert.ok(after1.includes('- Documented `<!-- notes-start -->` and `<!-- notes-end -->` in README.'));
+
+  // Re-running stays byte-identical despite inline marker mentions in header, generated block, and history.
+  const r2 = foldNotes({ rootDir: dir });
+  assert.equal(r2.status, 'unchanged');
+  assert.equal(fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'), after1);
+
+  // A standalone boundary marker line inside a note file is still refused loudly.
+  fs.writeFileSync(
+    path.join(dir, 'notes', '2026-12-30-spoof.md'),
+    '- Valid first line.\n<!-- notes-end -->\n',
+    'utf8'
+  );
+  assert.throws(() => foldNotes({ rootDir: dir }), /standalone boundary marker/);
+});
+
+test('works cleanly with the current main CHANGELOG.md as the historical fixture (before and after first generated release)', () => {
   const realChangelogPath = path.resolve(import.meta.dirname, '..', 'CHANGELOG.md');
   const realChangelog = fs.readFileSync(realChangelogPath, 'utf8');
-  const historicalHeadings = realChangelog.match(/^## .+$/gm) || [];
-  const historicalBullets = realChangelog.match(/^- .+$/gm) || [];
+
+  // Extract only the historical portion (below standalone <!-- notes-end --> if already present),
+  // so this test keeps passing even after the first real generated release lands on main.
+  const extractHistorical = (text) => {
+    const lines = text.replace(/\r\n/g, '\n').split('\n');
+    const endIdx = lines.findIndex((ln) => /^[ \t]*<!-- notes-end -->[ \t]*$/.test(ln));
+    return endIdx !== -1 ? lines.slice(endIdx + 1).join('\n') : text;
+  };
+
+  const historicalPart = extractHistorical(realChangelog);
+  const historicalHeadings = historicalPart.match(/^## .+$/gm) || [];
+  const historicalBullets = historicalPart.match(/^- .+$/gm) || [];
   assert.ok(historicalHeadings.length > 0, 'expected at least one historical heading in CHANGELOG.md');
   assert.ok(historicalBullets.length > 0, 'expected at least one historical bullet in CHANGELOG.md');
 
@@ -173,19 +220,33 @@ test('works cleanly with the current main CHANGELOG.md as the historical fixture
 
   const r1 = foldNotes({ rootDir: dir });
   assert.equal(r1.status, 'updated');
-  const after1 = fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8');
+  const afterFirstRelease = fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8');
 
-  assert.ok(after1.includes('<!-- notes-start -->'));
-  assert.ok(after1.includes('<!-- notes-end -->'));
-  assert.ok(after1.includes('- Sample pilot note.'));
+  assert.ok(afterFirstRelease.includes('<!-- notes-start -->'));
+  assert.ok(afterFirstRelease.includes('<!-- notes-end -->'));
+  assert.ok(afterFirstRelease.includes('- Sample pilot note.'));
   for (const h of historicalHeadings) {
-    assert.ok(after1.includes(h), `missing historical heading: ${h}`);
+    assert.ok(afterFirstRelease.includes(h), `missing historical heading: ${h}`);
   }
   for (const b of historicalBullets) {
-    assert.ok(after1.includes(b), `missing historical bullet: ${b}`);
+    assert.ok(afterFirstRelease.includes(b), `missing historical bullet: ${b}`);
   }
 
   const r2 = foldNotes({ rootDir: dir });
   assert.equal(r2.status, 'unchanged');
-  assert.equal(fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'), after1);
+  assert.equal(fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'), afterFirstRelease);
+
+  // Also verify feeding a post-first-release CHANGELOG.md back into the same historical check passes.
+  const dir2 = makeTempRepo(afterFirstRelease);
+  fs.writeFileSync(path.join(dir2, 'notes', '2026-12-31-next.md'), '- Second release note.\n', 'utf8');
+  const r3 = foldNotes({ rootDir: dir2 });
+  assert.equal(r3.status, 'updated');
+  const afterSecondRelease = fs.readFileSync(path.join(dir2, 'CHANGELOG.md'), 'utf8');
+  assert.ok(afterSecondRelease.includes('- Second release note.'));
+  for (const h of historicalHeadings) {
+    assert.ok(afterSecondRelease.includes(h), `missing historical heading after 2nd release: ${h}`);
+  }
+  for (const b of historicalBullets) {
+    assert.ok(afterSecondRelease.includes(b), `missing historical bullet after 2nd release: ${b}`);
+  }
 });
