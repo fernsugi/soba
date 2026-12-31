@@ -1,4 +1,5 @@
 // Every page of Soba, drawn from the store. The look is copied from the iPhone app.
+import { fileShelf } from './files.js';
 import { bowl, face, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
@@ -178,7 +179,7 @@ export function start(store, root) {
     const changed = () => !!store.saw(now.key) && store.saw(now.key) !== now.look;
     const box = Object.assign(document.createElement('textarea'), { rows: 1, value: draft ?? now.start ?? '' });
     const go = Object.assign(document.createElement('button'), { type: 'button', className: 'send' });
-    const ready = () => filled(box.value) && box.value !== (now.start ?? '') && !changed() && !(sent && now.editing);
+    const ready = () => (more?.some || (filled(box.value) && box.value !== (now.start ?? ''))) && !changed() && !(sent && now.editing);
     const grow = () => {
       if (now.look && store.word(now.key) && !store.saw(now.key)) store.setSaw(now.key, now.look);
       if (again.hidden && changed()) came = performance.now();
@@ -192,8 +193,8 @@ export function start(store, root) {
     line.className = 'field';
     line.append(box, go);
     const stop = Object.assign(document.createElement('button'), { type: 'button', className: 'plain soft' }), name = document.createElement('span');
-    let drawn = [];
-    const label = () => { // Again on every look, so the box follows the language you pick.
+    let drawn = [], more;
+    const label = () => { more?.label(); // Again on every look, so the box follows the language you pick.
       go.setAttribute('aria-label', now.name);
       box.placeholder = now.hint;
       box.setAttribute('aria-label', now.hint);
@@ -211,6 +212,7 @@ export function start(store, root) {
       top.append(name, stop);
       el.append(top);
     }
+    if (now.files) { more = fileShelf(el, { changed: () => grow(), tell: (words) => store.say(words, 5) }); more.label(); el.append(more.el); line.prepend(more.plus); }
     el.append(news, line);
     draw(go, [], [icon(now.editing ? 'check' : 'up')]);
     box.oninput = () => { typing(); store.setWord(now.key, box.value === (now.start ?? '') ? '' : box.value); draft = store.word(now.key); grow(); };
@@ -232,8 +234,9 @@ export function start(store, root) {
       else take();
     };
     const submit = async () => {
-      const { key, send, start = '', editing } = now, words = box.value, seen = store.saw(key);
-      if (!store.takeWord(key, words)) { draft = store.word(key); box.value = draft ?? start; grow(); return; }
+      const { key, send, start = '', editing } = now, typed = box.value, seen = store.saw(key);
+      if (!(more?.some && !filled(typed)) && !store.takeWord(key, typed)) { draft = store.word(key); box.value = draft ?? start; grow(); return; }
+      const words = more ? more.take(typed) : typed;
       draft = undefined;
       if (!editing) box.value = start; // While you change old words, the box simply closes.
       sent = true;
@@ -297,7 +300,7 @@ export function start(store, root) {
         next.length > 0 && [heading(say('Next')), rows(next.map(itemRow))],
         team.length > 0 && [heading(say('With the team')), rows(team.map(itemRow))],
       ]),
-      bar: store.data && talk({ key: 'ask', hint: say('What do you need?'), name: say('Send your request'), send: (words) => store.ask(words) }),
+      bar: store.data && talk({ key: 'ask', hint: say('What do you need?'), name: say('Send your request'), files: store.isDemo, send: (words) => store.ask(words) }),
     };
   }
   /** It waits a moment first, so a double tap never answers the next question. */
