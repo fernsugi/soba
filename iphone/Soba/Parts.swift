@@ -419,11 +419,14 @@ struct TalkBar: View {
     var editing: String?
     var cancel: () -> Void = {}
     var focus = false
+    /// A try-out: a + for photos and files.
+    var files = false
     /// Returns true once it's saved.
     var send: (String) async -> Bool
 
     @State private var text = ""
     @State private var sent = false
+    @State private var shelf = Shelf()
     /// The version you had in front of you when you began to write.
     @State private var made: String?
     @FocusState private var on: Bool
@@ -446,6 +449,7 @@ struct TalkBar: View {
                     Button("I read it") { made = version; store.versions[key] = version }.fontWeight(.semibold).foregroundStyle(Theme.word).frame(minHeight: 44)
                 }.padding(.horizontal, 6)
             }
+            if !shelf.files.isEmpty { ShelfRow(shelf: $shelf) }
             HStack(alignment: .bottom, spacing: 8) {
                 TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(Theme.soft), axis: .vertical) // Apple’s own hint is too pale to read.
                     .lineLimit(1...7).focused($on)
@@ -453,8 +457,10 @@ struct TalkBar: View {
                     .background(Theme.card, in: .rect(cornerRadius: 25))
                     .overlay { RoundedRectangle(cornerRadius: 25).stroke(on ? Theme.word : Theme.line, lineWidth: on ? 1.5 : 1) }
                     .accessibilityLabel(hint)
+                if files { PlusButton(shelf: $shelf) }
                 Button {
-                    let words = text, seen = made ?? version
+                    let words = shelf.files.isEmpty ? text : shelf.with(text), seen = made ?? version
+                    shelf.files = []
                     if editing == nil { text = start } // While you change old words, the box simply closes.
                     sent = true
                     store.words[key] = nil
@@ -495,5 +501,5 @@ struct TalkBar: View {
         .onDisappear { store.typing(false, by: me); box?.on = false } // Always: a page can go away before the phone says that its box is closed.
     }
     private var changed: Bool { made != nil && made != version }
-    private var ready: Bool { text.filled && text != start && !changed && !(sent && editing != nil) }
+    private var ready: Bool { (text.filled && text != start || !shelf.files.isEmpty) && !changed && !(sent && editing != nil) }
 }

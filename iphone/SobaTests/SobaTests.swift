@@ -1396,6 +1396,17 @@ final class WordTests: XCTestCase {
     }
     /// For everyone who adds a language: a lost or changed %@ would show wrong words, or stop the app.
     /// It looks inside the finished app, so it needs no other folder on your Mac.
+    /// The try-out for photos and files: five at a time, 10 MB each, and one line for each file under your words.
+    func testTheShelfHoldsFiveFilesAndWritesTheirNames() {
+        var shelf = Shelf()
+        XCTAssertEqual(shelf.with(" Which one? "), "Which one?")
+        XCTAssertNotNil(shelf.add(Attached(name: "film.mov", bytes: Shelf.biggest + 1))); XCTAssertTrue(shelf.files.isEmpty, "too big")
+        for n in 1...5 { XCTAssertNil(shelf.add(Attached(name: "\(n).jpg", bytes: Shelf.biggest))) }
+        XCTAssertNotNil(shelf.add(Attached(name: "6.jpg", bytes: 1))); XCTAssertEqual(shelf.files.count, 5)
+        shelf.files.removeAll { $0.name != "1.jpg" && $0.name != "3.jpg" }
+        XCTAssertEqual(shelf.with("Which one?"), "Which one?\n📎 1.jpg\n📎 3.jpg")
+        XCTAssertEqual(shelf.with("  "), "📎 1.jpg\n📎 3.jpg", "files without words are okay, too")
+    }
     func testEveryLanguageKeepsThePlaceholders() throws {
         /// What stands in each place. “%2$@” says its place itself, “%@” takes the next one.
         func places(_ text: String) -> [Int: String] {

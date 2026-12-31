@@ -77,7 +77,7 @@ struct HomePage: View {
             .onChange(of: store.undone) { if let gone, mine.contains(where: { $0.id == gone }) { current = gone } }
         } bar: {
             if store.data != nil {
-                TalkBar(key: "ask", hint: say("What do you need?")) { words in
+                TalkBar(key: "ask", hint: say("What do you need?"), files: store.isDemo) { words in
                     await store.save(say("Your request: \(words)"), done: say("Sent to the team 📮"), show: { $0.ask(words.trimmed) }) { try await $0.ask(words); store.watch(words) }
                 }
             }
