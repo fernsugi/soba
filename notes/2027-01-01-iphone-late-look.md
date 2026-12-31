@@ -1,0 +1,1 @@
+- iPhone: you change a reply and put your phone away, and your AI tidies the card at the same moment, still with your old words? Now Soba tells you when you come back, like in the browser.

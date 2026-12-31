@@ -219,6 +219,61 @@ final class SobaTests: XCTestCase {
         await back(); await store.refresh(); await store.answer(it, "Gold bowl")
         await sheet.set("In", 6, 3, ""); await store.refresh(); await tidy(); await store.refresh(); XCTAssertNil(store.notice)
     }
+    /// The same, but your phone was asleep and looks much later. The browser has the same examples in web/tests/store.test.js.
+    @MainActor func testAReplyStillCountsWhenThePhoneWasAsleep() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        store.lookTime = 0 // As if the two minutes were always over.
+        await store.open(sheet)
+        let it = try XCTUnwrap(store.data?[.inbox].first)
+        func card() throws -> Item { try XCTUnwrap(store.data?[.inbox].first { $0.col == 3 }) }
+        func back() async { for (i, c) in it.cells.enumerated() { await sheet.set("In", 3 + i, 3, c) }; await store.refresh() }
+        func clear() async { for r in 3...6 { await sheet.set("In", r, 3, "") } }
+        var minute = 0.0 // Every copy comes one minute later.
+        func add(_ text: String, days: Double = 0) async throws { minute += 60; _ = try await sheet.append(under: Area(tab: "Bin", row: 2, col: 1, rows: 1, cols: 2), [Soba.stamp(Date() + minute + days * 86400), text]) }
+        func copy(_ i: Item, _ said: String, days: Double = 0) async throws { try await add("\(i.tab.rawValue) | " + zip(i.tab.fields, i.cells.dropLast() + [said]).map { "\($0): \($1.filled ? $1 : "(blank)")" }.joined(separator: " | "), days: days) }
+        func look() async -> String? { await store.cameBack(); let note = store.notice; store.seen(); return note }
+        var note: String?
+
+        try await copy(it, "", days: -7); await store.refresh(); await store.answer(it, "No bowl"); await clear()
+        note = await look(); XCTAssertNil(note, "the only copy is from last week: maybe Bin was tidied, too, so nobody knows")
+        await back(); try await copy(it, ""); await store.refresh(); await store.answer(try card(), "New bowl"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: New bowl") == true, "that copy is from just now: a bro was tidying already")
+        await back(); await store.answer(try card(), "No bowl"); try await copy(Item(tab: .inbox, col: 3, cells: [it.cells[0], "Another party.", it.cells[2], ""]), ""); await clear()
+        note = await look(); XCTAssertNil(note, "that copy is another card with the same question")
+
+        await back(); await store.answer(try card(), "Red bowl"); await store.answer(try card(), "Blue bowl")
+        try await copy(it, "Red bowl"); try await add("Custom | Wish: More emojis"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Blue bowl") == true, "the copy has your old words")
+        note = await look(); XCTAssertNil(note, "one note is enough")
+        await back(); await store.answer(try card(), "Red bowl, please"); await store.answer(try card(), "Red bowl"); try await copy(it, "Red bowl, please"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Red bowl") == true, "your new words are inside the old ones, but the bro never saw them")
+
+        await back(); await store.answer(try card(), "Green bowl"); try await copy(it, "Green bowl"); await clear()
+        note = await look(); XCTAssertNil(note, "your words are in the copy")
+        await back(); try await copy(it, ""); await clear()
+        note = await look(); XCTAssertNil(note, "the same question once more, and nobody answers: your reply from before has nothing to do with it")
+
+        await back(); await store.answer(try card(), "Gold bowl")
+        for _ in 1...3 { note = await look(); XCTAssertNil(note, "it waits for a bro") }
+        try await copy(it, ""); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Gold bowl") == true, "and only then it goes wrong")
+
+        await back(); await store.answer(try card(), "Pink bowl"); try await copy(it, ""); await store.refresh()
+        await store.answer(try card(), "Black bowl"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Black bowl") == true, "the copy was there before your last words")
+
+        await back(); await store.answer(try card(), "Big bowl"); try await copy(it, ""); try await copy(it, "Small bowl, from my computer"); await clear()
+        note = await look(); XCTAssertNil(note, "you changed it somewhere else, and that one is safe")
+        await back(); await store.answer(try card(), "Old bowl"); await sheet.set("In", 6, 3, "New bowl, from my computer")
+        note = await look(); XCTAssertNil(note, "the same, and the card is still there")
+        try await copy(it, ""); await clear(); note = await look(); XCTAssertNil(note, "not yours any more")
+
+        // By the rules: you want another try, so a bro writes a new answer and clears only your reply. Then you finish the card on your computer.
+        let out = try XCTUnwrap(store.data?[.out].first { $0.answered })
+        await store.answer(out, "Shorter, please"); await sheet.set("Out", 4, out.col, "Soba! 🍜"); await sheet.set("Out", 5, out.col, "")
+        try await copy(Item(tab: .out, col: out.col, cells: [out.cells[0], "Soba! 🍜", ""]), ""); for r in 3...5 { await sheet.set("Out", r, out.col, "") }
+        note = await look(); XCTAssertNil(note, "a bro had read your words")
+    }
     /// Someone adds a row above “Your reply”. Then nothing is written, and the app says why.
     func testAMovedRowStopsEveryWrite() async throws {
         let (sheet, soba) = make()
