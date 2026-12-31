@@ -376,6 +376,64 @@ test('who wrote it: only a name from Role counts, and nobody is ever guessed', (
   same(who('x\n— C++ (x)'), [['C++ (x)', 'x']], 'odd letters in a name are only letters');
   same([who('x\n— Mochi', []), who('— Mochi'), who(' \n ')], [[[null, 'x\n— Mochi']], [], []]);
 });
+test('a sign at the end of one answer stays with it when another helper adds an answer', () => {
+  const read = (text) => voices(text, ['Pip', 'Momo']);
+  const first = { name: 'Pip', text: 'Sheet: yes. (Note: see you soon)' }, second = { name: 'Momo', text: 'Sheet: yes.' };
+  same(read('Sheet: yes. (Note: see you soon — Pip)\n\nSheet: yes.\n— Momo'), [first, second]);
+  same(read(first.text + '\n— Pip\n\nSheet: yes.\n— Momo'), [first, second]);
+  const note = 'Sheet: yes. (Note:\n' + 'A long line. '.repeat(30) + 'See you soon';
+  same(read(note + ' — Pip)\n\nSheet: yes.\n— Momo\n\nPick one: a / b'), [
+    { name: 'Pip', text: note + ')' }, { name: 'Momo', text: 'Sheet: yes.\n\nPick one: a / b' },
+  ]);
+  same(read('Yes — Pip 🍜\r\n\r\nSheet: yes.\r\n— Momo'), [{ name: 'Pip', text: 'Yes' }, second]);
+  same(read('One.\n\nTwo.\nThree. — **pip**\n  \nFour.\nFive. – Momo'), [
+    { name: 'Pip', text: 'One.\n\nTwo.\nThree.' }, { name: 'Momo', text: 'Four.\nFive.' },
+  ]);
+});
+test('a name in the middle of an answer is still part of the words', () => {
+  const mention = 'I asked — Pip';
+  same(voices(mention + '\n\n— Momo', ['Pip', 'Momo']), [{ name: 'Momo', text: mention }]);
+  const unsigned = mention + '\n\nAnd then?';
+  same(voices(unsigned, ['Pip', 'Momo']), [{ name: null, text: unsigned }]);
+  for (const words of ['I asked — Pip said yes.', 'I asked — Pip\nsaid yes.', 'Who was it — Pip?', 'Thanks — Somebody']) {
+    const text = words + '\n\nHere is the rest.';
+    same(voices(text + '\n— Momo', ['Pip', 'Momo']), [{ name: 'Momo', text }], words);
+  }
+});
+test('names on list items stay in the answer above a standalone sign', () => {
+  const read = (text) => voices(text, ['Pip', 'Momo']);
+  const menu = '• Soup — Pip\n\n• Tea — Momo';
+  for (const gap of ['\n', '\n\n']) {
+    const text = menu + gap + 'All good.';
+    same(read(text + '\n— Momo'), [{ name: 'Momo', text }]);
+  }
+  for (const start of ['- ', '* ', '+ ', '– ', '— ', '1. ', '12) ', '  - [x] ', '> * ']) {
+    const text = 'Menu:\n' + start + 'Soup — **Pip**\n\nAll good.';
+    same(read(text + '\n— Momo\n\nAnother idea.\n— Pip'), [
+      { name: 'Momo', text }, { name: 'Pip', text: 'Another idea.' },
+    ], start);
+  }
+});
+test('names on emoji list items stay put, while other emoji can start a signed answer', () => {
+  const read = (text) => voices(text, ['Pip', 'Momo']);
+  for (const marker of ['✅', '⬜', '👉']) for (const variant of ['', '\uFE0F']) {
+    const text = marker + variant + ' Soup — Pip\n\nOk';
+    same(read(text + '\n— Momo'), [{ name: 'Momo', text }]);
+  }
+  same(read('🍜 Soup — Pip\n\nOk\n— Momo'), [{ name: 'Pip', text: '🍜 Soup' }, { name: 'Momo', text: 'Ok' }]);
+});
+test('a smiley before a signed note keeps its closing parenthesis', () => {
+  for (const [line, text] of [
+    ['Fine :) (see — Pip)', 'Fine :) (see)'],
+    ['Fine (see (details) — Pip)', 'Fine (see (details))'],
+    ['Fine :) (see (details — Pip))', 'Fine :) (see (details))'],
+    ['Fine (done) — Pip)', 'Fine (done)'],
+  ]) {
+    const first = { name: 'Pip', text };
+    same(voices(line, ['Pip']), [first], line);
+    same(voices(line + '\n\nAll good.\n— Momo', ['Pip', 'Momo']), [first, { name: 'Momo', text: 'All good.' }], line);
+  }
+});
 test('the sign goes away once the name shows, and a draft’s own words are never touched', () => {
   const team = ['Mochi', 'Nyx'], ask = inbox('Look at both.\n👉 Pick one: Blue / Red\n— Mochi');
   same(ask.signed(team), { name: 'Mochi', cells: ['Help?', '', 'Look at both.', ''] });
