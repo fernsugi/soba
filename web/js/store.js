@@ -358,28 +358,37 @@ export class Store {
     }
   }
   #pause() { this.paused = true; this.problem = paused(); }
-  /** Is what you just sent still there? If someone wrote over it, or a helper tidied a moment too fast, you get a note with your words. */
+  /** Is what you just sent still there? If someone wrote over it, or a helper tidied a moment too fast, you get a note with your words.
+   *  A reply counts until a helper has taken it, also when your phone was asleep. */
   #lookFor(fresh) {
     const flat = (words) => words.replace(/\s+/g, ' ').trim();
-    this.#sent = this.#sent.filter((x) => x.soba === this.#soba && Date.now() < x.until);
+    this.#sent = this.#sent.filter((x) => x.soba === this.#soba && (x.item || Date.now() < x.until));
     for (const x of this.#sent.splice(0)) {
       const mine = flat(x.words), { item } = x, list = item ? fresh.items[item.tab] : fresh.items.Out;
       const name = (i) => flat(i.cells.slice(0, i.tab === 'Draft' ? 2 : 1).join(' ')), now = item && list.find((i) => i.col === item.col && name(i) === name(item));
       if (now && !filled(now.said)) continue; // A helper has read it. What someone writes there later is something new.
-      // A request is in Out, or in Bin already. A reply is still in its box. Went its card to Bin? Then your words are in the copy, too. If not, the helper never saw them.
+      // Went its card to Bin? Then your words are in the copy, too, and all is well. If not, the helper never saw them.
+      const copies = item && !now ? fresh.bin.filter((b) => !x.old.has(b.time + b.text) && (!b.item || (b.item.tab === item.tab && name(b.item) === name(item)))) : [];
+      if (copies.some((b) => flat(b.item?.said ?? b.text).includes(mine))) continue;
+      // A request is in Out, or in Bin already. A reply is still in its box, maybe under other words of the question.
       const fine = !item ? list.some((i) => flat(i.cells[0]) === mine) || fresh.bin.some((b) => (b.item ? b.item.tab === 'Out' && flat(b.item.cells[0]) === mine : flat(b.text).includes(mine)))
-        : now ? flat(now.said) === mine
-        : list.some((i) => i.col === item.col && flat(i.said) === mine) // Only the question has other words now.
-          || fresh.bin.some((b) => !x.old.has(b.time + b.text) && (b.item ? b.item.tab === item.tab && name(b.item) === name(item) && flat(b.item.said).includes(mine) : flat(b.text).includes(mine)));
-      if (fine) this.#sent.push(x); else { this.#lose({ demo: this.isDemo, who: this.#me, note: x.item ? say('Reply: {words}', { words: x.words }) : say('Your request: {words}', { words: x.words }) }); this.#remember(); }
+        : now ? flat(now.said) === mine : list.some((i) => i.col === item.col && flat(i.said) === mine);
+      // After two minutes you may have changed it somewhere else, or Bin was tidied. So then only one thing is sure enough for a note: its copy says what the box said before your words.
+      const lost = !fine && (Date.now() < x.until || (copies.length > 0 && copies.every((b) => b.item && x.before.includes(b.item.said))));
+      if (fine) this.#sent.push(x);
+      if (lost) { this.#lose({ demo: this.isDemo, who: this.#me, note: x.item ? say('Reply: {words}', { words: x.words }) : say('Your request: {words}', { words: x.words }) }); this.#remember(); }
     }
   }
-  /** `old` is what Bin has already: an older copy of something alike proves nothing. */
-  #sentNow(soba, words, item) { this.#sent.push({ soba, words, item, old: new Set((this.#real?.bin ?? []).map((b) => b.time + b.text)), until: Date.now() + 120000 }); }
+  /** `before` is all that the box said until now, and `old` is what Bin has already: an older copy of something alike proves nothing. Is it this very card, without your new words? Then a helper is tidying it right now, so that copy isn't old. */
+  #sentNow(soba, words, item, before) {
+    const old = (this.#real?.bin ?? []).filter((b) => !(item && b.item && b.item.tab === item.tab && b.item.look === item.look && before.includes(b.item.said)));
+    this.#sent.push({ soba, words, item, before, old: new Set(old.map((b) => b.time + b.text)), until: Date.now() + 120000 });
+  }
   async #reply(soba, item, words) {
-    this.#sent = this.#sent.filter((x) => x.item?.id !== item.id); // Your new words take the place of your old ones.
+    const last = this.#sent.find((x) => x.item?.id === item.id);
+    this.#sent = this.#sent.filter((x) => x !== last); // Your new words take the place of your old ones.
     await soba.reply(item, words);
-    this.#sentNow(soba, words, item);
+    this.#sentNow(soba, words, item, [...(last?.before ?? []), item.said.trim()]);
   }
 
   // MARK: saving

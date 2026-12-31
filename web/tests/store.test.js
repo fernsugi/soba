@@ -595,6 +595,38 @@ test('a helper tidies faster than you answer: a reply that nobody has read comes
   await back(); await store.answer(card(), 'Green bowl'); await tidy('(blank)');
   assert.match(store.notice, /Reply: Green bowl/, 'an older copy with the same words proves nothing');
 });
+test('your phone was asleep while a helper tidied too fast: you still hear about it when you come back', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const { store, sheet } = await make(), card = () => store.data.items.In.find((i) => i.col === 3), old = card().cells, later = (minutes) => t.mock.timers.tick(minutes * 60_000);
+  const back = async () => { old.forEach((c, i) => sheet.set('In', 3 + i, 3, c)); await store.refresh(); }, clear = () => old.forEach((_, i) => sheet.set('In', 3 + i, 3, ''));
+  let n = 0; const save = (said) => { const row = sheet.tabs.Bin.length + 1; sheet.set('Bin', row, 1, `Day ${(n += 1)}`); sheet.set('Bin', row, 2, `In | What?: ${old[0]} | Why?: ${old[1]} | How?: ${old[2]} | Your reply: ${said}`); };
+  const look = async () => { await store.cameBack(); const note = store.notice; store.seen(); return note; };
+
+  await store.answer(card(), 'No bowl'); clear(); later(10);
+  assert.equal(await look(), null, 'no copy at all: maybe Bin was tidied, too, so nobody knows');
+
+  await back(); await store.answer(card(), 'Red bowl'); await store.answer(card(), 'Blue bowl');
+  await store.wentAway(); save('Red bowl'); clear(); later(10);
+  assert.match(await look(), /Reply: Blue bowl/, 'the copy has your old words');
+  assert.equal(await look(), null, 'one note is enough');
+
+  await back(); await store.answer(card(), 'Green bowl'); save('Green bowl'); clear(); later(10);
+  assert.equal(await look(), null, 'your words are in the copy');
+  await back(); save('(blank)'); clear(); later(1);
+  assert.equal(await look(), null, 'the same question once more, and nobody answers: your reply from before has nothing to do with it');
+
+  await back(); await store.answer(card(), 'Gold bowl');
+  for (let hour = 0; hour < 3; hour += 1) { later(60); assert.equal(await look(), null, 'it waits for a helper'); }
+  save('(blank)'); clear(); assert.match(await look(), /Reply: Gold bowl/, 'and only then it goes wrong');
+
+  await back(); await store.answer(card(), 'Pink bowl'); save('(blank)'); await store.refresh(); await store.answer(card(), 'Black bowl'); clear(); later(10);
+  assert.match(await look(), /Reply: Black bowl/, 'the copy was there before your last words');
+
+  await back(); await store.answer(card(), 'Big bowl'); save('(blank)'); save('Small bowl, from my computer'); clear(); later(10);
+  assert.equal(await look(), null, 'you changed it somewhere else, and that one is safe');
+  await back(); await store.answer(card(), 'Old bowl'); later(10); sheet.set('In', 6, 3, 'New bowl, from my computer');
+  assert.equal(await look(), null, 'the same, and the card is still there'); save('(blank)'); clear(); assert.equal(await look(), null, 'not yours any more');
+});
 test('a draft changes while “send” is on its way: “send” comes out again, and you hear about it', async () => {
   const { store, sheet } = await make({ undo: 20 });
   sheet.trouble = (what) => { if (what === 'write') { sheet.trouble = null; sheet.set('Draft', 5, 3, 'Another text'); } };
