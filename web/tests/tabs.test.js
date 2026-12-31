@@ -82,7 +82,7 @@ test('a card that is just sliding away is gone, too, when another tab signs out'
   const p = await signedIn({ still: false }), slides = () => p.run(() => document.querySelectorAll('.ghost').length);
   await p.run(() => { store.quick(store.data.forYou[0], 'Blue bowl'); }); assert.equal(await slides(), 1);
   await p.run(() => { document.getAnimations().forEach((x) => x.pause()); localStorage.removeItem('soba.sheet'); store.elsewhere(true); }); // As if another tab did it.
-  assert.equal(await slides(), 0); assert.doesNotMatch(await p.words(), /Which cover/);
+  assert.equal(await slides(), 0); assert.doesNotMatch(await p.words(), /Which bowls/);
   assert.deepEqual(p.errors, []);
 });
 
