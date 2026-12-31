@@ -740,8 +740,13 @@ final class SobaTests: XCTestCase {
             let list = "Menu:\n" + start + "Soup — **Pip**\n\nAll good."
             XCTAssertEqual(v(list + "\n— Momo\n\nAnother idea.\n— Pip"), [momo(list), pip("Another idea.")], start)
         }
+        for start in ["✅", "⬜", "👉"] { for more in ["", "\u{FE0F}"] {
+            let list = start + more + " Soup — Pip\n\nOk"
+            XCTAssertEqual(v(list + "\n— Momo"), [momo(list)], start)
+        } }
+        XCTAssertEqual(v("🍜 Soup — Pip\n\nOk\n— Momo"), [pip("🍜 Soup"), momo("Ok")], "another emoji is no list")
         // A smiley doesn't close the bracket of a note.
-        for (line, words) in [("Fine :) (see — Pip)", "Fine :) (see)"], ("Fine (see (details) — Pip)", "Fine (see (details))"),
+        for (line, words) in [("Fine :) (see — Pip)", "Fine :) (see)"), ("Fine (see (details) — Pip)", "Fine (see (details))"),
                               ("Fine :) (see (details — Pip))", "Fine :) (see (details))"), ("Fine (done) — Pip)", "Fine (done)")] {
             XCTAssertEqual(v(line), [pip(words)], line)
             XCTAssertEqual(v(line + "\n\nAll good.\n— Momo"), [pip(words), momo("All good.")], line)

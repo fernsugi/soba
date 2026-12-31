@@ -253,7 +253,7 @@ extension String {
         func anotherAnswer(_ i: Int) -> Bool {
             if i >= lastSign || lines[i + 1].filled { return false }
             // A list can pair each item with a name, like “• Soup — Pip”.
-            if lines[i].range(of: #"^\s*(?:>\s*)*(?:[•◦▪*+–—-]|\d+[.)])\s"#, options: .regularExpression) != nil { return false }
+            if lines[i].range(of: #"^\s*(?:>\s*)*(?:[•◦▪*+–—-]|[✅⬜👉]\uFE0F?|\d+[.)])\s"#, options: .regularExpression) != nil { return false }
             var next = i + 2
             while next < lastSign, !lines[next].filled { next += 1 }
             return !alone(next)
