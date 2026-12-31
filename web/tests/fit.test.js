@@ -19,9 +19,11 @@ const SIZES = [[320, 568, 17, PHONE], [375, 812, 40, PHONE], [375, 667, 53, PHON
 test('nothing sticks out', { skip, concurrency: 3 }, async (all) => {
   await Promise.all(SIZES.map(([width, height, size, steps]) => all.test(`${width} × ${height}, letters ${size}`, async () => {
     const p = await browser.page({ width, height, scale: 1, phone: steps === PHONE });
-    await p.go(`${address}/`);
-    await p.run((s) => { document.documentElement.style.fontSize = `${s}px`; }, size);
-    assert.deepEqual(await p.run(outside), [], 'start');
+    for (const page of ['', 'dev/pretend.html?test']) { // The real first page, and then the one with the long made-up sheet.
+      await p.go(`${address}/${page}`);
+      await p.run((s) => { document.documentElement.style.fontSize = `${s}px`; }, size);
+      assert.deepEqual(await p.run(outside), [], 'start');
+    }
     await p.tap('Just look around'); await p.sees('3 things for you'); await p.wait(650);
     for (const step of steps) {
       if (step.length) await p.tap(...step);

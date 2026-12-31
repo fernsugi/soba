@@ -2,30 +2,30 @@
 // There is no AI in here, and nothing leaves this page. All their words are ready-made, and they say so when they can't really help.
 import { DemoSheet } from './demo.js';
 import { BOOK_WISH, FIELDS, filled, Soba, stamp } from './sheet.js';
+import { choose, story } from './story.js';
 import { say } from './words.js';
 
 /** Real helpers look in every few minutes or hours. These are quick, so you see it all while you look around. */
 const STEP = 2500;
 const EGGS = /\b(?:eggs?|dinner|lunch|breakfast)\b|卵|たまご|夕[食飯]|昼[食飯ご]|朝[食ご]|ご飯|ごはん|계란|달걀|저녁|점심|아침/i, NOT = /\b(?:no|not|don['’]t|without|vegan|allerg\w*)\b|なし|抜き|ない|アレルギー|없이|빼고|말고|알레르기/i;
-const choose = (...answers) => `\nPick one: ${answers.join(' / ')}`; // Two words that stay in English, so the app finds them.
 
 /** What a helper brings for a new wish. */
 const answer = (wish) => {
   if (wish === BOOK_WISH) return say('Your Book is ready! 📖 Open More, then Book.');
-  if (EGGS.test(wish) && !NOT.test(wish)) return say('Egg rice, ready in 10 minutes 🍳\n1. Fry two eggs.\n2. Put them on warm rice.\n3. Add a little soy sauce.\n\nShall I write you a shopping list?') + choose(say('Yes, please'), say('No, thanks'));
-  return say('Your answer lands right here. 🍜\n\nI’m only a made-up helper, so I can’t really do this one. In your own Soba, real AIs read your words. They look in every now and then, so it takes a bit longer than here.') + choose(say('Nice!'), say('How do I start?'));
+  if (EGGS.test(wish) && !NOT.test(wish)) return choose(say('Egg rice, ready in 10 minutes 🍳\n1. Fry two eggs.\n2. Put them on warm rice.\n3. Add a little soy sauce.\n\nShall I write you a shopping list?'), say('Yes, please'), say('No, thanks'));
+  return choose(say('Your answer lands right here. 🍜\n\nI’m only a made-up helper, so I can’t really do this one. In your own Soba, real AIs read your words. They look in every now and then, so it takes a bit longer than here.'), say('Nice!'), say('How do I start?'));
 };
 /** What a helper brings for your reply, when a thank you isn't enough. */
 const more = (reply) => ({
   [say('Yes, please')]: say('🛒 You need:\n• 2 eggs\n• Rice\n• Soy sauce\n\nEnjoy!'),
   [say('How do I start?')]: say('Three small steps:\n1. Close the made-up data.\n2. Tap “Start new”. Soba makes your own sheet.\n3. Invite your first AI. Soba shows you how.'),
-  'Cold soba': say('🛒 You need:\n• Soba noodles\n• 2 eggs\n• Soba sauce\n\nEnjoy!'),
-  'Rice and tuna': say('🛒 You need:\n• Rice\n• A can of tuna\n• Corn\n\nEnjoy!'),
+  [say('Cold soba')]: say('🛒 You need:\n• Soba noodles\n• 2 eggs\n• Soba sauce\n\nEnjoy!'),
+  [say('Rice and tuna')]: say('🛒 You need:\n• Rice\n• A can of tuna\n• Corn\n\nEnjoy!'),
 })[reply];
 
 /** The made-up sheet, with helpers in it. `news` hears about everything they do. */
 export class LookAround extends DemoSheet {
-  constructor(news = () => {}, step = STEP) { super(); Object.assign(this, { news, step, soba: new Soba(this) }); }
+  constructor(news = () => {}, step = STEP) { super(story()); Object.assign(this, { news, step, soba: new Soba(this) }); }
 
   async write(area, values) {
     await super.write(area, values);
@@ -43,7 +43,7 @@ export class LookAround extends DemoSheet {
     }
   }
   #steps({ tab, col, cells, said }) {
-    const me = cells[1].includes('— Pipi') ? 'Pipi' : 'Mochi', hall = (to, words, from = me) => this.append({ tab: 'Hall', row: 4, col: 2 }, [stamp(), from, to, words]);
+    const me = ['Tofu', 'Pipi'].find((name) => cells.some((c) => c.includes(`— ${name}`))) ?? 'Mochi', hall = (to, words, from = me) => this.append({ tab: 'Hall', row: 4, col: 2 }, [stamp(), from, to, words]);
     const bring = (words) => { this.set(tab, 4, col, `${words}\n— ${me}`); this.set(tab, 5, col, ''); };
     if (!filled(said)) return [
       () => { bring(`⏳ ${say('I’m on it!')}`); return hall('Everyone', say('“{words}” is mine! 🙋 Does anybody have an idea?', { words: cells[0] })); },

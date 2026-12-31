@@ -1,9 +1,11 @@
 // Saving, Undo, lost connections and closing. The same checks as in the iPhone app, and more that try to break it.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { DemoSheet } from '../js/demo.js';
 import { SobaError, stamp } from '../js/sheet.js';
 import { Store } from '../js/store.js';
+import { speak } from '../js/words.js';
 
 // Node 24 has locks of its own, and here every pretend browser would share them. So they're off, until a test brings its own. The real ones, in Chrome, are in tabs.test.js.
 Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
@@ -102,6 +104,14 @@ test('Undo writes nothing, waiting it out saves', async () => {
   store.undo(); // too late: nothing happens
   await wait(10);
   assert.equal(store.data.items.Task.length, 1);
+});
+test('the dots of a note stand at its end, in every language, and never twice', async () => {
+  for (const code of ['en', 'ja', 'ko']) for (const [who, dots] of [['Emma', 1], ['Our friends from the very friendly little…', code === 'en' ? 1 : 2]]) { // A long name brings its own dots.
+    await speak([code], ['ja', 'ko'], async () => JSON.parse(readFileSync(new URL(`../lang/${code}.json`, import.meta.url), 'utf8')));
+    const { store } = await make(); store.sendDraft(draft(store), who);
+    assert.match(store.toast.text, /[^…]…$/); assert.equal(store.toast.text.split('…').length - 1, dots, store.toast.text); await store.wentAway();
+  }
+  await speak([], []);
 });
 test('leaving the page saves right away', async () => {
   const { store, sheet, memory } = await make();

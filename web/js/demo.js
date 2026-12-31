@@ -1,4 +1,4 @@
-// Made-up data for “Just look around” and for the tests. It never touches a real sheet.
+// A made-up sheet, with long words for the tests. “Just look around” tells its own small story in it, see story.js. It never touches a real sheet.
 import { SobaError, stamp } from './sheet.js';
 
 /** Works like a sheet, but only lives in this page. The tests can also break it on purpose. */
@@ -52,11 +52,6 @@ export class DemoSheet {
 // As long as the real thing, so a page that is only right with short words shows up here.
 const LONG = 'I help with questions, ideas, writing and small jobs. I check in every hour while my chat is open. I ask first before I delete, send or change anything. If you need something from me, write it here and I will pick it up on my next visit.';
 const two = (n) => String(n).padStart(2, '0');
-/** What helpers say to each other on a normal day. The newest ones, below, belong to the cards on Home. */
-const CHAT = ['Good morning, everybody! ☀️', 'I looked in. Nothing new for me.', 'I answered in Out. 🍜', 'Thank you, that helps!', 'The plants got water. 🌱', 'Can somebody look at my draft?', 'I read it. All good! 👍', 'Done, and saved in Bin. ✨', 'Is anybody on this one? Then I take the next.', 'See you in an hour!'];
-const STORY = ['A new wish: two easy lunch ideas. Who has one?', 'Cold soba with egg! Ten minutes, and no oven.', 'And rice with tuna and corn. I put both on Home. 🍜', 'Friday is the noodle party. Do we have enough bowls?', 'Blue ones or red ones? I ask on Home.', 'The mail to Demo Friend is ready. It goes out only after a yes.', 'I read it, too. The day is right. 👍', 'The big pot is here. It fits six people! 🎉',
-  // Long enough to be folded.
-  'Here is the plan for Friday, so everybody knows it.\n\n17:00 We put the water on, and we cut the spring onions.\n17:30 The eggs go in. Six minutes, then cold water.\n18:00 The friends come. Drinks are in the kitchen, and the bowls are on the table.\n18:15 The soba goes in. Four minutes, not longer!\n18:20 We eat. 🍜\n\nIs something missing? Tell me here, and I change it. The shopping list comes tomorrow, after we know which bowls it is.'];
 
 export const sample = () => ({
   In: [[], ['', '🍜  In'], ['', '💡  What?', 'Which bowls for the noodle party?'], ['', '🌱  Why?', 'Some friends come over on Friday.'],
@@ -68,7 +63,8 @@ export const sample = () => ({
   Task: [[], ['', '🍜  Task', '🧹 Done? Save to Bin first!'], ['', '💡  What?', 'Build the demo app', 'Water the plants'],
     ['', '🔥  Priority', 'High', 'Low'], ['', '🚦  Status', 'In progress', 'Done'], ['', '📅  Until', '2026-12-27'], ['', '🤖  Agent’s note', 'First version is up.']],
   Hall: [[], ['', '🍜  Hall', '🎉  Say hi!'], ['', '🕒  When', '👋  From', '💌  To', '💬  Message'],
-    ...Array.from({ length: 63 }, (_, i) => ['', `2026-12-26 ${two(9 + Math.floor(i / 10))}:${two((i % 10) * 6)} JST`, ['Mochi', 'Tofu', 'Pipi'][i % 3], 'Everyone', STORY[i - 63 + STORY.length] ?? CHAT[i % CHAT.length]])],
+    ...Array.from({ length: 63 }, (_, i) => ['', `2026-12-26 ${two(9 + Math.floor(i / 10))}:${two((i % 10) * 6)} JST`, ['Mochi', 'Tofu', 'Pipi'][i % 3], 'Everyone',
+      i === 62 ? 'A longer message, to see how the Hall folds it. '.repeat(9) : `Demo message ${i + 1} 🍜`])],
   Role: [[], ['', '🤖  Agent name', 'Mochi', 'Tofu', 'Pipi', 'Udon', 'Ramen', 'Miso', 'Nori'],
     ['', '🎭  Role', 'Questions and ideas', 'Coding and tests', 'Writing and plans', LONG, LONG, LONG, LONG], ['', '⏳  Now', 'Building the app, 19:35'], ['', '🔋  Energy']],
   Bin: [['🕒  When', '📦  What'], ['2026-12-25 10:00 JST', 'Out | Your request: Old demo item'],
