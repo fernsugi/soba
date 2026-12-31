@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DemoSheet } from '../js/demo.js';
-import { SobaError } from '../js/sheet.js';
+import { SobaError, stamp } from '../js/sheet.js';
 import { Store } from '../js/store.js';
 
 // Node 24 has locks of its own, and here every pretend browser would share them. So they're off, until a test brings its own. The real ones, in Chrome, are in tabs.test.js.
@@ -641,9 +641,9 @@ test('a helper read your reply and made a better answer, then you finished it on
   assert.match(await day(false), /Reply: Shorter, please/, 'still the old answer, so nobody did. Other line breaks in the copy change nothing');
 });
 test('is it really your card in Bin, with really your words? Only then Soba is sure', async (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 31, 12) });
   const { store, sheet } = await make(), card = () => store.data.items.In.find((i) => i.col === 3), old = card().cells;
-  let n = 0; const bin = (text) => { const row = sheet.tabs.Bin.length + 1; sheet.set('Bin', row, 1, `Day ${(n += 1)}`); sheet.set('Bin', row, 2, text); }, copy = (said, why = old[1]) => bin(`In | What?: ${old[0]} | Why?: ${why} | How?: ${old[2]} | Your reply: ${said}`);
+  let days = 0; const bin = (text) => { const row = sheet.tabs.Bin.length + 1; sheet.set('Bin', row, 1, stamp(new Date(Date.now() - days * 86_400_000))); sheet.set('Bin', row, 2, text); }, copy = (said, why = old[1]) => bin(`In | What?: ${old[0]} | Why?: ${why} | How?: ${old[2]} | Your reply: ${said}`);
   /** You say these words one after the other, and put the phone away. Then a helper does something, and the card is gone. What do you hear when you come back? */
   const day = async (words, helper, minutes) => {
     old.forEach((c, i) => sheet.set('In', 3 + i, 3, c)); await store.refresh();
@@ -658,11 +658,12 @@ test('is it really your card in Bin, with really your words? Only then Soba is s
     assert.match(await day(['Tea', 'Milk'], () => { copy('Tea'); bin('Custom | What?: Milk in every tea'); }, minutes), /“Reply: Milk”/, 'a wish from Custom has nothing to do with it');
     assert.equal(await day(['Tea', 'Milk'], () => bin(`${old[0]} → Milk`), minutes), null, 'a helper saved it in another way');
   }
-  copy('(blank)'); copy('Cake'); // The same question was there last week.
+  days = 7; copy('(blank)'); copy('Cake'); days = 0; // The same question was there last week.
   assert.equal(await day(['Pie'], () => {}, 10), null, 'Bin was tidied, and last week’s copy says nothing about today');
   assert.equal(await day(['Cake', 'Pie'], () => {}, 10), null);
   assert.match(await day(['Cake', 'Pie'], () => copy('Cake'), 10), /“Reply: Pie”/, 'but a new one does');
   assert.equal(await day(['Pie'], () => copy('(blank)', 'Another card with the same question.'), 10), null, 'not your card');
+  copy('(blank)'); assert.match(await day(['Pie'], () => {}, 10), /“Reply: Pie”/, 'this copy is from just now: a helper was tidying already when you wrote your first words');
 });
 test('you ask for the same thing again, and it gets lost: an old copy in Bin doesn’t hide that', async () => {
   const { store, sheet } = await make();

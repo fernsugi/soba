@@ -1,5 +1,5 @@
 // Everything the page knows and does. It shows each change at once, and saves in order behind the scenes.
-import { BOOK_WISH, filled, number, shown, Soba, SobaError } from './sheet.js';
+import { BOOK_WISH, filled, number, shown, Soba, SobaError, stamp } from './sheet.js';
 import { say } from './words.js';
 
 const SHEET = 'soba.sheet', WORDS = 'soba.words', UNSENT = 'soba.unsent', SINCE = 'soba.since';
@@ -386,9 +386,9 @@ export class Store {
     }
   }
   /** `before` is all that the box said until now, and `old` is what Bin had before your first words here: an older copy proves nothing.
-   *  Is it this very card, with the reply you're changing right now? Then a helper may be tidying it at this moment, so that copy isn't old. */
+   *  Is it this very card, just like it was before your words, and not older than ten minutes? Then a helper may be tidying it at this moment, so that copy isn't old. */
   #sentNow(soba, words, item, last) {
-    const tidied = (b) => item && filled(item.said) && b.item?.tab === item.tab && theirs(b.item) === theirs(item) && flat(b.item.said) === flat(item.said);
+    const ago = stamp(new Date(Date.now() - 600_000)), tidied = (b) => item && b.time >= ago && b.item?.tab === item.tab && theirs(b.item) === theirs(item) && flat(b.item.said) === flat(item.said);
     const old = last?.old ?? new Set((this.#real?.bin ?? []).filter((b) => !tidied(b)).map((b) => b.time + b.text));
     this.#sent.push({ soba, words, item, old, before: item ? [...(last?.before ?? []), flat(item.said)] : [], until: Date.now() + 120000 });
   }
