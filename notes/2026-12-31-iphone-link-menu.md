@@ -1,0 +1,1 @@
+- iPhone: hold your finger on words with a link, and you can open the link, copy only the link, or copy all the words.
