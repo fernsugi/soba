@@ -393,7 +393,7 @@ struct ItemPage: View {
     private func shown(_ v: String) -> String { v.filled ? Soba.shown(v) : say("Not set") }
     private func pick(_ label: String, _ now: String, _ list: [String], _ row: Int, _ work: @escaping (Item, String) -> (Soba) async throws -> Void) -> some View {
         Menu {
-            ForEach(list, id: \.self) { v in
+            ForEach(Soba.choices(list, now), id: \.self) { v in
                 Button { if v != now { let it = item; Task { await store.save("\(label): \(shown(v))", show: { $0.change(it) { $0.cells[row] = v } }, work(it, v)) } } } label: {
                     if v == now { Label(shown(v), systemImage: "checkmark") } else { Text(shown(v)) }
                 }

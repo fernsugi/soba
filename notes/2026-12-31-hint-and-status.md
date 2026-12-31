@@ -1,0 +1,2 @@
+- On the iPhone, the pale words in an empty box are darker now, so they are easier to read.
+- On the iPhone, a task without a status shows “Not set” with a checkmark in the menu, like in the browser.
