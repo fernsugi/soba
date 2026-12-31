@@ -1396,6 +1396,14 @@ final class WordTests: XCTestCase {
     }
     /// For everyone who adds a language: a lost or changed %@ would show wrong words, or stop the app.
     /// It looks inside the finished app, so it needs no other folder on your Mac.
+    /// Hold your finger on words with links: each link is there once, in order, and without the words around it.
+    @MainActor func testLinksCanBeTakenOutOfTheWords() {
+        let words = Looks.words("Look: https://example.com/a and https://example.com/b\nAgain: https://example.com/a")
+        XCTAssertEqual(words.links.map(\.absoluteString), ["https://example.com/a", "https://example.com/b"])
+        XCTAssertEqual(Looks.words("[Our page](https://example.com/c)").links.map(\.absoluteString), ["https://example.com/c"])
+        XCTAssertEqual(Looks.words("No link here").links, [])
+        XCTAssertEqual(Looks.words("https://example.com/a", .init(flat: true)).links, [], "the card on Home is one big button")
+    }
     func testEveryLanguageKeepsThePlaceholders() throws {
         /// What stands in each place. “%2$@” says its place itself, “%@” takes the next one.
         func places(_ text: String) -> [Int: String] {
