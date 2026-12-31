@@ -124,7 +124,7 @@ async function walk([width, height, size, phone], kind, steps, look = wrong, mor
   };
   for (const [name, step] of steps) {
     await step(p, w, menu); await p.wait(MOMENT);
-    found.push(...(await p.run(look, SHEET, !!real)).map((x) => `${name}: ${x}`));
+    found.push(...(await p.run(look, SHEET, !!LISTS[kind])).map((x) => `${name}: ${x}`));
   }
   found.push(...p.errors); await p.close();
   return found;

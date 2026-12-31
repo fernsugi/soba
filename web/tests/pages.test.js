@@ -131,6 +131,13 @@ test('Back goes back, also with the browser’s own button, and keeps your place
   await p.until(() => document.querySelector('.scroll').scrollTop === 100);
   assert.equal(await p.run(() => location.search + location.hash), '', 'no words from the sheet in the address');
 });
+test('the title has room for “3 things for you”, also on the smallest phones', { skip }, async () => {
+  for (const width of [320, 360, 375]) {
+    const p = await demo({ real: true, width, height: 640, scale: 1 }), room = await p.run(() => { const e = document.querySelector('.header h1'); return e.clientWidth / parseFloat(getComputedStyle(e).fontSize); });
+    assert.ok(room > 7.7, `${width}: only ${room.toFixed(2)}`); // In a wide font like Inter, the words are 7.65 times as wide as the letters are big. Every phone has its own font.
+    await p.close();
+  }
+});
 test('a phone on its side: the title moves along with the words, and Back stays on top of them', { skip }, async () => {
   const p = await browser.page({ width: 844, height: 390, scale: 1 }), box = (what) => p.run((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }, what);
   const down = (y) => p.run((to) => { document.querySelector('.scroll').scrollTop = to; return document.querySelector('.scroll').scrollTop; }, y);

@@ -2,5 +2,5 @@
 - Is it a wish they don't know? Then they say so: they are only made up, and real AIs look in every now and then.
 - Everything there tells one small story now: some friends come over for noodles on Friday. It always just happened, and it's in English, Japanese or Korean, like the rest of Soba. Before, it said “Demo message 62” and “Demo wish 20”.
 - A short link opens it right away: https://fernsugi.github.io/soba/#look
-- On the smallest phones, “3 things for you” isn't cut off any more.
+- On very small phones, the title “3 things for you” has a bit more room, so it doesn't end in “…”.
 - In Japanese and Korean, the dots of “Telling the team to send it to Emma…” stand at the end now, not behind the name.
