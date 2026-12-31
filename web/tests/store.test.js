@@ -627,6 +627,19 @@ test('your phone was asleep while a helper tidied too fast: you still hear about
   await back(); await store.answer(card(), 'Old bowl'); later(10); sheet.set('In', 6, 3, 'New bowl, from my computer');
   assert.equal(await look(), null, 'the same, and the card is still there'); save('(blank)'); clear(); assert.equal(await look(), null, 'not yours any more');
 });
+test('a helper read your reply and made a better answer, then you finished it on your computer: your phone stays quiet when it wakes up', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const { store, sheet } = await make(), col = 9;
+  const day = async (better) => { // Mochi found this one.
+    ['A poem?', 'Roses are red.\n— Yuzu \n', ''].forEach((c, i) => sheet.set('Out', 3 + i, col, c)); await store.refresh();
+    await store.answer(store.data.items.Out.find((i) => i.col === col), 'Shorter, please'); await store.wentAway();
+    const row = sheet.tabs.Bin.length + 1; sheet.set('Bin', row, 1, `Day ${row}`); sheet.set('Bin', row, 2, `Out | Your request: A poem? | Agent’s answer: ${better ? 'Roses.' : 'Roses are red.'} — Yuzu | Your reply: (blank)`);
+    [3, 4, 5].forEach((r) => sheet.set('Out', r, col, '')); t.mock.timers.tick(3_600_000); await store.cameBack();
+    const note = store.notice; store.seen(); return note;
+  };
+  assert.equal(await day(true), null, 'the newer answer shows that a helper had read you');
+  assert.match(await day(false), /Reply: Shorter, please/, 'still the old answer, so nobody did. Other line breaks in the copy change nothing');
+});
 test('a draft changes while “send” is on its way: “send” comes out again, and you hear about it', async () => {
   const { store, sheet } = await make({ undo: 20 });
   sheet.trouble = (what) => { if (what === 'write') { sheet.trouble = null; sheet.set('Draft', 5, 3, 'Another text'); } };
