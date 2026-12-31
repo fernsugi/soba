@@ -407,7 +407,7 @@ test('names on list items stay in the answer above a standalone sign', () => {
     const text = menu + gap + 'All good.';
     same(read(text + '\n— Momo'), [{ name: 'Momo', text }]);
   }
-  for (const start of ['- ', '* ', '+ ', '– ', '— ', '1. ', '12) ', '  - [x] ', '> * ']) {
+  for (const start of ['- ', '* ', '+ ', '– ', '— ', '1. ', '12) ', '  - [x] ', '> * ', '▪ ', '▪\uFE0F ', '1\uFE0F\u20E3 ', '2\u20E3', '🔟 ', '① ', '⑳', '・', '> ・ ']) {
     const text = 'Menu:\n' + start + 'Soup — **Pip**\n\nAll good.';
     same(read(text + '\n— Momo\n\nAnother idea.\n— Pip'), [
       { name: 'Momo', text }, { name: 'Pip', text: 'Another idea.' },
@@ -428,6 +428,11 @@ test('a smiley before a signed note keeps its closing parenthesis', () => {
     ['Fine (see (details) — Pip)', 'Fine (see (details))'],
     ['Fine :) (see (details — Pip))', 'Fine :) (see (details))'],
     ['Fine (done) — Pip)', 'Fine (done)'],
+    ['はい（メモ — Pip）', 'はい（メモ）'],
+    ['はい（メモ（一つ）と、 — Pip）🍜', 'はい（メモ（一つ）と、）'],
+    ['はい（済み） — Pip）', 'はい（済み）'],
+    ['はい（メモ (note — Pip)）', 'はい（メモ (note)）'],
+    ['はい（メモ — Pip)', 'はい（メモ)'],
   ]) {
     const first = { name: 'Pip', text };
     same(voices(line, ['Pip']), [first], line);
