@@ -643,6 +643,7 @@ test('a helper read your reply and made a better answer, then you finished it on
     assert.match(await day(['Shorter, please'], () => bin('Roses are red. — Yuzu'), minutes), /Reply: Shorter, please/, 'still the old answer, so nobody did. Other line breaks in the copy change nothing');
     assert.equal(await day(['Nice!', 'Nice, but shorter please'], () => { bin(ROSES, 'Nice!'); bin('Roses. — Yuzu'); }, minutes), null, 'a careful helper saved a copy, saw your new words, stopped, and made a better answer');
     assert.match(await day(['Nice!', 'Nice, but shorter please'], () => bin('Roses are red. Here you are! — Yuzu', 'Nice!'), minutes), /Reply: Nice, but shorter please/, 'a newer answer, but with your old words under it');
+    assert.match(await day(['(Nice) one!', 'Nice, but shorter please'], () => bin('Roses are red. Here you are! — Yuzu', '(Nice) one!'), minutes), /Reply: Nice, but shorter please/, 'the same, and your old words begin with a bracket');
     assert.equal(await day(['Nice!', 'Hm, no', 'Nice!'], () => { bin(ROSES, 'Hm, no'); bin('Roses are red. Here you are! — Yuzu', 'Nice!'); }, minutes), null, 'your last words are the same as your first ones, and they’re there');
     assert.match(await day(['Nice!', 'Shorter, please'], () => { bin(ROSES, 'Nice!'); bin(VIOLETS); }, minutes, ['A poem?', VIOLETS, '']), /Reply: Shorter, please/, 'you asked for two poems, and that one is your other card');
   }
@@ -670,7 +671,9 @@ test('is it really your card in Bin, with really your words? Only then Soba is s
     assert.match(await day(['Tea', 'Milk'], () => { copy('Tea'); copy('Milk', 'Another card with the same question.'); }, minutes), /“Reply: Milk”/, 'and another card has nothing to do with it, too');
     assert.equal(await day(['Tea', 'Milk'], () => bin(`${old[0]} → Milk`), minutes), null, 'a helper saved it in another way');
     assert.equal(await day(['Blue bowl'], () => bin(`${all} → Blue bowl`), minutes), null);
+    assert.match(await day(['Pie'], () => copy('(blank) (nobody answered)'), minutes), /“Reply: Pie”/, 'an empty box with a helper’s note');
   }
+  assert.equal(await day(['Pie'], () => copy('(Cake) or tea, both are fine'), 10), null, 'you changed it on your computer. A reply can begin with a bracket, too, so that’s no empty box');
   assert.match(await day(['Blue bowl'], () => bin(`${all} → nobody answered`), 1), /“Reply: Blue bowl”/, 'these words are from the question, not from you');
   days = 7; copy('(blank)'); copy('Cake'); days = 0; // The same question was there last week.
   assert.equal(await day(['Pie'], null, 10), null, 'Bin was tidied, and last week’s copy says nothing about today');

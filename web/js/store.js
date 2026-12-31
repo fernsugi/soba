@@ -33,8 +33,8 @@ const flat = (words) => words.replace(/\s+/g, ' ').trim();
 const theirs = (item) => flat(item.cells.slice(0, -1).join(' '));
 /** The part of a card that stays, also when it gets a newer answer or a newer text. */
 const title = (item) => item.cells.slice(0, item.tab === 'Draft' ? 2 : 1).map(flat);
-/** Does a box have just these words? A helper's note in brackets behind them changes nothing. */
-const says = (item, words) => { const said = flat(item.said); return said.startsWith(words) && /^ ?([(（[]|$)/.test(said.slice(words.length)); };
+/** Does a box have just these words? A helper's note in brackets behind them changes nothing. But “(Yes) or no” isn't an empty box. */
+const says = (item, words) => { const said = flat(item.said), w = words || (said.startsWith('(blank)') ? '(blank)' : ''); return said === w || (w !== '' && said.startsWith(w) && /^ ?[(（[]/.test(said.slice(w.length))); };
 const LETTER = /[\p{Script=Latin}\p{N}]/u;
 /** Are your words in this text? “No” isn't in “Nobody”. And “Rice” is in “Rice and soup”, too, so the other words you know go out first, the longest ones at the very first. */
 const has = (text, mine, others) => others.filter((w) => w !== mine && w.includes(mine)).sort((a, b) => b.length - a.length).reduce((t, w) => t.replaceAll(w, ' '), flat(text))
