@@ -590,12 +590,16 @@ export function start(store, root) {
   /** While Google waits for you, its button stays at the bottom. */
   const paused = () => h('div', { class: 'toasts low', key: 'paused', role: 'status' }, store.paused && !store.toast?.undo && message(store.toast?.text ?? store.problem, say('Go on'), () => store.goOn(), store.signingIn));
 
+  /** One made-up wish and its answer, so you see at once what your helpers do. Below it: what it costs. */
+  const sample = () => [h('figure', { class: 'sample', key: 'sample', 'aria-label': say('An example') },
+    h('p', { class: 'mine' }, say('What can I cook with eggs?')), h('p', { class: 'theirs' }, face(0), h('span', {}, say('Fried rice! 🍳 The steps are in your sheet.')))),
+  h('p', { class: 'cost' }, say('Soba is free. Your AI app may cost money.'))];
   /** Three doors: your own sheet, a fresh one, or made-up words. */
   function welcome() {
     const again = store.sheetID, google = store.google.ready, off = store.signingIn || store.leaving;
     const inside = (picture, name, words) => [h('span', { class: 'pic', 'aria-hidden': 'true' }, picture), h('span', { class: 'lines' }, h('strong', {}, name), h('span', {}, words))];
     const door = (picture, name, words, onclick, look = '', disabled = false) => h('button', { type: 'button', key: name, class: `door ${look}`, disabled, onclick }, inside(picture, name, words));
-    return h('main', { class: 'welcome', key: 'welcome' }, h('div', { class: 'hello' }, bowl('happy', 'cream'), h('h1', { tabindex: -1 }, 'Soba'), h('p', {}, say('Your team, your sheet,\none warm bowl.')), google && h('p', { class: 'what' }, say('You ask, your AI helpers answer, all in your own Google Sheet.'))),
+    return h('main', { class: 'welcome', key: 'welcome' }, h('div', { class: 'hello' }, bowl('happy', 'cream'), h('h1', { tabindex: -1 }, 'Soba'), h('p', {}, say('Your team, your sheet,\none warm bowl.')), google && h('p', { class: 'what' }, say('You ask, your AI helpers answer, all in your own Google Sheet.')), google && sample()),
       h('div', { class: 'start' }, store.problem && h('p', { class: 'problem', role: 'alert' }, store.problem),
         google && door('🍜', off ? say('One moment…') : say('Open my Soba'), again ? say('Sign in with Google. It opens the sheet from last time.') : say('Sign in with Google, then pick your sheet.'), () => store.signIn(), 'gold', off),
         google && again && h('button', { type: 'button', key: 'another', class: 'plain light', disabled: off, onclick: () => store.signIn({ another: true }) }, say('Pick another sheet')),

@@ -1,0 +1,2 @@
+- The first page shows one small example: a wish, and the answer from an AI helper.
+- It also says what it costs: Soba is free, and your AI app may cost money.
