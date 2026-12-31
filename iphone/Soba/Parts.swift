@@ -190,8 +190,15 @@ private struct LinkMenu: ViewModifier {
                     ForEach(links, id: \.self) { link in Menu(Self.name(link)) { buttons(link) } }
                 }
                 Button("Copy all the words", systemImage: "doc.on.doc") { UIPasteboard.general.string = String(all.characters) }
-            }
+            } preview: { small }
         }
+    }
+    /// What lifts up under your finger. Without this the phone lifts all the words, and long ones cover the menu for a second.
+    private var small: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(links.prefix(3), id: \.self) { link in Label(Self.name(link), systemImage: "link").lineLimit(1) }
+        }
+        .font(.system(.body, design: .rounded, weight: .semibold)).foregroundStyle(Theme.word).padding(18).background(Theme.card)
     }
     @ViewBuilder private func buttons(_ link: URL) -> some View {
         Button("Open link", systemImage: "arrow.up.forward.app") { openURL(link) }
