@@ -640,6 +640,37 @@ test('a helper read your reply and made a better answer, then you finished it on
   assert.equal(await day(true), null, 'the newer answer shows that a helper had read you');
   assert.match(await day(false), /Reply: Shorter, please/, 'still the old answer, so nobody did. Other line breaks in the copy change nothing');
 });
+test('is it really your card in Bin, with really your words? Only then Soba is sure', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const { store, sheet } = await make(), card = () => store.data.items.In.find((i) => i.col === 3), old = card().cells;
+  let n = 0; const bin = (text) => { const row = sheet.tabs.Bin.length + 1; sheet.set('Bin', row, 1, `Day ${(n += 1)}`); sheet.set('Bin', row, 2, text); }, copy = (said, why = old[1]) => bin(`In | What?: ${old[0]} | Why?: ${why} | How?: ${old[2]} | Your reply: ${said}`);
+  /** You say these words one after the other, and put the phone away. Then a helper does something, and the card is gone. What do you hear when you come back? */
+  const day = async (words, helper, minutes) => {
+    old.forEach((c, i) => sheet.set('In', 3 + i, 3, c)); await store.refresh();
+    for (const w of words) await store.answer(card(), w);
+    await store.wentAway(); helper(); old.forEach((_, i) => sheet.set('In', 3 + i, 3, '')); t.mock.timers.tick(minutes * 60_000);
+    await store.cameBack(); const note = store.notice; store.seen(); return note;
+  };
+  for (const minutes of [1, 10]) {
+    assert.match(await day(['Rice and soup', 'Rice'], () => copy('Rice and soup'), minutes), /“Reply: Rice”/, 'your shorter words are in your longer ones, but nobody read them');
+    assert.equal(await day(['Rice and soup', 'Rice'], () => copy('Rice'), minutes), null);
+    assert.equal(await day(['Rice and soup', 'Rice'], () => copy('Rice (and tea, they said in our chat)'), minutes), null, 'helpers sometimes add a note');
+    assert.match(await day(['Tea', 'Milk'], () => { copy('Tea'); bin('Custom | What?: Milk in every tea'); }, minutes), /“Reply: Milk”/, 'a wish from Custom has nothing to do with it');
+    assert.equal(await day(['Tea', 'Milk'], () => bin(`${old[0]} → Milk`), minutes), null, 'a helper saved it in another way');
+  }
+  copy('(blank)'); copy('Cake'); // The same question was there last week.
+  assert.equal(await day(['Pie'], () => {}, 10), null, 'Bin was tidied, and last week’s copy says nothing about today');
+  assert.equal(await day(['Cake', 'Pie'], () => {}, 10), null);
+  assert.match(await day(['Cake', 'Pie'], () => copy('Cake'), 10), /“Reply: Pie”/, 'but a new one does');
+  assert.equal(await day(['Pie'], () => copy('(blank)', 'Another card with the same question.'), 10), null, 'not your card');
+});
+test('you ask for the same thing again, and it gets lost: an old copy in Bin doesn’t hide that', async () => {
+  const { store, sheet } = await make();
+  sheet.set('Bin', sheet.tabs.Bin.length + 1, 2, 'Out | Your request: Buy milk | Agent’s answer: Done! | Your reply: (blank)'); sheet.set('Bin', sheet.tabs.Bin.length + 1, 2, 'Custom | What?: Buy milk every week');
+  await store.refresh(); assert.equal(await store.ask('Buy milk'), true);
+  const mine = store.data.items.Out.find((i) => i.cells[0] === 'Buy milk'); sheet.set('Out', 3, mine.col, 'Someone wrote over it'); await store.refresh();
+  assert.match(store.notice, /Your request: Buy milk/);
+});
 test('a draft changes while “send” is on its way: “send” comes out again, and you hear about it', async () => {
   const { store, sheet } = await make({ undo: 20 });
   sheet.trouble = (what) => { if (what === 'write') { sheet.trouble = null; sheet.set('Draft', 5, 3, 'Another text'); } };
