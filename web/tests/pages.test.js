@@ -22,7 +22,7 @@ test('during a trial only the address with #try shows the doors to Google, and n
 });
 test('nothing is asked from other places, and no mistakes show up', { skip }, async () => {
   const p = await demo();
-  for (const [tab, words] of [['Hall', 'Demo message 62'], ['Tasks', 'Build the demo app'], ['More', 'How Soba works'], ['Home', '3 things for you']]) { await p.tap(tab, '.tabs'); await p.sees(words); }
+  for (const [tab, words] of [['Hall', 'The big pot is here'], ['Tasks', 'Build the demo app'], ['More', 'How Soba works'], ['Home', '3 things for you']]) { await p.tap(tab, '.tabs'); await p.sees(words); }
   assert.deepEqual(p.errors, []);
   assert.deepEqual(p.asked.filter((u) => !u.startsWith(address)), []);
   assert.equal(await p.run(() => localStorage.length), 0, 'made-up data is never kept');
@@ -124,10 +124,10 @@ test('the arrow on a page leads to the page it belongs to, also after you were i
 });
 test('Back goes back, also with the browser’s own button, and keeps your place', { skip }, async () => {
   const p = await demo();
-  await p.tap('Hall', '.tabs'); await p.sees('Demo message 62');
+  await p.tap('Hall', '.tabs'); await p.sees('The big pot is here');
   await p.run(() => { document.querySelector('.scroll').scrollTop = 500; });
   await p.tap('Tasks', '.tabs'); await p.tap('Build the demo app'); await p.sees('Priority');
-  await p.run(() => history.back()); await p.gone('Priority'); await p.run(() => history.back()); await p.sees('Demo message 62');
+  await p.run(() => history.back()); await p.gone('Priority'); await p.run(() => history.back()); await p.sees('The big pot is here');
   await p.until(() => document.querySelector('.scroll').scrollTop === 500);
   assert.equal(await p.run(() => location.search + location.hash), '', 'no words from the sheet in the address');
 });

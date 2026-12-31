@@ -85,7 +85,7 @@ Google also asks for a page with your privacy words. Ours is `privacy.html`. Rea
 
 - `js/sheet.js` knows the sheet: which box is what, and how to write in it safely.
 - `js/store.js` keeps what you see and saves behind the scenes, in order. Undo lives here.
-- `js/google.js` talks to Google. `js/demo.js` is the made-up sheet.
+- `js/google.js` talks to Google. `js/demo.js` is the made-up sheet, and `js/friends.js` has the made-up helpers in it.
 - `js/marks.js` reads Markdown, like `**bold**`, lists and links. It gives back plain pieces, so words from the sheet never become a part of the page. The iPhone app can follow the same examples: `tests/markdown.json`.
 - `js/app.js` draws the pages, `js/art.js` draws the bowl and the small pictures, and `style.css` has all colors and sizes.
 - `js/words.js` puts every sentence in your language, and `lang/en.json` is the list of all of them. Changed a sentence? Run `node dev/words.mjs`. [Add your language](../docs/add-your-language.md) shows the rest.

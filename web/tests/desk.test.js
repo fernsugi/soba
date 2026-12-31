@@ -42,7 +42,7 @@ test('Bin, Book and Tasks: pick on the left, read on the right, and the list sta
   const p = await demo(WIDE);
   await p.tap('Bin', '.side'); await p.sees('Pick one on the left.'); await place(p, 700);
   await p.tap('Demo wish 9', '.list'); await open(p, 'Demo wish 9'); assert.equal(await place(p), 700); assert.deepEqual(await marked(p), ['Demo wish 9']);
-  await p.tap('Hall', '.side'); await p.sees('Demo message 62'); assert.deepEqual(await parts(p), ['.side'], 'the chat gets one wide page');
+  await p.tap('Hall', '.side'); await p.sees('The big pot is here'); assert.deepEqual(await parts(p), ['.side'], 'the chat gets one wide page');
   assert.ok(await p.run(() => document.querySelector('.scroll > .column').getBoundingClientRect().width) <= 46 * 16, 'and no line gets too long');
   await p.run(() => history.back()); await open(p, 'Demo wish 9'); assert.equal(await place(p), 700);
   await p.tap('Book', '.side'); await p.tap('The noodle party', '.list'); await open(p, 'The noodle party'); await p.sees('You picked Jan 9.');
