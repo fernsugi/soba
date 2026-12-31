@@ -94,8 +94,8 @@ actor DemoSheet: Backend {
     private static let long = "I help with questions, ideas, writing and small jobs. I check in every hour while my chat is open. I ask first before I delete, send or change anything. If you need something from me, write it here and I will pick it up on my next visit."
 
     static let sample: [String: Grid] = [
-        "In": [[], ["", "🍜  In"], ["", "💡  What?", "Which cover should the demo use?"], ["", "🌱  Why?", "The upload needs one picture."],
-               ["", "🛠️  How?", "Open Claude Code and look at both pictures.\n👉 Pick one: Blue bowl / Red bowl"], ["", "💛  Your reply"]],
+        "In": [[], ["", "🍜  In"], ["", "💡  What?", "Which bowls for the noodle party?"], ["", "🌱  Why?", "Some friends come over on Friday."],
+               ["", "🛠️  How?", "Just tap the one you like.\n👉 Pick one: Blue bowl / Red bowl"], ["", "💛  Your reply"]],
         "Out": [[], ["", "🍜  Out"], ["", "📝  Your request", "Give me two easy lunch ideas.", "Find a quiet café near the station."],
                 ["", "🤖  Agent’s answer", "1. Cold soba with egg 🍜\n2. Rice, tuna and corn\n\nWhich one sounds good? I can write you a shopping list.\nPick one: Cold soba / Rice and tuna\n— Pipi"], ["", "💛  Your reply"]],
         "Draft": [[], ["", "🍜  Draft"], ["", "📍  Where?", "Email"], ["", "👋  Who?", "Demo Friend"],

@@ -105,7 +105,7 @@ test('Markdown on a small phone with big letters: nothing sticks out', { skip },
   const wide = `# ${'Verylongword'.repeat(6)}\n\`${'code'.repeat(30)}\`\n**${'bold'.repeat(30)}**\n[${'name'.repeat(20)}](https://${'long.'.repeat(12)}example/x)\n| ${'a'.repeat(40)} | ${'b'.repeat(40)} |\n|---|---|\n| 1 | 2 |`;
   const p = await withWords([['In', 4, 3, wide]], { width: 320, height: 568 });
   await p.run(() => { document.documentElement.style.fontSize = '30px'; });
-  for (const step of [null, 'Which cover']) {
+  for (const step of [null, 'Which bowls']) {
     if (step) { await p.tap(step); await p.sees('Verylongword'); }
     assert.deepEqual(await p.run(() => [...document.querySelectorAll('.words *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth); }).map((e) => e.innerText.slice(0, 20))), []);
     assert.ok(await p.run(() => { const s = document.querySelector('.scroll'); return s.scrollWidth <= s.clientWidth; }));

@@ -47,7 +47,7 @@ test('inside another page Soba stays closed, so nobody can lay a trick over its 
 test('tap an answer, undo it, tap it again', { skip }, async () => {
   const p = await demo();
   await p.tap('Red bowl'); await p.sees('2 things for you'); await p.sees('You said “Red bowl”');
-  await p.tap('Undo'); await p.sees('3 things for you'); await p.sees('Which cover should the demo use?');
+  await p.tap('Undo'); await p.sees('3 things for you'); await p.sees('Which bowls for the noodle party?');
   await p.wait(650);
   await p.tap('Blue bowl'); await p.sees('To Demo Friend'); await p.wait(650);
   await p.tap('Send it'); await p.sees('1 thing for you'); await p.sees('Telling the team to send it to Demo Friend'); await p.wait(650);
@@ -192,7 +192,7 @@ test('someone who can’t see the page hears it all: every button has a name, ev
     return all.filter((n) => n.role === 'button').map((n) => n.name);
   };
   assert.ok((await check('Home')).includes('Home, 3 things for you'), 'not only “3 Home”');
-  for (const card of ['Which cover', 'To Demo Friend', 'You: Give me two', 'You: Find a quiet']) { await p.tap(card); const names = await check(card); assert.deepEqual([names.filter((n) => n === 'More').length, names.includes('More choices')], [1, true], 'two buttons, two names'); await p.tap('Back'); await p.wait(650); }
+  for (const card of ['Which bowls', 'To Demo Friend', 'You: Give me two', 'You: Find a quiet']) { await p.tap(card); const names = await check(card); assert.deepEqual([names.filter((n) => n === 'More').length, names.includes('More choices')], [1, true], 'two buttons, two names'); await p.tap('Back'); await p.wait(650); }
   for (const tab of ['Hall', 'Tasks', 'More']) { await p.tap(tab, '.tabs'); await check(tab); }
   for (const room of ['The bros', 'Book', 'Bin', 'Custom', 'How Soba works']) { await p.tap(room); await check(room); await p.tap('Back'); await p.wait(650); }
   await p.tap('Close made-up data'); await p.wait(300);

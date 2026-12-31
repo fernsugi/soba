@@ -54,8 +54,8 @@ const LONG = 'I help with questions, ideas, writing and small jobs. I check in e
 const two = (n) => String(n).padStart(2, '0');
 
 export const sample = () => ({
-  In: [[], ['', '🍜  In'], ['', '💡  What?', 'Which cover should the demo use?'], ['', '🌱  Why?', 'The upload needs one picture.'],
-    ['', '🛠️  How?', 'Open Claude Code and look at both pictures.\n👉 Pick one: Blue bowl / Red bowl'], ['', '💛  Your reply']],
+  In: [[], ['', '🍜  In'], ['', '💡  What?', 'Which bowls for the noodle party?'], ['', '🌱  Why?', 'Some friends come over on Friday.'],
+    ['', '🛠️  How?', 'Just tap the one you like.\n👉 Pick one: Blue bowl / Red bowl'], ['', '💛  Your reply']],
   Out: [[], ['', '🍜  Out'], ['', '📝  Your request', 'Give me two easy lunch ideas.', 'Find a quiet café near the station.'],
     ['', '🤖  Agent’s answer', '1. Cold soba with egg 🍜\n2. Rice, tuna and corn\n\nWhich one sounds good? I can write you a shopping list.\nPick one: Cold soba / Rice and tuna\n— Pipi'], ['', '💛  Your reply']],
   Draft: [[], ['', '🍜  Draft'], ['', '📍  Where?', 'Email'], ['', '👋  Who?', 'Demo Friend'],
