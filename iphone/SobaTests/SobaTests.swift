@@ -761,6 +761,10 @@ final class SobaTests: XCTestCase {
         await sheet.set("Custom", 2, 3, "Please call me Captain from now on.")
         let long = try await soba.load().custom
         XCTAssertEqual(long, two)
+        // The same order as in the sheet: a new wish comes last, and the empty row before it is no card.
+        await sheet.set("Custom", 6, 2, "More tea")
+        let three = try await soba.load().custom
+        XCTAssertEqual(three.map(\.text), two.map(\.text) + ["More tea"]); XCTAssertEqual(three.map(\.row), [2, 3, 6])
         // An older sheet has no Custom. Everything else still opens.
         var old = DemoSheet.sample; old["Custom"] = nil
         let s = try await Soba(backend: DemoSheet(old)).load()
