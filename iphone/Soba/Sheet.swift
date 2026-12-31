@@ -237,25 +237,46 @@ extension String {
     /// Splits an answer at its signs, like a last line “— Mochi”. Only the name of a bro in Role counts, so a quote keeps its “— Somebody”.
     func voices(_ names: [String]) -> [Voice] {
         let known = names.map(\.trimmed).filter(\.filled)
-        let lines = components(separatedBy: "\n"), last = lines.lastIndex(where: \.filled) ?? 0
+        let lines = replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n"), last = lines.lastIndex(where: \.filled) ?? 0
         guard !known.isEmpty, contains("—") || contains("–"),
-              let sign = try? NSRegularExpression(pattern: #"(?:^|\s)[*_]*[—–]\s*[*_]*("# + known.map(NSRegularExpression.escapedPattern).joined(separator: "|") + #")[^\p{L}\p{N}]*$"#, options: .caseInsensitive)
+              let sign = try? NSRegularExpression(pattern: #"(?:^|\s)[*_]*[—–]\s*[*_]*("# + known.map(NSRegularExpression.escapedPattern).joined(separator: "|") + #")([^\p{L}\p{N}]*)$"#, options: .caseInsensitive)
         else { return filled ? [Voice(text: trimmed)] : [] }
+        let signs = lines.map { line -> (before: String, name: String, tail: String)? in
+            guard let m = sign.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)), let all = Range(m.range, in: line),
+                  let name = Range(m.range(at: 1), in: line), let tail = Range(m.range(at: 2), in: line) else { return nil }
+            return (String(line[..<all.lowerBound]), String(line[name]), String(line[tail]))
+        }
+        /// A sign on a line of its own.
+        func alone(_ i: Int) -> Bool { signs[i].map { !$0.before.filled } ?? false }
+        let lastSign = lines.indices.last { $0 == last ? signs[$0] != nil : alone($0) } ?? -1
+        /// A blank line and just “— Momo” can still be one answer. So this looks for words before the next sign.
+        func anotherAnswer(_ i: Int) -> Bool {
+            if i >= lastSign || lines[i + 1].filled { return false }
+            // A list can pair each item with a name, like “• Soup — Pip”.
+            if lines[i].range(of: #"^\s*(?:>\s*)*(?:[•◦▪*+–—-]|\d+[.)])\s"#, options: .regularExpression) != nil { return false }
+            var next = i + 2
+            while next < lastSign, !lines[next].filled { next += 1 }
+            return !alone(next)
+        }
         var list: [Voice] = [], part: [String] = []
-        func close(_ name: String?) {
-            let words = part.joined(separator: "\n").trimmed
+        func close(_ name: String?, tail: String = "") {
+            var words = part.joined(separator: "\n").trimmed
             part = []
             guard words.filled else { return }
+            // In “(a note — Pip)” the last bracket belongs to the note. A smiley like :) before it closes nothing.
+            var open = 0
+            for c in words.unicodeScalars { if c == "(" { open += 1 } else if c == ")", open > 0 { open -= 1 } }
+            words += String(repeating: ")", count: min(open, tail.unicodeScalars.filter { $0 == ")" }.count))
             // “Pick one: …” under a sign still belongs to that bro.
             if name == nil, !list.isEmpty, !words.contains("\n"), words.range(of: Item.pick, options: [.regularExpression, .caseInsensitive]) != nil { list[list.count - 1].text += "\n\n" + words }
             else { list.append(Voice(name: name, text: words)) }
         }
         for (i, line) in lines.enumerated() {
-            // In the middle a sign needs its own line. At the very end it may follow the last words.
-            if let m = sign.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)), let all = Range(m.range, in: line), let r = Range(m.range(at: 1), in: line),
-               i == last || !line[..<all.lowerBound].contains(where: { !$0.isWhitespace }) {
-                part.append(String(line[..<all.lowerBound]))
-                close(known.first { $0.caseInsensitiveCompare(line[r]) == .orderedSame })
+            // A sign has its own line, or it follows the last words. It may also end a paragraph before another signed answer, but “Who — Pip?” stays a question.
+            // The browser has the same rules, voices in web/js/sheet.js. “I asked — Pip” at the end of a paragraph can still look like a sign.
+            if let s = signs[i], i == last || alone(i) || (anotherAnswer(i) && s.tail.range(of: #"^[*_\s)\p{Extended_Pictographic}\p{Emoji_Component}]*$"#, options: .regularExpression) != nil) {
+                part.append(s.before)
+                close(known.first { $0.caseInsensitiveCompare(s.name) == .orderedSame }, tail: s.tail)
             } else { part.append(line) }
         }
         close(nil)
