@@ -336,3 +336,10 @@ dialog { box-shadow: 0 0 0 200vmax #00000059; } /* The dark around it. A ::backd
 .page.open .scroll > .column { animation: come .24s ease-out; }
 .page.back .scroll > .column { animation: back .24s ease-out; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+
+/* Try-out: files. */
+.thumb { flex: none; display: block; width: 52px; height: 52px; border-radius: 12px; }
+.thumb.whole { width: min(100%, 300px); height: auto; margin: 0 auto; border-radius: 22px; }
+.onefile { display: grid; gap: 14px; text-align: center; }
+.filechip { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 12px; padding: 12px 14px; border-radius: 18px; text-align: left; .lines { flex: 1; display: grid; gap: 2px; min-width: 0; } .soft { color: var(--soft); font-size: .882rem; } }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

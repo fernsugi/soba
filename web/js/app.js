@@ -1,5 +1,6 @@
 // Every page of Soba, drawn from the store. The look is copied from the iPhone app.
 import { fileShelf, picked } from './files.js';
+import { FILES, thumb } from './shelf-tryout.js';
 import { bowl, face, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
@@ -9,7 +10,7 @@ import { choices, days, language, preference, say, useLanguage } from './words.j
 
 const tabsText = () => [['home', say('Home')], ['hall', say('Hall')], ['tasks', say('Tasks')], ['more', say('More')]];
 /** What's behind “More”: its place, its name and its picture. On a computer they're in the menu on the left. */
-const rooms = () => [['bros', say('The bros'), 'bros'], ['book', say('Book'), 'books'], ['bin', say('Bin'), 'bin'], ['custom', say('Custom'), 'custom'], ['help', say('How Soba works'), 'book']];
+const rooms = () => [['bros', say('The bros'), 'bros'], ['book', say('Book'), 'books'], ['files', 'Files', 'file'], ['bin', say('Bin'), 'bin'], ['custom', say('Custom'), 'custom'], ['help', say('How Soba works'), 'book']];
 const SYMBOL = { In: 'ask', Out: 'answer', Draft: 'mail', Task: 'check' };
 /** How a piece of Markdown looks on the page. */
 const LOOKS = [['code', 'code'], ['gone', 's'], ['slanted', 'em'], ['bold', 'strong']];
@@ -385,7 +386,7 @@ export function start(store, root) {
   function more() {
     const line = (room, name, symbol, count) => h('button', { type: 'button', key: room, class: 'row slim', onclick: () => open({ room }) }, icon(symbol, 'lead'), h('span', { class: 'title' }, name), count !== undefined && h('span', { class: 'soft' }, count), icon('go', 'end'));
     return { title: say('More'), content: () => [
-      rows(rooms().map(([room, name, symbol]) => line(room, name, symbol, store.data[room]?.length))),
+      rows(rooms().map(([room, name, symbol]) => line(room, name, symbol, room === 'files' ? FILES.length : store.data[room]?.length))),
       lastLine(),
     ] };
   }
@@ -393,6 +394,11 @@ export function start(store, root) {
   const lastLine = () => h('div', { class: 'lastline', key: 'lastline' }, signOut(), languagePicker());
 
   function room(name) {
+    if (name === 'files') return { name: 'Files', content: () => [rows(FILES.map((f) => h('button', { type: 'button', key: f.id, class: 'row', onclick: () => open({ room: `file-${f.id}` }) }, thumb(f),
+      h('span', { class: 'lines' }, h('span', { class: 'title' }, f.name), h('span', { class: 'state' }, `${f.from} · ${f.when}`)), icon('go', 'end'))))] };
+    const file = FILES.find((f) => name === `file-${f.id}`);
+    if (file) return { name: file.name, content: () => [h('div', { class: 'onefile', key: file.id }, thumb(file, 'whole'), h('p', { class: 'soft' }, `${file.from} · ${file.when} · ${file.size}`)),
+      h('div', { class: 'buttons', key: 'do' }, button('Open', () => {}, 'gold'), h('div', { class: 'pair' }, button('Download', () => {}), button('Share', () => {})))] };
     if (name === 'invite') return { name: say('Invite an AI'), content: inviting };
     if (name === 'book') return book();
     if (name === 'bros') return { name: say('The bros'), content: () => (!store.data.bros.length ? firstBro() : [rows(store.data.bros.map((b) => h('article', { class: 'bro', key: b.name }, face(color(b.name), !filled(b.now)),
@@ -484,6 +490,7 @@ export function start(store, root) {
         it.tab === 'Out' ? you(asked(`ask-${it.id}`, it.title), !it.answered && live && !edit && small('request')) : [it.tab !== 'Task' && by(w.name), big(it.tab === 'In' && w.name ? c[0].trim() : it.title, how)]),
       it.tab === 'In' && [part(say('Why'), c[1]), part(say('How'), !w.name && live ? it.how : c[2])],
       it.tab === 'Out' && answers(live ? it.how : c[1]),
+      it.tab === 'Out' && it.title.includes('lunch') && h('button', { type: 'button', key: 'afile', class: 'card filechip', onclick: () => open({ room: 'file-list' }) }, thumb(FILES[0]), h('span', { class: 'lines' }, h('strong', {}, FILES[0].name), h('span', { class: 'soft' }, `PDF · ${FILES[0].size}`)), icon('go', 'end')),
       it.tab === 'Draft' && [part(say('Where'), c[0], how), filled(c[2]) && h('p', { class: 'card letter words' }, linked(c[2], true, how)), part(say('Why'), c[3])],
       it.tab === 'Task' && [live && h('div', { class: 'card picks' }, pick(say('Status'), c[2], STATUSES, 'status'), pick(say('Priority'), c[1], [...PRIORITIES, ''], 'priority')), part(say('Until'), c[3]),
         filled(c[4]) && h('div', { class: 'part voice' }, by(w.name), long(`note-${it.id}`, c[4]))],
