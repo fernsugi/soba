@@ -38,7 +38,7 @@ test('every language: known sentences only, and the same things in curly bracket
   }
 });
 test('Korean and Japanese have every sentence, in their own letters', () => {
-  const NAMES = /\b(My Soba|Soba|Google Sheets API|Google Sheets(?=[(（])|Google|AI|Claude|ChatGPT|Excel|Freezer|OK)(?![a-z])/gi;
+  const NAMES = /\b(schedule every 30 minutes, check my Soba sheet|My Soba|Soba|Google Sheets API|Google Sheets|Google|AI|Claude|ChatGPT|Excel|Freezer|OK|Connectors|Settings|Always allow|Auto|loop 30m(?: Mochi)?|Turbo|Plugins|Marketplace|Antigravity)(?![a-z])/gi; // The last ones are names of buttons and lines you type, in other apps.
   for (const [code, letter] of [['ko', /\p{Script=Hangul}/u], ['ja', /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u]]) {
     assert.deepEqual(Object.keys(LISTS[code]), Object.keys(written()), code);
     for (const mine of Object.values(LISTS[code])) {
@@ -105,9 +105,9 @@ const wrong = (sheet, real) => {
 // The biggest letters of an iPhone make Soba's words 53 points tall. 720 × 450 is a computer window at 200%.
 const SIZES = [[320, 568, 17, true], [375, 812, 17, true], [375, 812, 34, true], [390, 844, 53, true], [844, 390, 17, true], [720, 450, 16, false], [860, 760, 16, false], [1440, 900, 16, false]];
 const NOTE = 'A long note from Google. '.repeat(6).trim();
-/** Everything in the made-up sheet as one long line, and the words you give a new AI: those stay in English. The made-up language calls itself German, so the AI is asked to write in German. */
+/** Everything in the made-up sheet as one long line, the names of other apps, and the words you give a new AI: those stay in English. The made-up language calls itself German, so the AI is asked to write in German. */
 await speak(['de'], ['de'], async () => ({ Home: 'Daheim' }));
-const SHEET = [...Object.values(new DemoSheet().tabs).flat(2), invite('x'), NOTE].join(' ').replace(/\s+/g, ' ');
+const SHEET = [...Object.values(new DemoSheet().tabs).flat(2), invite('x'), NOTE, 'ChatGPT Muse Antigravity'].join(' ').replace(/\s+/g, ' ');
 await speak([], []);
 const MOMENT = 60, SCHIFF = 'Donaudampfschifffahrtsgesellschaft', NOTICE = 'Benachrichtigungseinstellungen';
 /** Opens Soba in a real or a made-up language and goes from page to page. Everything that looks wrong comes back in one list. */
@@ -134,6 +134,7 @@ const PAGES = [['start', () => {}], ['Home', async (p, w) => { await p.tap(w('Ju
   ['the Book window', async (p, w, menu) => { await menu('Bin'); await p.tap(w('Make my Book')); }], ['the Book window, away', (p, w) => p.tap(w('Not now'))],
   ['days without the team', async (p, w, menu) => { await menu('Home'); await p.run(() => { const now = Date.now.bind(Date); Date.now = () => now() + 12.5 * 864e5; return store.refresh(); }); }], ['a card without the team', (p) => p.tap('quiet café')],
   ['invite', async (p, w, menu) => { await menu('The bros'); await p.tap(w('Invite an AI')); }],
+  ...[0, 1, 2, 3, 4, 5].map((i) => [`invite, fold ${i + 1}`, (p) => p.run((n) => { document.querySelectorAll('summary')[n].click(); }, i)]),
   ['closing the made-up data', async (p, w, menu) => { await menu('Custom'); await p.wait(MOMENT); if (await p.run(() => !!document.querySelector('.tabs'))) { await p.tap(w('Back')); await p.wait(MOMENT); } await p.tap(w('Close made-up data')); }],
   ['a long note', async (p, w) => { await p.tap(w('Cancel')); await p.run(() => store.say('A long note from Google. '.repeat(6).trim(), 30)); }]];
 for (const [kind, name] of [['long', 'with long words'], ['signs', 'with signs and no spaces'], ['ko', 'in Korean'], ['ja', 'in Japanese']]) {
