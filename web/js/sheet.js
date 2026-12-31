@@ -151,7 +151,7 @@ export function voices(text, names) {
   const anotherAnswer = (i) => {
     if (i >= lastSign || filled(lines[i + 1])) return false;
     // A list can pair each item with a name, like “• Soup — Pip”.
-    if (/^\s*(?:>\s*)*(?:[•◦▪*+–—-]|[✅⬜👉]\uFE0F?|\d+[.)])\s/u.test(lines[i])) return false;
+    if (/^\s*(?:>\s*)*(?:(?:[•◦▪*+–—✅⬜👉-]\uFE0F?|\d+[.)])\s|\d\uFE0F?\u20E3|[①-⑳🔟・])/u.test(lines[i])) return false;
     let next = i + 2;
     while (next < lastSign && !filled(lines[next])) next++;
     return !alone(lines[next]);
@@ -162,15 +162,9 @@ export function voices(text, names) {
     let words = part.join('\n').trim();
     part = [];
     if (!words) return;
-    // Close only open notes, even across lines. An earlier smiley like :) cannot close a later note.
-    if (suffix.includes(')')) {
-      let open = 0;
-      for (const c of words) {
-        if (c === '(') open++;
-        else if (c === ')' && open) open--;
-      }
-      words += ')'.repeat(Math.min(open, suffix.split(')').length - 1));
-    }
+    // Close only open notes, even across lines. An earlier smiley like :) cannot close a later note. Japanese has wide brackets, and some people mix them.
+    const open = [...words].reduce((n, c) => ('(（'.includes(c) ? n + 1 : ')）'.includes(c) && n ? n - 1 : n), 0);
+    words += [...suffix].filter((c) => ')）'.includes(c)).slice(0, open).join('');
     // “Pick one: …” under a sign still belongs to that helper.
     if (!name && list.length && !words.includes('\n') && words.match(PICK)) list.at(-1).text += `\n\n${words}`;
     else list.push({ name, text: words });
@@ -179,7 +173,7 @@ export function voices(text, names) {
     const m = sign.exec(line), before = line.slice(0, m?.index);
     // An inline sign can also end a paragraph before another signed answer. Keep questions like “Who — Pip?” intact.
     // “I asked — Pip” at that same break can look just like a sign. A sign on its own line is clearer.
-    const signed = m && (i === last || !filled(before) || (anotherAnswer(i) && /^[*_\s)\p{Extended_Pictographic}\p{Emoji_Component}]*$/u.test(m[2])));
+    const signed = m && (i === last || !filled(before) || (anotherAnswer(i) && /^[*_\s)）\p{Extended_Pictographic}\p{Emoji_Component}]*$/u.test(m[2])));
     part.push(signed ? before : line);
     if (signed) close(known.find((n) => n.toLowerCase() === m[1].toLowerCase()) ?? m[1], m[2]);
   }
