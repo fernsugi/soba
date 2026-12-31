@@ -1,0 +1,3 @@
+- You can add photos and files to a request: tap the + next to Send, paste them, or drop them on the box.
+- They're saved in your own Google Drive, in the folder “Soba files”. Your sheet gets their names and links. Soba never shares them.
+- One didn't get saved? Then your words and your files stay in the box, so you can try again.

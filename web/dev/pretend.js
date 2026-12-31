@@ -22,7 +22,7 @@ function ask(title, choices) {
     w.showModal();
   });
 }
-const net = (url, more) => fetch(url.replace('https://sheets.googleapis.com', '/pretend'), more);
+const net = (url, more) => fetch(url.replace(/^https:\/\/(sheets|www)\.googleapis\.com/, '/pretend'), more);
 const stopped = () => Object.assign(new SobaError('You closed Google’s window.'), { cancelled: true });
 
 class PretendGoogle {

@@ -1,5 +1,6 @@
 // A pretend Google Sheets for trying Soba and for the tests. It lives only in this server's memory, with made-up data.
 // It answers like the real one: empty ends are left out, and every kind of “no” has Google's own shape.
+import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { DemoSheet, sample } from '../js/demo.js';
 import { area } from '../js/sheet.js';
@@ -27,23 +28,28 @@ export function pretend() {
     /** What's wrong right now, and only for saving if you like: { kind: 'gone', saving: true } */
     trouble: null,
     calls: [],
+    /** The pretend Drive: { id, name, parents, type, size }. Only what Soba made itself is in here, like with the real light access. */
+    files: [],
     async answer(ask, answer) {
       const url = new URL(ask.url, 'http://localhost');
-      let body = '';
-      for await (const part of ask) body += part;
+      const parts = [];
+      for await (const part of ask) parts.push(part);
+      const body = Buffer.concat(parts).toString('latin1'), text = Buffer.concat(parts).toString();
       const say = (code, words) => answer.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(words));
-      if (url.pathname === '/pretend/trouble') { google.trouble = JSON.parse(body); return say(200, {}); }
-      if (url.pathname === '/pretend/friend') { friend(google.sheets['my-soba'], JSON.parse(body)); return say(200, {}); }
-      if (url.pathname === '/pretend/long') { grow(google.sheets['my-soba'], JSON.parse(body)); return say(200, {}); }
+      if (url.pathname === '/pretend/trouble') { google.trouble = JSON.parse(text); return say(200, {}); }
+      if (url.pathname === '/pretend/friend') { friend(google.sheets['my-soba'], JSON.parse(text)); return say(200, {}); }
+      if (url.pathname === '/pretend/long') { grow(google.sheets['my-soba'], JSON.parse(text)); return say(200, {}); }
+      if (url.pathname === '/pretend/files') return say(200, google.files);
       if (url.pathname === '/pretend/sheet') return say(200, google.sheets[url.searchParams.get('id') ?? 'my-soba'].tabs);
-      if (url.pathname === '/pretend/again') { google.sheets['my-soba'] = soba(); google.trouble = null; google.calls = []; return say(200, {}); }
+      if (url.pathname === '/pretend/again') { google.sheets['my-soba'] = soba(); google.trouble = null; google.calls = []; google.files = []; return say(200, {}); }
 
       const [, id, rest] = /^\/pretend\/v4\/spreadsheets(?:\/([^/:]+)(?:\/values)?(.*))?$/.exec(url.pathname) ?? [];
       const saving = ask.method !== 'GET', { kind, saving: only, ms = 4000 } = google.trouble ?? {};
       const act = () => {
-        if (!id && saving) { google.sheets['new-soba'] = made(JSON.parse(body)); return { code: 200, body: { spreadsheetId: 'new-soba' } }; }
+        if (/^\/pretend\/(upload\/)?drive\//.test(url.pathname)) return keep(google.files, ask, url, body);
+        if (!id && saving) { google.sheets['new-soba'] = made(JSON.parse(text)); return { code: 200, body: { spreadsheetId: 'new-soba' } }; }
         if (!google.sheets[id]) return TROUBLES.gone();
-        return work(google.sheets[id], ask.method, rest, url, body);
+        return work(google.sheets[id], ask.method, rest, url, text);
       };
       google.calls.push(`${ask.method} ${decodeURIComponent(rest ?? '')}`);
       if (!ask.headers.authorization?.startsWith('Bearer pretend-')) { const x = TROUBLES.keyEnded(); return say(x.code, x.body); }
@@ -58,6 +64,19 @@ export function pretend() {
     },
   };
   return google;
+}
+
+/** The few things Soba asks Google Drive for: a number for a new file, its own folder, and saving. */
+function keep(files, ask, url, body) {
+  const utf8 = (x) => Buffer.from(x, 'latin1').toString();
+  if (url.pathname.endsWith('/generateIds')) return { code: 200, body: { ids: [`file-${randomUUID()}`] } };
+  if (ask.method === 'GET') return { code: 200, body: { files: files.filter((f) => f.appProperties?.soba === 'files' && url.searchParams.get('q').includes("appProperties has { key='soba' and value='files' }")).map(({ id }) => ({ id })) } };
+  if (!url.pathname.startsWith('/pretend/upload/')) { const f = { id: 'the-folder', ...JSON.parse(utf8(body)) }; files.push(f); return { code: 200, body: { id: f.id } }; }
+  const cut = `--${/boundary=(.+)$/.exec(ask.headers['content-type'])[1]}`, [, about, file] = body.split(cut), [, words] = about.split('\r\n\r\n'), f = JSON.parse(utf8(words)), start = file.indexOf('\r\n\r\n');
+  if (files.some((x) => x.id === f.id)) return no(409, 'ALREADY_EXISTS', 'A file already exists with the provided ID.');
+  if (!files.some((x) => x.id === f.parents[0])) return TROUBLES.gone();
+  files.push({ ...f, type: /Content-Type: (.+)/.exec(file)[1].trim(), size: file.length - start - 6 });
+  return { code: 200, body: { id: f.id } };
 }
 
 /** A new sheet with the words Google was asked to write. */

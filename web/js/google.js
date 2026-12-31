@@ -8,7 +8,7 @@ export const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
 /** Reads and writes one sheet. `key()` gives Google's key, or throws when it's over. */
 export class GoogleSheets {
-  #base; #key; #net;
+  #base; #key; #net; #folder = '';
   constructor(id, key, net = (...x) => fetch(...x)) { this.#base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}`; this.#key = key; this.#net = net; }
 
   async read(areas) {
@@ -30,7 +30,44 @@ export class GoogleSheets {
     if (sheetId === undefined) return; // Without its number, Google would look in the first tab.
     await this.#send('POST', ':batchUpdate', { requests: [{ findReplace: { range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: col - 1, endColumnIndex: col }, find: words, replacement: '', matchCase: true, matchEntireCell: true } }] });
   }
+  /**
+   * Saves one file in your own Drive, in the folder “Soba files”, and gives its link. Nobody else can open it: Soba never shares anything.
+   * `file.mark` is the number that the file gets in Drive. The answer got lost? Then the next try uses the same number, so you never get it twice.
+   */
+  async saveFile(file) {
+    const ask = (...x) => drive(this.#net, this.#key(), ...x);
+    file.mark ??= (await ask('GET', '/drive/v3/files/generateIds?count=1&space=drive&type=files')).ids?.[0];
+    if (!file.mark) throw notSaved();
+    this.#folder ||= await folder(ask);
+    const cut = `soba-${crypto.randomUUID()}`, about = { id: file.mark, name: file.name, parents: [this.#folder] }, type = /^[\w.+-]+\/[\w.+-]+$/.test(file.type) ? file.type : 'application/octet-stream';
+    const body = new Blob([`--${cut}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(about)}\r\n--${cut}\r\nContent-Type: ${type}\r\n\r\n`, file.data, `\r\n--${cut}--`]);
+    try { await ask('POST', '/upload/drive/v3/files?uploadType=multipart&fields=id', body, `multipart/related; boundary=${cut}`); }
+    catch (e) { if (e.code === 404) this.#folder = ''; if (e.code !== 409) throw e; } // 404: someone deleted the folder, so the next try makes a new one. 409: it's there already, from the try before.
+    return `https://drive.google.com/file/d/${file.mark}/view`;
+  }
   #send(method, path, body) { return send(this.#net, method, this.#base + path, this.#key(), body); }
+}
+
+const notSaved = (code) => Object.assign(new SobaError(say('Your file isn’t saved yet. Please try again.')), { code });
+/** Finds the folder “Soba files”, or makes it. Its hidden mark is only for Soba, so you can give it any name you like. */
+async function folder(ask) {
+  const kind = 'application/vnd.google-apps.folder', q = `mimeType='${kind}' and trashed=false and 'me' in owners and appProperties has { key='soba' and value='files' }`;
+  const { files = [] } = await ask('GET', `/drive/v3/files?${new URLSearchParams({ q, fields: 'files(id)', pageSize: 1 })}`);
+  const { id } = files[0] ?? await ask('POST', '/drive/v3/files?fields=id', JSON.stringify({ name: 'Soba files', mimeType: kind, appProperties: { soba: 'files' } }), 'application/json');
+  if (!id) throw notSaved();
+  return id;
+}
+/** Google Drive has its own kinds of “no”, and none of them is about your sheet. So nothing closes here. */
+async function drive(net, key, method, path, body, type) {
+  let answer, said;
+  try {
+    answer = await net(`https://www.googleapis.com${path}`, { method, headers: { Authorization: `Bearer ${key}`, ...(type && { 'Content-Type': type }) }, body, signal: AbortSignal.timeout(body ? 120000 : 25000), cache: 'no-store', referrerPolicy: 'no-referrer' });
+    said = await answer.json().catch(() => ({}));
+  } catch { throw new SobaError(say('No connection right now. Please try again.')); }
+  if (answer.ok) return said;
+  if (answer.status === 401) throw new SobaError(say('Google wants to know it’s you.'), { keyEnded: true });
+  if ((said.error?.errors ?? []).some((x) => x.reason === 'storageQuotaExceeded')) throw new SobaError(say('Your Google Drive is full. Make some room, then try again.'));
+  throw notSaved(answer.status);
 }
 
 async function send(net, method, url, key, body) {
