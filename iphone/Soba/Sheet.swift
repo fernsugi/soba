@@ -114,7 +114,7 @@ struct Item: Identifiable, Hashable {
     /// ⏳ in front of any line means: not done yet, the team is still on it. Only the newest words count, the ones after the last “— Name”.
     /// Does it also ask you something with “Pick one”, further down? Then it's your turn, unless ⏳ comes first.
     var stillGoing: Bool {
-        guard tab == .out, cells[1].contains("⏳") else { return false }
+        guard tab == .out, cells[1].unicodeScalars.contains("⏳") else { return false }
         let lines = cells[1].split(whereSeparator: \.isNewline).map { String($0).trimmed }.filter(\.filled)
         let start = lines.dropLast().lastIndex(where: Self.signs).map { $0 + 1 } ?? 0
         let newest = lines[start...]
@@ -122,7 +122,7 @@ struct Item: Identifiable, Hashable {
     }
     /// A line like “— Mochi”, and one that starts with ⏳. Both may be **bold** or in a title.
     private static func signs(_ l: String) -> Bool { l.count < 25 && l.range(of: "^[*_]*— ", options: .regularExpression) != nil }
-    private static func busy(_ l: String) -> Bool { l.range(of: "^(?:#+ )?[*_]*⏳", options: .regularExpression) != nil }
+    private static func busy(_ l: String) -> Bool { l.bareEmoji.range(of: "^(?:#+ )?[*_]*⏳", options: .regularExpression) != nil }
     /// The words after the last “— Name” but one. A “Pick one” line belongs to the bro above it.
     private var newestPart: String {
         let lines = cells[1].split(whereSeparator: \.isNewline).map { String($0).trimmed }.filter { $0.filled && $0.range(of: Self.pick, options: [.regularExpression, .caseInsensitive]) == nil }
@@ -160,7 +160,7 @@ extension Item {
     private var lastPick: (line: Substring, over: Bool)? {
         let lines = asked.split(whereSeparator: \.isNewline)
         guard let i = lines.lastIndex(where: { $0.range(of: Self.pick, options: [.regularExpression, .caseInsensitive]) != nil }) else { return nil }
-        return (lines[i], lines[(i + 1)...].contains { String($0).trimmed.range(of: "^[*_]*[⏳✅]", options: .regularExpression) != nil })
+        return (lines[i], lines[(i + 1)...].contains { String($0).trimmed.bareEmoji.range(of: "^[*_]*[⏳✅]", options: .regularExpression) != nil })
     }
     /// A line with ⏳ or ✅ below it means a bro took your answer already, so that question is over.
     private var pickLine: Substring? { lastPick.flatMap { $0.over ? nil : $0.line } }
@@ -246,8 +246,6 @@ extension String {
                   let name = Range(m.range(at: 1), in: line), let tail = Range(m.range(at: 2), in: line) else { return nil }
             return (String(line[..<all.lowerBound]), String(line[name]), String(line[tail]))
         }
-        /// Some keyboards put a hidden letter after ✅ or ❤, and the iPhone's search doesn't always step over it. So it goes first.
-        func plain(_ s: String) -> String { String(s.unicodeScalars.filter { $0 != "\u{FE0F}" }) }
         /// A sign on a line of its own.
         func alone(_ i: Int) -> Bool { signs[i].map { !$0.before.filled } ?? false }
         let lastSign = lines.indices.last { $0 == last ? signs[$0] != nil : alone($0) } ?? -1
@@ -255,7 +253,7 @@ extension String {
         func anotherAnswer(_ i: Int) -> Bool {
             if i >= lastSign || lines[i + 1].filled { return false }
             // A list can pair each item with a name, like “• Soup — Pip”.
-            if plain(lines[i]).range(of: #"^\s*(?:>\s*)*(?:[•◦▪*+–—✅⬜👉-]|\d+[.)])\s"#, options: .regularExpression) != nil { return false }
+            if lines[i].bareEmoji.range(of: #"^\s*(?:>\s*)*(?:[•◦▪*+–—✅⬜👉-]|\d+[.)])\s"#, options: .regularExpression) != nil { return false }
             var next = i + 2
             while next < lastSign, !lines[next].filled { next += 1 }
             return !alone(next)
@@ -276,7 +274,7 @@ extension String {
         for (i, line) in lines.enumerated() {
             // A sign has its own line, or it follows the last words. It may also end a paragraph before another signed answer, but “Who — Pip?” stays a question.
             // The browser has the same rules, voices in web/js/sheet.js. “I asked — Pip” at the end of a paragraph can still look like a sign.
-            if let s = signs[i], i == last || alone(i) || (anotherAnswer(i) && plain(s.tail).range(of: #"^[*_\s)\p{Extended_Pictographic}\p{Emoji_Component}]*$"#, options: .regularExpression) != nil) {
+            if let s = signs[i], i == last || alone(i) || (anotherAnswer(i) && s.tail.bareEmoji.range(of: #"^[*_\s)\p{Extended_Pictographic}\p{Emoji_Component}]*$"#, options: .regularExpression) != nil) {
                 part.append(s.before)
                 close(known.first { $0.caseInsensitiveCompare(s.name) == .orderedSame }, tail: s.tail)
             } else { part.append(line) }
@@ -436,6 +434,8 @@ struct Snapshot: Equatable {
 extension String {
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
     var filled: Bool { !trimmed.isEmpty }
+    /// Some keyboards put a hidden letter after an emoji. It looks the same, but the iPhone compares whole letters, so a search for “⏳” would miss it.
+    var bareEmoji: String { String(unicodeScalars.filter { $0 != "\u{FE0F}" }) }
     /// Wide letters, like “ｓｏｂａ” from a Japanese keyboard, find the same words.
     func has(_ words: String) -> Bool {
         func find(_ words: String, in all: String) -> Bool { all.range(of: words, options: [.caseInsensitive, .widthInsensitive], locale: .current) != nil }

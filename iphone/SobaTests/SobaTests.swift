@@ -715,6 +715,19 @@ final class SobaTests: XCTestCase {
         XCTAssertTrue(out("It's ready!\n— Yuzu\n\n⏳ One more fix.\n— Mochi").stillGoing)
         let asks = out("Two ways.\n⏳ Not built yet.\nPick one: small / big"); XCTAssertEqual(asks.quick, ["small", "big"], "a question stays yours")
     }
+    /// Some keyboards put a hidden letter after an emoji. “⏳” with it looks the same, and it has to mean the same.
+    func testAHiddenLetterAfterAnEmojiChangesNothing() {
+        func out(_ answer: String) -> Item { Item(tab: .out, col: 3, cells: ["Hi", answer, ""]) }
+        for more in ["", "\u{FE0F}"] {
+            let wait = "⏳" + more, done = "✅" + more
+            for t in ["\(wait) Cooking.", "**\(wait) Cooking.**", "## \(wait) Cooking.", "Soon!\n\(wait) Cooking.\n— Yuzu"] {
+                XCTAssertTrue(out(t).stillGoing, t); XCTAssertFalse(out(t).needsYou, t)
+            }
+            XCTAssertTrue(out("Tap the \(wait) to wait.").needsYou, "only in front of a line")
+            XCTAssertEqual(out("Tea?\nPick one: yes / no\n— Yuzu").quick, ["yes", "no"])
+            for t in ["\(wait) I make some.", "\(done) Here it is."] { XCTAssertEqual(out("Tea?\nPick one: yes / no\n— Yuzu\n\n\(t)").quick, [], t) }
+        }
+    }
     /// Two bros in one answer, and the first one signs at the end of a line. The browser has the same examples in web/tests/sheet.test.js.
     func testASignAtTheEndOfALineStaysWithItsAnswer() {
         func v(_ t: String) -> [Voice] { t.voices(["Pip", "Momo"]) }
