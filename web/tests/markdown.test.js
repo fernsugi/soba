@@ -92,7 +92,7 @@ test('Markdown in Hall, Tasks, Book, Custom and Bin', { skip }, async () => {
   assert.match((await made(p, '.hall article:nth-of-type(2)')).strong[0], /^the best part of it all.*…$/, 'the short start ends the bold words, too');
   await p.tap('Tasks', '.tabs'); assert.deepEqual(await texts(p, '.row .title'), ['Build the demo app']);
   await p.tap('Build the demo app'); await p.sees('The plan'); assert.doesNotMatch(await p.run(() => document.querySelector('.read').innerText), SIGNS);
-  await p.tap('More', '.tabs'); await p.tap('Custom'); await p.sees('Rules:'); assert.equal(await p.run(() => document.querySelector('.wish h2').innerText), 'Rules:\n• Short answers');
+  await p.tap('More', '.tabs'); await p.tap('Custom'); await p.sees('Rules:'); assert.equal(await p.run(() => [...document.querySelectorAll('.wish h2')].at(-1).innerText), 'Rules:\n• Short answers');
   await p.tap('Back'); await p.tap('The bros'); await p.sees('Reading list.txt'); await p.tap('Back');
   await p.tap('Book'); await p.sees('The noodle party'); assert.deepEqual((await texts(p, '.lines'))[0], 'The noodle party Decided');
   await p.tap('The noodle party'); await p.sees('You picked Jan 9.'); await p.tap('Back'); await p.tap('Back');
