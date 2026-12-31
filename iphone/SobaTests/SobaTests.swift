@@ -247,6 +247,12 @@ final class SobaTests: XCTestCase {
         note = await look(); XCTAssertNil(note, "one note is enough")
         await back(); await store.answer(try card(), "Red bowl, please"); await store.answer(try card(), "Red bowl"); try await copy(it, "Red bowl, please"); await clear()
         note = await look(); XCTAssertTrue(note?.contains("Your reply: Red bowl") == true, "your new words are inside the old ones, but the bro never saw them")
+        store.lookTime = 120; await back(); await store.answer(try card(), "Red bowl, please"); await store.answer(try card(), "Red bowl"); try await copy(it, "Red bowl, please (they like it warm)"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Red bowl") == true, "the same, and a bro added a note")
+        await back(); await store.answer(try card(), "Red bowl, please"); await store.answer(try card(), "Red bowl"); try await add("\(it.cells[0]) → Red bowl, please"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Red bowl") == true, "the same, and a bro saved it in another way"); store.lookTime = 0
+        await back(); await store.answer(try card(), "Both"); try await copy(it, "Both (and yes in our chat)"); await clear()
+        note = await look(); XCTAssertNil(note, "a bro added a note behind your words")
 
         await back(); await store.answer(try card(), "Green bowl"); try await copy(it, "Green bowl"); await clear()
         note = await look(); XCTAssertNil(note, "your words are in the copy")

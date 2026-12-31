@@ -228,13 +228,13 @@ import SwiftUI
         // It went to Bin. Is your reply in its copy? If not, a bro tidied a moment too fast and never saw it.
         func name(_ i: Item) -> [String] { i.cells.prefix(i.tab == .draft ? 2 : 1).map(Self.flat) }
         let new = bin(), copies = new.compactMap(\.item).filter { $0.tab == item.tab && name($0) == name(item) }
-        // “Red bowl” is inside “Red bowl, please”, too. So what the box said before never counts as your new words.
-        func earlier(_ i: Item) -> Bool { Self.flat(i.said) != mine && s.before.contains(Self.flat(i.said)) }
-        if copies.contains(where: { !earlier($0) && Self.flat($0.said).contains(mine) }) { return .settled }
-        if new.contains(where: { b in b.item == nil && ([mine] + name(item)).allSatisfy(Self.flat(b.text).contains) }) { return .settled }
+        // Bros sometimes add a note behind your words. But “Red bowl” is inside “Red bowl, please”, too, so your own longer words from before don't count.
+        let longer = s.before.filter { $0 != mine && $0.contains(mine) }
+        func has(_ text: String) -> Bool { longer.reduce(Self.flat(text)) { $0.replacingOccurrences(of: $1, with: " ") }.contains(mine) }
+        if copies.contains(where: { has($0.said) }) || new.contains(where: { b in b.item == nil && has(b.text) && name(item).allSatisfy(Self.flat(b.text).contains) }) { return .settled }
         // After two minutes you may have changed it somewhere else, or Bin was tidied. So then only one thing is sure enough for a note:
         // every copy is the very card you replied to, with what the box said before. Is there a new answer in it? Then a bro had read your words.
-        return soon || (!copies.isEmpty && copies.allSatisfy { earlier($0) && Self.same($0, item) }) ? .lost : .settled
+        return soon || (!copies.isEmpty && copies.allSatisfy { Self.same($0, item) && s.before.contains(Self.flat($0.said)) }) ? .lost : .settled
     }
     /// Are your words gone? Then you get a note with them. Only a reading that began after you sent them counts.
     private func lookForSent(in fresh: Snapshot, from reading: Int) {
