@@ -715,6 +715,44 @@ final class SobaTests: XCTestCase {
         XCTAssertTrue(out("It's ready!\n— Yuzu\n\n⏳ One more fix.\n— Mochi").stillGoing)
         let asks = out("Two ways.\n⏳ Not built yet.\nPick one: small / big"); XCTAssertEqual(asks.quick, ["small", "big"], "a question stays yours")
     }
+    /// Two bros in one answer, and the first one signs at the end of a line. The browser has the same examples in web/tests/sheet.test.js.
+    func testASignAtTheEndOfALineStaysWithItsAnswer() {
+        func v(_ t: String) -> [Voice] { t.voices(["Pip", "Momo"]) }
+        func pip(_ t: String) -> Voice { Voice(name: "Pip", text: t) }
+        func momo(_ t: String) -> Voice { Voice(name: "Momo", text: t) }
+        XCTAssertEqual(v("Sheet: yes. (Note: see you soon — Pip)\n\nSheet: yes.\n— Momo"), [pip("Sheet: yes. (Note: see you soon)"), momo("Sheet: yes.")])
+        XCTAssertEqual(v("Sheet: yes. (Note: see you soon)\n— Pip\n\nSheet: yes.\n— Momo"), [pip("Sheet: yes. (Note: see you soon)"), momo("Sheet: yes.")])
+        XCTAssertEqual(v("Yes. (Note:\nSee you soon — Pip)\n\nYes.\n— Momo\n\nPick one: a / b"), [pip("Yes. (Note:\nSee you soon)"), momo("Yes.\n\nPick one: a / b")])
+        XCTAssertEqual(v("Yes — Pip 🍜\r\n\r\nSheet: yes.\r\n— Momo"), [pip("Yes"), momo("Sheet: yes.")])
+        XCTAssertEqual(v("One.\n\nTwo.\nThree. — **pip**\n  \nFour.\nFive. – Momo"), [pip("One.\n\nTwo.\nThree."), momo("Four.\nFive.")])
+        for heart in ["❤️", "❤", "👨‍🍳", "👍🏽"] { XCTAssertEqual(v("Yes — Pip \(heart)\n\nMore.\n— Momo"), [pip("Yes"), momo("More.")], heart) }
+        // A name in the middle is still part of the words.
+        XCTAssertEqual(v("I asked — Pip\n\n— Momo"), [momo("I asked — Pip")])
+        XCTAssertEqual(v("I asked — Pip\n\nAnd then?"), [Voice(text: "I asked — Pip\n\nAnd then?")])
+        for t in ["I asked — Pip said yes.", "I asked — Pip\nsaid yes.", "Who was it — Pip?", "Thanks — Somebody"] {
+            XCTAssertEqual(v(t + "\n\nHere is the rest.\n— Momo"), [momo(t + "\n\nHere is the rest.")], t)
+        }
+        // A list keeps its names.
+        for gap in ["\n", "\n\n"] {
+            let list = "• Soup — Pip\n\n• Tea — Momo" + gap + "All good."
+            XCTAssertEqual(v(list + "\n— Momo"), [momo(list)])
+        }
+        for start in ["- ", "* ", "+ ", "– ", "— ", "1. ", "12) ", "  - [x] ", "> * "] {
+            let list = "Menu:\n" + start + "Soup — **Pip**\n\nAll good."
+            XCTAssertEqual(v(list + "\n— Momo\n\nAnother idea.\n— Pip"), [momo(list), pip("Another idea.")], start)
+        }
+        for start in ["✅", "⬜", "👉"] { for more in ["", "\u{FE0F}"] {
+            let list = start + more + " Soup — Pip\n\nOk"
+            XCTAssertEqual(v(list + "\n— Momo"), [momo(list)], start)
+        } }
+        XCTAssertEqual(v("🍜 Soup — Pip\n\nOk\n— Momo"), [pip("🍜 Soup"), momo("Ok")], "another emoji is no list")
+        // A smiley doesn't close the bracket of a note.
+        for (line, words) in [("Fine :) (see — Pip)", "Fine :) (see)"), ("Fine (see (details) — Pip)", "Fine (see (details))"),
+                              ("Fine :) (see (details — Pip))", "Fine :) (see (details))"), ("Fine (done) — Pip)", "Fine (done)")] {
+            XCTAssertEqual(v(line), [pip(words)], line)
+            XCTAssertEqual(v(line + "\n\nAll good.\n— Momo"), [pip(words), momo("All good.")], line)
+        }
+    }
     /// The last line “— Name” says who wrote it. Only a bro's name counts.
     func testSignsSayWhoWroteIt() {
         let bros = ["Mochi", "Tofu", "Pipi", "Sen"]

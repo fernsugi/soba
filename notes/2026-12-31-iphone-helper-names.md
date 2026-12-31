@@ -1,0 +1,1 @@
+- iPhone: when two helpers answer on one card, and the first one signs at the end of a line, each answer keeps the right name. The browser does the same.
