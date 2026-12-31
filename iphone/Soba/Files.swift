@@ -6,7 +6,8 @@ import UniformTypeIdentifiers
 struct Attached: Identifiable {
     let id = UUID()
     var name: String
-    var bytes: Int
+    /// Nil when the phone can’t tell. Then it doesn’t go on the shelf, because it could be too big.
+    var bytes: Int?
     /// A small copy to look at. Not a picture? Then you see the name and the size.
     var small: UIImage?
 }
@@ -19,7 +20,8 @@ struct Shelf {
     /// Puts one on the shelf. Can't it? Then you get a short note that says why.
     mutating func add(_ file: Attached) -> String? {
         if files.count >= Self.most { return say("Five at a time, please.") }
-        if file.bytes > Self.biggest { return say("\(file.name) is too big. 10 MB is the most.") }
+        guard let bytes = file.bytes else { return say("Soba can’t open \(file.name).") }
+        if bytes > Self.biggest { return say("\(file.name) is too big. 10 MB is the most.") }
         files.append(file)
         return nil
     }
@@ -45,7 +47,7 @@ struct ShelfRow: View {
                         } else {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(file.name).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
-                                Text(Int64(file.bytes), format: .byteCount(style: .file)).foregroundStyle(Theme.soft)
+                                Text(Int64(file.bytes ?? 0), format: .byteCount(style: .file)).foregroundStyle(Theme.soft)
                             }
                             .font(.subheadline).padding(.leading, 14).padding(.trailing, 34).frame(maxWidth: 200, minHeight: 72)
                             .background(Theme.card, in: .rect(cornerRadius: 16)).accessibilityElement(children: .combine)
@@ -108,9 +110,9 @@ struct PlusButton: View {
         let allowed = url.startAccessingSecurityScopedResource()
         defer { if allowed { url.stopAccessingSecurityScopedResource() } }
         let about = try? url.resourceValues(forKeys: [.fileSizeKey, .contentTypeKey])
-        let bytes = about?.fileSize ?? 0
+        let bytes = about?.fileSize
         var small: UIImage?
-        if about?.contentType?.conforms(to: .image) == true, bytes <= Shelf.biggest, let data = try? Data(contentsOf: url) { small = await Shelf.small(data) }
+        if about?.contentType?.conforms(to: .image) == true, let bytes, bytes <= Shelf.biggest, let data = try? Data(contentsOf: url) { small = await Shelf.small(data) }
         put(Attached(name: url.lastPathComponent, bytes: bytes, small: small))
     }
     private func paste() {

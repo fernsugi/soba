@@ -1400,7 +1400,7 @@ final class WordTests: XCTestCase {
     func testTheShelfHoldsFiveFilesAndWritesTheirNames() {
         var shelf = Shelf()
         XCTAssertEqual(shelf.with(" Which one? "), "Which one?")
-        XCTAssertNotNil(shelf.add(Attached(name: "film.mov", bytes: Shelf.biggest + 1))); XCTAssertTrue(shelf.files.isEmpty, "too big")
+        XCTAssertNotNil(shelf.add(Attached(name: "film.mov", bytes: Shelf.biggest + 1))); XCTAssertNotNil(shelf.add(Attached(name: "what.bin", bytes: nil))); XCTAssertTrue(shelf.files.isEmpty, "too big, or nobody knows")
         for n in 1...5 { XCTAssertNil(shelf.add(Attached(name: "\(n).jpg", bytes: Shelf.biggest))) }
         XCTAssertNotNil(shelf.add(Attached(name: "6.jpg", bytes: 1))); XCTAssertEqual(shelf.files.count, 5)
         shelf.files.removeAll { $0.name != "1.jpg" && $0.name != "3.jpg" }

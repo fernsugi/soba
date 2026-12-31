@@ -459,7 +459,7 @@ struct TalkBar: View {
                     .accessibilityLabel(hint)
                 if files { PlusButton(shelf: $shelf) }
                 Button {
-                    let words = shelf.files.isEmpty ? text : shelf.with(text), seen = made ?? version
+                    let typed = text, files = shelf.files, words = files.isEmpty ? typed : shelf.with(typed), seen = made ?? version
                     shelf.files = []
                     if editing == nil { text = start } // While you change old words, the box simply closes.
                     sent = true
@@ -468,13 +468,14 @@ struct TalkBar: View {
                         // Not saved? Then your words come back.
                         let saved = await send(words)
                         sent = false
+                        if !saved { shelf.files = Array((files + shelf.files).prefix(Shelf.most)) } // Nobody has to pick them again.
                         guard (store.words[key] ?? "").isEmpty || store.words[key] == start else { // Already typing the next one.
-                            if !saved { store.giveBack(words) }
+                            if !saved { store.giveBack(typed) }
                             return
                         }
                         if saved { store.words[key] = nil; store.versions[key] = nil; return }
-                        store.putBack(words, key, seen)
-                        if store.words[key] != nil { made = seen; text = words }
+                        store.putBack(typed, key, seen)
+                        if store.words[key] != nil { made = seen; text = typed }
                     }
                 } label: {
                     Image(systemName: editing == nil ? "arrow.up" : "checkmark").font(.title3.bold()).dynamicTypeSize(...DynamicTypeSize.xLarge)
