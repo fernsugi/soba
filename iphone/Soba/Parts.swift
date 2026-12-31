@@ -135,7 +135,7 @@ struct SearchBox: View {
     var body: some View {
         HStack {
             Image(systemName: "magnifyingglass").dynamicTypeSize(...DynamicTypeSize.accessibility1).foregroundStyle(Theme.soft).accessibilityHidden(true)
-            TextField("Search", text: $find).autocorrectionDisabled().focused($on).submitLabel(.search)
+            TextField("Search", text: $find, prompt: Text("Search").foregroundStyle(Theme.soft)).autocorrectionDisabled().focused($on).submitLabel(.search)
             if !find.isEmpty { Button("Clear", systemImage: "xmark.circle.fill") { find = "" }.labelStyle(.iconOnly).foregroundStyle(Theme.soft).frame(minWidth: 44, minHeight: 44) }
         }
         .padding(.leading, 16).padding(.trailing, 4).frame(minHeight: 48).background(Theme.card, in: .capsule)
@@ -447,7 +447,7 @@ struct TalkBar: View {
                 }.padding(.horizontal, 6)
             }
             HStack(alignment: .bottom, spacing: 8) {
-                TextField(hint, text: $text, axis: .vertical)
+                TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(Theme.soft), axis: .vertical) // Apple’s own hint is too pale to read.
                     .lineLimit(1...7).focused($on)
                     .padding(.horizontal, 18).padding(.vertical, 13)
                     .background(Theme.card, in: .rect(cornerRadius: 25))

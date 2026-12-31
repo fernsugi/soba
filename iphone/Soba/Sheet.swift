@@ -458,6 +458,8 @@ extension Array where Element == [String] {
 struct Soba {
     static let priorities = ["High", "Medium", "Low"]
     static let statuses = ["To do", "In progress", "Waiting", "Stuck", "Done"]
+    /// What a menu shows. What stands in the sheet now is always there too, also when it's empty or another word, so it can have its checkmark.
+    static func choices(_ list: [String], _ now: String) -> [String] { list.contains(now) ? list : list + [now] }
     static let firstCol = 3
     /// What “Make my Book” writes in Out for you. Nobody clears Bin for it.
     static let bookWish = "Please make my Book 📖 Write the good parts of Hall and Bin in it."

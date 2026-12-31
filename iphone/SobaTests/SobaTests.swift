@@ -649,6 +649,12 @@ final class SobaTests: XCTestCase {
         XCTAssertEqual(quick("はい／いいえ／あとで"), ["はい", "いいえ", "あとで"], "the wide slash")
         XCTAssertEqual(quick("「はい」 / 「いいえ」"), ["はい", "いいえ"])
     }
+    func testTheMenuShowsWhatIsThereNow() {
+        XCTAssertEqual(Soba.choices(Soba.statuses, "Waiting"), Soba.statuses)
+        XCTAssertEqual(Soba.choices(Soba.statuses, ""), Soba.statuses + [""], "“Not set”, with its checkmark")
+        XCTAssertEqual(Soba.choices(Soba.statuses, "On hold"), Soba.statuses + ["On hold"], "a word that a bro made up")
+        XCTAssertEqual(Soba.choices(Soba.priorities + [""], ""), Soba.priorities + [""], "never two times")
+    }
     func testOneTapReplies() {
         func quick(_ how: String) -> [String] { Item(tab: .inbox, col: 3, cells: ["Help?", "", how, ""]).quick }
         XCTAssertEqual(quick("Write 1, 2 or 3 in the gold box. Something else? Write “more ideas”. Not now? Write “stop”."), ["1", "2", "3", "more ideas"])
