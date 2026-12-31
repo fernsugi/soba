@@ -1,0 +1,1 @@
+- iPhone: a ⏳ with a hidden letter from some keyboards means “still on it”, too. Before, such an answer looked finished.

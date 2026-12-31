@@ -92,7 +92,7 @@ test('Markdown in Hall, Tasks, Book, Custom and Bin', { skip }, async () => {
   assert.match((await made(p, '.hall article:nth-of-type(2)')).strong[0], /^the best part of it all.*…$/, 'the short start ends the bold words, too');
   await p.tap('Tasks', '.tabs'); assert.deepEqual(await texts(p, '.row .title'), ['Build the demo app']);
   await p.tap('Build the demo app'); await p.sees('The plan'); assert.doesNotMatch(await p.run(() => document.querySelector('.read').innerText), SIGNS);
-  await p.tap('More', '.tabs'); await p.tap('Custom'); await p.sees('Rules:'); assert.equal(await p.run(() => document.querySelector('.wish h2').innerText), 'Rules:\n• Short answers');
+  await p.tap('More', '.tabs'); await p.tap('Custom'); await p.sees('Rules:'); assert.equal(await p.run(() => [...document.querySelectorAll('.wish h2')].at(-1).innerText), 'Rules:\n• Short answers');
   await p.tap('Back'); await p.tap('The bros'); await p.sees('Reading list.txt'); await p.tap('Back');
   await p.tap('Book'); await p.sees('The noodle party'); assert.deepEqual((await texts(p, '.lines'))[0], 'The noodle party Decided');
   await p.tap('The noodle party'); await p.sees('You picked Jan 9.'); await p.tap('Back'); await p.tap('Back');
@@ -105,7 +105,7 @@ test('Markdown on a small phone with big letters: nothing sticks out', { skip },
   const wide = `# ${'Verylongword'.repeat(6)}\n\`${'code'.repeat(30)}\`\n**${'bold'.repeat(30)}**\n[${'name'.repeat(20)}](https://${'long.'.repeat(12)}example/x)\n| ${'a'.repeat(40)} | ${'b'.repeat(40)} |\n|---|---|\n| 1 | 2 |`;
   const p = await withWords([['In', 4, 3, wide]], { width: 320, height: 568 });
   await p.run(() => { document.documentElement.style.fontSize = '30px'; });
-  for (const step of [null, 'Which cover']) {
+  for (const step of [null, 'Which bowls']) {
     if (step) { await p.tap(step); await p.sees('Verylongword'); }
     assert.deepEqual(await p.run(() => [...document.querySelectorAll('.words *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth); }).map((e) => e.innerText.slice(0, 20))), []);
     assert.ok(await p.run(() => { const s = document.querySelector('.scroll'); return s.scrollWidth <= s.clientWidth; }));

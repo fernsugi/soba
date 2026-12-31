@@ -13,7 +13,7 @@ const outside = () => {
   }
   return out;
 };
-const PHONE = [[], ['Hall', '.tabs'], ['Tasks', '.tabs'], ['Build the demo app'], ['More', '.tabs'], ['The bros'], ['Invite an AI'], ['Back'], ['Back'], ['Bin'], ['Which evening'], ['Back'], ['Back'], ['Book'], ['The noodle party'], ['Back'], ['Back'], ['Custom'], ['Home', '.tabs'], ['lunch ideas'], ['Back'], ['Which cover']];
+const PHONE = [[], ['Hall', '.tabs'], ['Tasks', '.tabs'], ['Build the demo app'], ['More', '.tabs'], ['The bros'], ['Invite an AI'], ['Back'], ['Back'], ['Bin'], ['Which evening'], ['Back'], ['Back'], ['Book'], ['The noodle party'], ['Back'], ['Back'], ['Custom'], ['Home', '.tabs'], ['lunch ideas'], ['Back'], ['Which bowls']];
 const DESK = [[], ['Hall', '.side'], ['Tasks', '.side'], ['Build the demo app'], ['The bros', '.side'], ['Invite an AI'], ['Bin', '.side'], ['Which evening'], ['Book', '.side'], ['The noodle party'], ['Custom', '.side'], ['How Soba works', '.side'], ['Home', '.side'], ['You: Give me two easy']];
 const SIZES = [[320, 568, 17, PHONE], [375, 812, 40, PHONE], [375, 667, 53, PHONE], [844, 390, 17, PHONE], [720, 500, 16, DESK], [860, 760, 16, DESK], [1080, 620, 16, DESK], [1440, 900, 20, DESK]];
 test('nothing sticks out', { skip, concurrency: 3 }, async (all) => {

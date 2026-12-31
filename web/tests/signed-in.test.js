@@ -41,7 +41,7 @@ test('reply to an item, then change the reply', { skip }, async () => {
   await p.tap('Write a reply'); await p.sees('Why');
   assert.equal(await focused(p), 'TEXTAREA', 'the box is ready to type');
   await p.type('Green, please'); await p.tap('Send'); await p.sees('2 things for you'); await p.sees('Reply saved');
-  await p.tap('Which cover'); await p.sees('You replied'); await p.wait(650); assert.match(await p.run(() => document.querySelector('.you').innerText), /^You\s+Green, please\s+Edit$/); await p.tap('Edit');
+  await p.tap('Which bowls'); await p.sees('You replied'); await p.wait(650); assert.match(await p.run(() => document.querySelector('.you').innerText), /^You\s+Green, please\s+Edit$/); await p.tap('Edit');
   assert.equal(await typed(p), 'Green, please');
   await p.type(' 💚'); await p.tap('Save'); await p.sees('Reply changed');
   assert.equal((await sheet()).In[5][2], 'Green, please 💚');
@@ -49,15 +49,17 @@ test('reply to an item, then change the reply', { skip }, async () => {
   assert.equal((await sheet()).In[5][2], 'Green, please 💚');
   assert.deepEqual(p.errors, []);
 });
-test('Custom shows your wishes, newest first, and nothing there can be changed', { skip }, async () => {
+test('Custom shows your wishes in the order of the sheet, and nothing there can be changed', { skip }, async () => {
   const p = await signedIn();
   await p.tap('More', '.tabs'); await p.tap('Custom'); await p.sees('Call me Captain');
-  assert.deepEqual(await texts(p, '.wish h2'), ['Short answers, please', 'Call me Captain ⚓️']);
+  assert.deepEqual(await texts(p, '.wish h2'), ['Call me Captain ⚓️', 'Short answers, please']);
   const cards = await p.run(() => [...document.querySelectorAll('.card.wish')].map((e) => [e.querySelector('.topping').innerHTML, e.getBoundingClientRect().top, e.getBoundingClientRect().bottom]));
   assert.equal(cards.length, 2); assert.notEqual(cards[0][0], cards[1][0], 'every wish has its own topping'); assert.ok(cards[1][1] - cards[0][2] >= 8, 'and its own card, with space in between');
   assert.equal(await p.run(() => document.querySelectorAll('.wish .time').length), 0); // No time: a wish counts today, too.
   assert.equal(await p.run(() => document.querySelectorAll('.scroll button, .scroll input, .scroll textarea').length), 0);
-  for (const row of [2, 3]) await tell('friend', { tab: 'Custom', row, col: 2, value: '' });
+  await tell('friend', { tab: 'Custom', row: 5, col: 2, value: 'More tea' }); await p.run(() => store.refresh()); await p.sees('More tea'); // Row 4 stays empty.
+  assert.deepEqual(await texts(p, '.wish h2'), ['Call me Captain ⚓️', 'Short answers, please', 'More tea'], 'a new wish comes last, and an empty row is no card');
+  for (const row of [2, 3, 5]) await tell('friend', { tab: 'Custom', row, col: 2, value: '' });
   await p.run(() => store.refresh()); await p.sees('Plain noodles so far!');
   assert.deepEqual(p.errors, []);
 });

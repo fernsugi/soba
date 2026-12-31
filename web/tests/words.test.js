@@ -107,7 +107,7 @@ const SIZES = [[320, 568, 17, true], [375, 812, 17, true], [375, 812, 34, true],
 const NOTE = 'A long note from Google. '.repeat(6).trim();
 /** Everything in the made-up sheet as one long line, the names of other apps, and the words you give a new AI: those stay in English. The made-up language calls itself German, so the AI is asked to write in German. */
 await speak(['de'], ['de'], async () => ({ Home: 'Daheim' }));
-const SHEET = [...Object.values(new DemoSheet().tabs).flat(2), invite('x'), NOTE, 'ChatGPT Muse Antigravity'].join(' ').replace(/\s+/g, ' ');
+const SHEET = [...Object.values(new DemoSheet().tabs).flat(2), invite('x'), NOTE, 'Claude Code ChatGPT Muse Antigravity'].join(' ').replace(/\s+/g, ' ');
 await speak([], []);
 const MOMENT = 60, SCHIFF = 'Donaudampfschifffahrtsgesellschaft', NOTICE = 'Benachrichtigungseinstellungen';
 /** Opens Soba in a real or a made-up language and goes from page to page. Everything that looks wrong comes back in one list. */
@@ -286,14 +286,14 @@ test('More switches language in place and remembers it on this browser', { skip 
 test('on a computer the button sits on the left. A card you read keeps its own words, and the boxes to type in follow', { skip }, async () => {
   const p = await browser.page({ width: 1280, height: 860, scale: 1, phone: false });
   try {
-    await p.go(address + '/'); await p.tap('Just look around'); await p.wait(700); await p.tap('Which cover');
+    await p.go(address + '/'); await p.tap('Just look around'); await p.wait(700); await p.tap('Which bowls');
     const boxes = () => p.run(() => [...document.querySelectorAll('textarea, .search input')].map((e) => [e.placeholder, e.ariaLabel]));
     const switchTo = async (code, mine) => {
       await p.run((v) => { const el = document.querySelector('.side .language select'); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, code);
       await p.until((w) => document.querySelector('.side').innerText.includes(w), mine('Tasks'));
     };
     const cards = () => p.run(() => [...document.querySelectorAll('main .big, main .words')].map((e) => e.innerText).join('\n')), before = await cards();
-    assert.match(before, /The upload needs one picture/);
+    assert.match(before, /Some friends come over on Friday/);
     await p.run(() => { const el = document.querySelectorAll('textarea')[1]; el.focus(); }); await p.type('Half a reply');
     for (const code of ['ko', 'ja', 'en']) {
       const mine = (words) => LISTS[code]?.[words] ?? words;

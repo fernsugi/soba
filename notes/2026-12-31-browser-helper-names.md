@@ -1,0 +1,1 @@
+- In the browser, when two helpers answer in one card and the first helper puts its name at the end of a line, Soba keeps each helper’s words under the right name.

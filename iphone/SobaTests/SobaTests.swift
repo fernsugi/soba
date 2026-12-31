@@ -219,6 +219,117 @@ final class SobaTests: XCTestCase {
         await back(); await store.refresh(); await store.answer(it, "Gold bowl")
         await sheet.set("In", 6, 3, ""); await store.refresh(); await tidy(); await store.refresh(); XCTAssertNil(store.notice)
     }
+    /// The same, but your phone was asleep and looks much later. The browser has the same examples in web/tests/store.test.js.
+    @MainActor func testAReplyStillCountsWhenThePhoneWasAsleep() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        store.lookTime = 0 // As if the two minutes were always over.
+        await store.open(sheet)
+        let it = try XCTUnwrap(store.data?[.inbox].first)
+        func card() throws -> Item { try XCTUnwrap(store.data?[.inbox].first { $0.col == 3 }) }
+        func back() async { for (i, c) in it.cells.enumerated() { await sheet.set("In", 3 + i, 3, c) }; await store.refresh() }
+        func clear() async { for r in 3...6 { await sheet.set("In", r, 3, "") } }
+        var minute = 0.0 // Every copy comes one minute later.
+        func add(_ text: String, days: Double = 0) async throws { minute += 60; _ = try await sheet.append(under: Area(tab: "Bin", row: 2, col: 1, rows: 1, cols: 2), [Soba.stamp(Date() + minute + days * 86400), text]) }
+        func copy(_ i: Item, _ said: String, days: Double = 0) async throws { try await add("\(i.tab.rawValue) | " + zip(i.tab.fields, i.cells.dropLast() + [said]).map { "\($0): \($1.filled ? $1 : "(blank)")" }.joined(separator: " | "), days: days) }
+        func look() async -> String? { await store.cameBack(); let note = store.notice; store.seen(); return note }
+        var note: String?
+
+        try await copy(it, "", days: -7); await store.refresh(); await store.answer(it, "No bowl"); await clear()
+        note = await look(); XCTAssertNil(note, "the only copy is from last week: maybe Bin was tidied, too, so nobody knows")
+        await back(); await store.answer(try card(), "No bowl"); try await copy(Item(tab: .inbox, col: 3, cells: [it.cells[0], "Another party.", it.cells[2], ""]), ""); await clear()
+        note = await look(); XCTAssertNil(note, "that copy is another card with the same question")
+        await back(); try await copy(it, ""); await store.refresh(); await store.answer(try card(), "New bowl"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: New bowl") == true, "that copy is from just now: a bro was tidying already")
+        await back(); await sheet.set("In", 6, 3, "From my computer"); try await copy(it, "From my computer (said in our chat, too)"); await store.refresh(); await store.answer(try card(), "Last bowl"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Last bowl") == true, "the same, and the bro added a note")
+        await back(); try await copy(it, ""); await sheet.set("In", 6, 3, "Also from my computer"); await store.refresh(); await store.answer(try card(), "Cold bowl"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Cold bowl") == true, "that copy is even older than your words from the computer")
+
+        await back(); await store.answer(try card(), "Red bowl"); await store.answer(try card(), "Blue bowl")
+        try await copy(it, "Red bowl"); try await add("Custom | Wish: More emojis"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Blue bowl") == true, "the copy has your old words")
+        note = await look(); XCTAssertNil(note, "one note is enough")
+        await back(); await store.answer(try card(), "Red bowl, please"); await store.answer(try card(), "Red bowl"); try await copy(it, "Red bowl, please"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Red bowl") == true, "your new words are inside the old ones, but the bro never saw them")
+        await back(); await store.answer(try card(), "Red bowl, please"); await store.answer(try card(), "Red bowl"); try await copy(it, "Red bowl, please (they like it warm)"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Red bowl") == true, "the same, and a bro added a note")
+        await back(); for w in ["Red bowl, a", "Red bowl, a big one", "Red bowl, a big one with red bowl soup", "bowl"] { await store.answer(try card(), w) }
+        try await copy(it, "Red bowl, a big one with red bowl soup"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: bowl") == true, "you changed it a few times, and the bro saw only one of them")
+        await back(); await store.answer(try card(), "Red bowl"); await store.answer(try card(), "Tea bowl"); try await copy(it, "Red bowl, from my computer"); await clear()
+        note = await look(); XCTAssertNil(note, "that's no note from a bro: you went on somewhere else")
+        await back(); await store.answer(try card(), "Red bowl"); await store.answer(try card(), "Tea bowl"); try await copy(it, "Red bowl")
+        try await copy(Item(tab: .inbox, col: 3, cells: [it.cells[0], "Another party.", it.cells[2], ""]), "Yes"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Tea bowl") == true, "another card with the same question changes nothing")
+        store.lookTime = 120; await back(); await store.answer(try card(), "Red bowl, please"); await store.answer(try card(), "Red bowl"); try await add("\(it.cells[0]) → Red bowl, please"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Red bowl") == true, "a bro saved your old words in another way")
+        await back(); await store.answer(try card(), "Blue bowl"); try await add("In: \(it.cells[0]) \(it.cells[2]) → nobody answered"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Blue bowl") == true, "those words are the question's own")
+        await back(); await store.answer(try card(), "Blue bowl"); try await add("In: \(it.cells[0]) \(it.cells[2]) → Blue bowl"); await clear()
+        note = await look(); XCTAssertNil(note, "and here are yours, too"); store.lookTime = 0
+        await back(); await store.answer(try card(), "Both"); try await copy(it, "Both (and yes in our chat)"); await clear()
+        note = await look(); XCTAssertNil(note, "a bro added a note behind your words")
+
+        await back(); await store.answer(try card(), "Green bowl"); try await copy(it, "Green bowl"); await clear()
+        note = await look(); XCTAssertNil(note, "your words are in the copy")
+        await back(); try await copy(it, ""); await clear()
+        note = await look(); XCTAssertNil(note, "the same question once more, and nobody answers: your reply from before has nothing to do with it")
+
+        await back(); await store.answer(try card(), "Gold bowl")
+        for _ in 1...3 { note = await look(); XCTAssertNil(note, "it waits for a bro") }
+        try await copy(it, ""); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Gold bowl") == true, "and only then it goes wrong")
+
+        await back(); await store.answer(try card(), "Pink bowl"); try await copy(it, ""); await store.refresh()
+        await store.answer(try card(), "Black bowl"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Black bowl") == true, "the copy was there before your last words")
+
+        await back(); await store.answer(try card(), "Big bowl"); try await copy(it, ""); try await copy(it, "Small bowl, from my computer"); await clear()
+        note = await look(); XCTAssertNil(note, "you changed it somewhere else, and that one is safe")
+        await back(); await store.answer(try card(), "Old bowl"); await sheet.set("In", 6, 3, "New bowl, from my computer")
+        note = await look(); XCTAssertNil(note, "the same, and the card is still there")
+        try await copy(it, ""); await clear(); note = await look(); XCTAssertNil(note, "not yours any more")
+        await back(); await store.answer(try card(), "Tea"); await store.answer(try card(), "No"); try await copy(it, "Tea (Nobody else wants one)"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: No") == true, "“No” isn't in “Nobody”")
+        await back(); await store.answer(try card(), "Tall bowl"); try await copy(it, "(Tall) or small, both are fine"); await clear()
+        note = await look(); XCTAssertNil(note, "you changed it on your computer. A reply can begin with a bracket, too, so that's no empty box")
+        await back(); await store.answer(try card(), "Flat bowl"); try await copy(it, "(blank) (nobody answered)"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Flat bowl") == true, "but this one is empty, with a bro's note")
+    }
+    /// In Out a card can get a newer answer. Whoever wrote that one had read your reply, but not when your old words are still under it.
+    @MainActor func testANewerAnswerMeansThatABroHadReadYou() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory()); await store.open(sheet)
+        let roses = "Roses are red.\n— Yuzu ", violets = "Violets are blue.\n— Pipi"
+        var ask = "", n = 0
+        func put(_ col: Int, _ cells: [String] = ["", "", ""]) async { for (i, c) in cells.enumerated() { await sheet.set("Out", 3 + i, col, c) } }
+        func bin(_ answer: String, _ said: String = "(blank)") async throws { _ = try await sheet.append(under: Area(tab: "Bin", row: 2, col: 1, rows: 1, cols: 2), [Soba.stamp(Date()), "Out | Your request: \(ask) | Agent’s answer: \(answer) | Your reply: \(said)"]) }
+        /// You say these words, and put the phone away. A bro does something, and in the end the card is in Bin. What do you hear when you come back?
+        func day(_ words: [String], other: String? = nil, _ bro: () async throws -> Void) async throws -> String? {
+            n += 1; ask = "A poem for day \(n)?"; await put(9, [ask, roses, ""]); if let other { await put(10, [ask, other, ""]) }; await store.refresh()
+            for w in words { await store.answer(try XCTUnwrap(store.data?[.out].first { $0.col == 9 }), w) }
+            try await bro(); if await sheet.tabs["Out"]?.at(4, 9) == roses { await put(9) }; await put(10)
+            await store.cameBack(); let note = store.notice; store.seen(); return note
+        }
+        for time in [0, 120.0] { // Much later, or right away.
+            store.lookTime = time
+            var note = try await day(["Shorter, please"]) { try await bin("Roses. — Yuzu") }
+            XCTAssertNil(note, "you wanted another try. The newer answer shows that a bro had read you, and then you finished the card on your computer")
+            note = try await day(["Shorter, please"]) { try await bin("Roses are red. — Yuzu") }
+            XCTAssertTrue(note?.contains("Your reply: Shorter, please") == true, "still the old answer, so nobody did. Other line breaks in the copy change nothing")
+            note = try await day(["Nice!", "Nice, but shorter please"]) { try await bin(roses, "Nice!"); try await bin("Roses. — Yuzu") }
+            XCTAssertNil(note, "a careful bro saved a copy, saw your new words, stopped, and made a better answer")
+            note = try await day(["Nice!", "Nice, but shorter please"]) { try await bin("Roses are red. Here you are! — Yuzu", "Nice!") }
+            XCTAssertTrue(note?.contains("Your reply: Nice, but shorter please") == true, "a newer answer, but with your old words under it")
+            note = try await day(["Nice!", "Hm, no", "Nice!"]) { try await bin(roses, "Hm, no"); try await bin("Roses are red. Here you are! — Yuzu", "Nice!") }
+            XCTAssertNil(note, "your last words are the same as your first ones, and they're there")
+            note = try await day(["Nice!", "Shorter, please"], other: violets) { try await bin(roses, "Nice!"); try await bin(violets, "Shorter, please") }
+            XCTAssertTrue(note?.contains("Your reply: Shorter, please") == true, "you asked for two poems, and that one is your other card")
+            note = try await day(["Shorter, please"], other: violets) { try await bin(violets); try await bin(roses) }
+            XCTAssertTrue(note?.contains("Your reply: Shorter, please") == true, "the same, and only the other one was read")
+        }
+        let note = try await day(["Shorter, please"]) { await put(9, [ask, "Roses.\n— Yuzu", "Thanks!"]) }
+        XCTAssertNil(note, "the card is still there, and you went on with the newer answer on your computer")
+    }
     /// Someone adds a row above “Your reply”. Then nothing is written, and the app says why.
     func testAMovedRowStopsEveryWrite() async throws {
         let (sheet, soba) = make()
@@ -715,6 +826,60 @@ final class SobaTests: XCTestCase {
         XCTAssertTrue(out("It's ready!\n— Yuzu\n\n⏳ One more fix.\n— Mochi").stillGoing)
         let asks = out("Two ways.\n⏳ Not built yet.\nPick one: small / big"); XCTAssertEqual(asks.quick, ["small", "big"], "a question stays yours")
     }
+    /// Some keyboards put a hidden letter after an emoji. “⏳” with it looks the same, and it has to mean the same.
+    func testAHiddenLetterAfterAnEmojiChangesNothing() {
+        func out(_ answer: String) -> Item { Item(tab: .out, col: 3, cells: ["Hi", answer, ""]) }
+        for more in ["", "\u{FE0F}"] {
+            let wait = "⏳" + more, done = "✅" + more
+            for t in ["\(wait) Cooking.", "**\(wait) Cooking.**", "## \(wait) Cooking.", "Soon!\n\(wait) Cooking.\n— Yuzu"] {
+                XCTAssertTrue(out(t).stillGoing, t); XCTAssertFalse(out(t).needsYou, t)
+            }
+            XCTAssertTrue(out("Tap the \(wait) to wait.").needsYou, "only in front of a line")
+            XCTAssertEqual(out("Tea?\nPick one: yes / no\n— Yuzu").quick, ["yes", "no"])
+            for t in ["\(wait) I make some.", "\(done) Here it is."] { XCTAssertEqual(out("Tea?\nPick one: yes / no\n— Yuzu\n\n\(t)").quick, [], t) }
+        }
+    }
+    /// Two bros in one answer, and the first one signs at the end of a line. The browser has the same examples in web/tests/sheet.test.js.
+    func testASignAtTheEndOfALineStaysWithItsAnswer() {
+        func v(_ t: String) -> [Voice] { t.voices(["Pip", "Momo"]) }
+        func pip(_ t: String) -> Voice { Voice(name: "Pip", text: t) }
+        func momo(_ t: String) -> Voice { Voice(name: "Momo", text: t) }
+        XCTAssertEqual(v("Sheet: yes. (Note: see you soon — Pip)\n\nSheet: yes.\n— Momo"), [pip("Sheet: yes. (Note: see you soon)"), momo("Sheet: yes.")])
+        XCTAssertEqual(v("Sheet: yes. (Note: see you soon)\n— Pip\n\nSheet: yes.\n— Momo"), [pip("Sheet: yes. (Note: see you soon)"), momo("Sheet: yes.")])
+        XCTAssertEqual(v("Yes. (Note:\nSee you soon — Pip)\n\nYes.\n— Momo\n\nPick one: a / b"), [pip("Yes. (Note:\nSee you soon)"), momo("Yes.\n\nPick one: a / b")])
+        XCTAssertEqual(v("Yes — Pip 🍜\r\n\r\nSheet: yes.\r\n— Momo"), [pip("Yes"), momo("Sheet: yes.")])
+        XCTAssertEqual(v("One.\n\nTwo.\nThree. — **pip**\n  \nFour.\nFive. – Momo"), [pip("One.\n\nTwo.\nThree."), momo("Four.\nFive.")])
+        for heart in ["❤️", "❤", "👨‍🍳", "👍🏽"] { XCTAssertEqual(v("Yes — Pip \(heart)\n\nMore.\n— Momo"), [pip("Yes"), momo("More.")], heart) }
+        // A name in the middle is still part of the words.
+        XCTAssertEqual(v("I asked — Pip\n\n— Momo"), [momo("I asked — Pip")])
+        XCTAssertEqual(v("I asked — Pip\n\nAnd then?"), [Voice(text: "I asked — Pip\n\nAnd then?")])
+        for t in ["I asked — Pip said yes.", "I asked — Pip\nsaid yes.", "Who was it — Pip?", "Thanks — Somebody"] {
+            XCTAssertEqual(v(t + "\n\nHere is the rest.\n— Momo"), [momo(t + "\n\nHere is the rest.")], t)
+        }
+        // A list keeps its names.
+        for gap in ["\n", "\n\n"] {
+            let list = "• Soup — Pip\n\n• Tea — Momo" + gap + "All good."
+            XCTAssertEqual(v(list + "\n— Momo"), [momo(list)])
+        }
+        for start in ["- ", "* ", "+ ", "– ", "— ", "1. ", "12) ", "  - [x] ", "> * ", "▪ ", "▪\u{FE0F} ", "1\u{FE0F}\u{20E3} ", "2\u{20E3}", "🔟 ", "① ", "⑳", "・", "> ・ "] {
+            let list = "Menu:\n" + start + "Soup — **Pip**\n\nAll good."
+            XCTAssertEqual(v(list + "\n— Momo\n\nAnother idea.\n— Pip"), [momo(list), pip("Another idea.")], start)
+        }
+        for start in ["✅", "⬜", "👉"] { for more in ["", "\u{FE0F}"] {
+            let list = start + more + " Soup — Pip\n\nOk"
+            XCTAssertEqual(v(list + "\n— Momo"), [momo(list)], start)
+        } }
+        XCTAssertEqual(v("🍜 Soup — Pip\n\nOk\n— Momo"), [pip("🍜 Soup"), momo("Ok")], "another emoji is no list")
+        // A smiley doesn't close the bracket of a note.
+        for (line, words) in [("Fine :) (see — Pip)", "Fine :) (see)"), ("Fine (see (details) — Pip)", "Fine (see (details))"),
+                              ("Fine :) (see (details — Pip))", "Fine :) (see (details))"), ("Fine (done) — Pip)", "Fine (done)"),
+                              // Japanese has wide brackets, and some people mix them.
+                              ("はい（メモ — Pip）", "はい（メモ）"), ("はい（メモ（一つ）と、 — Pip）🍜", "はい（メモ（一つ）と、）"), ("はい（済み） — Pip）", "はい（済み）"),
+                              ("はい（メモ (note — Pip)）", "はい（メモ (note)）"), ("はい（メモ — Pip)", "はい（メモ)")] {
+            XCTAssertEqual(v(line), [pip(words)], line)
+            XCTAssertEqual(v(line + "\n\nAll good.\n— Momo"), [pip(words), momo("All good.")], line)
+        }
+    }
     /// The last line “— Name” says who wrote it. Only a bro's name counts.
     func testSignsSayWhoWroteIt() {
         let bros = ["Mochi", "Tofu", "Pipi", "Sen"]
@@ -761,6 +926,10 @@ final class SobaTests: XCTestCase {
         await sheet.set("Custom", 2, 3, "Please call me Captain from now on.")
         let long = try await soba.load().custom
         XCTAssertEqual(long, two)
+        // The same order as in the sheet: a new wish comes last, and the empty row before it is no card.
+        await sheet.set("Custom", 6, 2, "More tea")
+        let three = try await soba.load().custom
+        XCTAssertEqual(three.map(\.text), two.map(\.text) + ["More tea"]); XCTAssertEqual(three.map(\.row), [2, 3, 6])
         // An older sheet has no Custom. Everything else still opens.
         var old = DemoSheet.sample; old["Custom"] = nil
         let s = try await Soba(backend: DemoSheet(old)).load()
@@ -1392,6 +1561,14 @@ final class WordTests: XCTestCase {
     }
     /// For everyone who adds a language: a lost or changed %@ would show wrong words, or stop the app.
     /// It looks inside the finished app, so it needs no other folder on your Mac.
+    /// Hold your finger on words with links: each link is there once, in order, and without the words around it.
+    @MainActor func testLinksCanBeTakenOutOfTheWords() {
+        let words = Looks.words("Look: https://example.com/a and https://example.com/b\nAgain: https://example.com/a")
+        XCTAssertEqual(words.links.map(\.absoluteString), ["https://example.com/a", "https://example.com/b"])
+        XCTAssertEqual(Looks.words("[Our page](https://example.com/c)").links.map(\.absoluteString), ["https://example.com/c"])
+        XCTAssertEqual(Looks.words("No link here").links, [])
+        XCTAssertEqual(Looks.words("https://example.com/a", .init(flat: true)).links, [], "the card on Home is one big button")
+    }
     func testEveryLanguageKeepsThePlaceholders() throws {
         /// What stands in each place. “%2$@” says its place itself, “%@” takes the next one.
         func places(_ text: String) -> [Int: String] {

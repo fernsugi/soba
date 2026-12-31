@@ -1,0 +1,1 @@
+- Custom in the browser shows your wishes in the same order as the sheet. Before, it was upside down.

@@ -11,8 +11,8 @@ const place = (p, to) => p.run((y) => { const s = document.querySelector('.list 
 test('a wide window: menu, list, and the first thing for you is open already', { skip }, async () => {
   const p = await demo(WIDE);
   assert.deepEqual(await parts(p), ['.side', '.list', '.reading']);
-  await open(p, 'Which cover should the demo use?');
-  assert.deepEqual(await marked(p), ['Your team: Which cover should the demo use?']);
+  await open(p, 'Which bowls for the noodle party?');
+  assert.deepEqual(await marked(p), ['Your team: Which bowls for the noodle party?']);
   const edges = await p.run(() => ['.side', '.list', '.reading'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.right, r.top, r.bottom].map(Math.round); }));
   assert.deepEqual([edges[0][0], edges[2][1]], [0, 1440]); assert.ok(edges[0][1] <= edges[1][0] && edges[1][1] <= edges[2][0], 'side by side');
   assert.ok(edges.every((e) => e[2] === 0 && e[3] === 860), 'and as tall as the window');
@@ -22,7 +22,7 @@ test('after your answer the next one comes up by itself, and Undo brings the las
   const p = await demo(WIDE);
   await p.tap('Red bowl'); await p.sees('2 things for you'); await open(p, 'To Demo Friend'); await p.sees('You said “Red bowl”');
   assert.equal(await p.run(() => document.activeElement.innerText), 'To Demo Friend', 'the keyboard goes on with the next one');
-  await p.tap('Undo'); await p.sees('3 things for you'); await open(p, 'Which cover'); await p.wait(650);
+  await p.tap('Undo'); await p.sees('3 things for you'); await open(p, 'Which bowls'); await p.wait(650);
   const spot = await p.spot('Red bowl'); for (let i = 0; i < 3; i += 1) await p.tapAt(spot);
   await p.wait(200); assert.match(await p.words(), /2 things for you/, 'a double click never answers the next one'); await p.wait(500);
   await p.tap('Send it'); await open(p, 'lunch ideas'); await p.wait(650);
@@ -34,8 +34,8 @@ test('pick another one on the left: your words wait in each of them, and Back go
   await p.tap('Your reply', '.reading'); await p.type('Green, pl');
   await p.tap('You: Give me two easy', '.list'); await open(p, 'Give me two easy lunch ideas.'); assert.deepEqual(await marked(p), ['You: Give me two easy lunch ideas.']);
   assert.equal(await typed(p, '.reading'), '');
-  await p.run(() => history.back()); await open(p, 'Which cover'); assert.equal(await typed(p, '.reading'), 'Green, pl');
-  await p.tap('You: Give me two easy', '.list'); await p.wait(650); await p.tap('Rice and tuna'); await p.sees('2 things for you'); await open(p, 'Which cover');
+  await p.run(() => history.back()); await open(p, 'Which bowls'); assert.equal(await typed(p, '.reading'), 'Green, pl');
+  await p.tap('You: Give me two easy', '.list'); await p.wait(650); await p.tap('Rice and tuna'); await p.sees('2 things for you'); await open(p, 'Which bowls');
   assert.equal(await typed(p, '.reading'), 'Green, pl');
 });
 test('Bin, Book and Tasks: pick on the left, read on the right, and the list stays where it was', { skip }, async () => {
@@ -59,7 +59,7 @@ test('with a keyboard Enter sends, Shift + Enter starts a new line, and picking 
 });
 test('a smaller window has the menu and one page, and nothing gets lost when the size changes', { skip }, async () => {
   const p = await demo(HALF);
-  assert.deepEqual(await parts(p), ['.side']); await p.sees('Which cover should the demo use?');
+  assert.deepEqual(await parts(p), ['.side']); await p.sees('Which bowls for the noodle party?');
   await p.tap('What do you need?'); await p.type('Half a tho');
   for (const [w, h, now] of [[1440, 860, ['.side', '.list', '.reading']], [375, 812, ['.tabs']], [844, 390, ['.tabs']], [860, 760, ['.side']]]) {
     await p.size(w, h, 1, false); await p.until((q) => ['.side', '.list', '.reading', '.tabs'].filter((x) => document.querySelector(x)).join() === q, now.join());

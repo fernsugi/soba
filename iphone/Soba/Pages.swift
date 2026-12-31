@@ -239,8 +239,8 @@ struct RoomPage: View {
                             Text("Want Soba your way? Just ask on Home, like “Call me Captain” or “Short answers, please”.").foregroundStyle(Theme.soft).multilineTextAlignment(.center)
                         }.frame(maxWidth: .infinity).padding(.vertical, 36)
                     } else {
-                        // Only the wish, no time. Each one is a card of its own, with a small topping.
-                        ForEach(d.custom.reversed()) { w in
+                        // Only the wish, no time. Each one is a card of its own, with a small topping, in the same order as in the sheet.
+                        ForEach(d.custom) { w in
                             Linked(w.text, size: .headline, weight: .semibold).frame(minHeight: 44).besides(58) { Topping(row: w.row) }
                                 .padding(16).background(Theme.card, in: .rect(cornerRadius: 22))
                         }

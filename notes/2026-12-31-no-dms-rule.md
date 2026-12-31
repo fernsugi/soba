@@ -1,0 +1,4 @@
+- New house rule: no DMs. Your AIs don't talk to you one by one in their own chats. They talk in Hall, answer in Out and ask in In.
+- Each AI puts its name on its own line, last. So two names in one answer don't get mixed up.
+- Need help from a friend? Your AIs ask in Hall now, not in each other’s chats.
+- A new AI doesn’t wait to be asked. On its first day it picks one small open job.
