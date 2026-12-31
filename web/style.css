@@ -212,6 +212,11 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
   .lines { display: grid; min-width: 0; font-size: .882rem; } .filename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .soft { color: var(--soft); }
   .off { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 32px; height: 32px; border: 3px solid var(--bg); border-radius: 50%; background: var(--fill); color: #fff; font-size: 11px; }
 }
+.thumb { flex: none; display: block; width: 52px; height: 52px; border-radius: 12px; object-fit: cover; }
+.onefile { display: grid; gap: 14px; text-align: center; overflow-wrap: anywhere; h1 { text-align: start; } svg.thumb { width: min(60%, 200px); height: auto; margin: 0 auto; border-radius: 22px; } canvas.thumb { width: auto; height: auto; max-width: 100%; max-height: 60vh; margin: 0 auto; border-radius: 22px; } }
+.filecard { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; border-radius: 18px; text-align: start; .title { flex: 1; min-width: 0; font-size: inherit; font-weight: 600; line-height: inherit; overflow-wrap: anywhere; } }
+.filecards { display: grid; gap: 10px; .you & { margin-top: 12px; } }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr)); gap: 10px; }
 .editing { display: flex; align-items: center; justify-content: space-between; margin-top: -8px; padding: 0 6px; gap: 12px; &[hidden] { display: none; } > button { flex: none; max-width: 50%; } > span { display: flex; align-items: center; gap: 6px; color: var(--word); font-size: .882rem; font-weight: 600; } }
 
 /* The tabs float. With a keyboard open they make room. */

@@ -21,8 +21,8 @@ test('nothing in the app can ask Google to move, cut or delete a row', () => {
   // Google's door for many things in one step is used at two places only: for this one box, and to paint a sheet that Soba has just made. That changes the look, never a word.
   assert.deepEqual(files.flatMap(([f, code]) => code.split('\n').filter((l) => /batch(?:Update|Clear)/i.test(l)).map((l) => `${f}: ${l.trim().split(' // ')[0]}`)), ["google.js: await this.#send('POST', ':batchUpdate', { requests: [ONE_BOX] });", "google.js: await send(net, 'POST', `${all}/${id}:batchUpdate`, key, longLists()).catch(() => {});"]);
   for (const r of longLists().requests) assert.deepEqual([Object.keys(r), r.repeatCell.fields, Object.keys(r.repeatCell.cell)], [['repeatCell'], 'userEnteredFormat', ['userEnteredFormat']]);
-  // And this is all it can do. “clear” only empties boxes in your sheet, and “saveFile” only puts a new file in your Drive.
-  assert.deepEqual(Object.getOwnPropertyNames(GoogleSheets.prototype).sort(), ['append', 'clear', 'constructor', 'read', 'saveFile', 'takeOut', 'write']);
+  // And this is all it can do. “clear” only empties boxes in your sheet, “saveFile” only puts a new file in your Drive, and “photo” only reads one.
+  assert.deepEqual(Object.getOwnPropertyNames(GoogleSheets.prototype).sort(), ['append', 'clear', 'constructor', 'photo', 'read', 'saveFile', 'takeOut', 'write']);
 });
 
 test('“All done” while a helper moves the old rows for your Book, at every possible moment: one copy in Bin, the box is empty, and no old row is lost', async () => {

@@ -1,0 +1,3 @@
+- More has a new page, “Files”: all the files that your sheet talks about, yours and the ones from your AIs, the newest first.
+- Tap one to open it, download it, or share its link. A photo that you added in Soba shows up right there.
+- A file in a request or an answer has its own small card.

@@ -1,6 +1,7 @@
 // Every page of Soba, drawn from the store. The look is copied from the iPhone app.
 import { fileShelf, picked } from './files.js';
-import { bowl, face, icon, topping } from './art.js';
+import { allFiles, filesIn, withoutFiles } from './filelist.js';
+import { bowl, face, fileSign, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
 import { bare, marks } from './marks.js';
@@ -9,7 +10,7 @@ import { choices, days, language, preference, say, useLanguage } from './words.j
 
 const tabsText = () => [['home', say('Home')], ['hall', say('Hall')], ['tasks', say('Tasks')], ['more', say('More')]];
 /** What's behind “More”: its place, its name and its picture. On a computer they're in the menu on the left. */
-const rooms = () => [['bros', say('The bros'), 'bros'], ['book', say('Book'), 'books'], ['bin', say('Bin'), 'bin'], ['custom', say('Custom'), 'custom'], ['help', say('How Soba works'), 'book']];
+const rooms = () => [['bros', say('The bros'), 'bros'], ['book', say('Book'), 'books'], ['files', say('Files'), 'file'], ['bin', say('Bin'), 'bin'], ['custom', say('Custom'), 'custom'], ['help', say('How Soba works'), 'book']];
 const SYMBOL = { In: 'ask', Out: 'answer', Draft: 'mail', Task: 'check' };
 /** How a piece of Markdown looks on the page. */
 const LOOKS = [['code', 'code'], ['gone', 's'], ['slanted', 'em'], ['bold', 'strong']];
@@ -39,6 +40,7 @@ export function start(store, root) {
   /** Where you are: a tab, and the pages opened on top of it. Going back is the browser's own Back. */
   let place = { tab: 'home', pages: [] }, step = 0, way = '';
   const trail = [place];
+  let known = {}; // The files in your sheet, and the photos you looked at.
   let kept = picked(); // Photos and files that you didn't send yet.
   const scrolls = new Map(), folds = new Set(), finds = {}, shown = {};
   let drawn = [], card = null, gone = null, seenUndo = 0, dialog = null, menu = false, edit = null, live = null, pause = 0;
@@ -83,7 +85,7 @@ export function start(store, root) {
   /** New data waits while you type or talk. After a minute of silence it comes in, even if the cursor is still in the box. */
   function typing() { store.typing(true); clearTimeout(pause); pause = setTimeout(() => store.typing(false), 60000); }
   /** Signed out or closed: nothing you saw stays behind in this page. */
-  function forget() { kept = picked();
+  function forget() { kept = picked(); known = {};
     place = { tab: 'home', pages: [] }; step = 0; way = ''; trail.length = 0; trail.push(place);
     scrolls.clear(); folds.clear();
     for (const o of [finds, shown, last]) for (const k of Object.keys(o)) delete o[k];
@@ -111,7 +113,7 @@ export function start(store, root) {
     return soft ? h('span', { class: 'soft' }, kid) : kid;
   });
   /** A title on one row. Who gets your draft is shown just as it stands there. */
-  const named = (x, tab = x.tab) => (tab === 'Draft' ? x.title : bare(x.title));
+  const named = (x, tab = x.tab) => (tab === 'Draft' ? x.title : bare(tab === 'Out' ? withoutFiles(x.title) : x.title));
   /** Long words start short, so a page stays easy to look over. */
   function fold(key, text, size = 260, lines = 5, heads = false, as = 'p') {
     const less = short(text, size, lines), tabindex = as === 'h1' ? -1 : null;
@@ -319,7 +321,7 @@ export function start(store, root) {
   function focusCard(item) {
     const write = (words, symbol) => (symbol ? link(words, symbol, () => open({ item, typing: true }), { class: 'plain wide', key: 'write' }) : button(words, () => open({ item, typing: true }), 'gold', { key: 'write' }));
     const less = (text, size, lines) => { const start = short(text, size, lines); return linked(start ?? text.trim(), false, { flat: true, cut: start !== null, exact: item.tab === 'Draft' }); };
-    const w = item.signed(names()), title = less(item.title, 110, 3), words = (text) => filled(text) && h('span', { class: 'words' }, less(text, 240, 7));
+    const w = item.signed(names()), title = less(item.tab === 'Out' ? withoutFiles(item.title) : item.title, 110, 3), words = (text) => filled(text) && h('span', { class: 'words' }, less(text, 240, 7));
     // Too long for the card? Then the first helper's words, and the page has them all.
     const said = item.tab === 'Out' ? voices(item.how, names()).slice(0, item.readFirst ? 1 : undefined) : [];
     return h('article', { class: 'card focus', key: `card-${item.id}-${item.look}`, born: calm, leave: slideOut },
@@ -385,14 +387,51 @@ export function start(store, root) {
   function more() {
     const line = (room, name, symbol, count) => h('button', { type: 'button', key: room, class: 'row slim', onclick: () => open({ room }) }, icon(symbol, 'lead'), h('span', { class: 'title' }, name), count !== undefined && h('span', { class: 'soft' }, count), icon('go', 'end'));
     return { title: say('More'), content: () => [
-      rows(rooms().map(([room, name, symbol]) => line(room, name, symbol, store.data[room]?.length))),
+      rows(rooms().map(([room, name, symbol]) => line(room, name, symbol, many(room)))),
       lastLine(),
     ] };
   }
   const signOut = () => h('button', { type: 'button', class: 'quit', key: 'quit', onclick: () => { dialog = 'leave'; update(); } }, store.isDemo ? say('Close made-up data') : say('Sign out'));
   const lastLine = () => h('div', { class: 'lastline', key: 'lastline' }, signOut(), languagePicker());
 
+  const files = () => { if (known.data !== store.data) Object.assign(known, { data: store.data, list: store.data ? allFiles(store.data, store.sheetID, youLabel()) : [] }); return known.list; };
+  const many = (room) => (room === 'files' ? files() : store.data?.[room])?.length;
+  const fileName = (f) => (filled(f.name) ? f.name : { words: say('A Google Doc'), table: say('A Google Sheet'), slides: say('Google Slides') }[f.kind] ?? say('A file in Google Drive'));
+  const aboutFile = (f) => [f.from ?? say('Your team'), f.when, f.site].filter(filled).join(' · ');
+  const openFile = (f) => go({ ...place, pages: [...place.pages, { room: `file-${f.id}`, file: f }] }); // On top of the page that talks about it.
+  /** The photo itself when Soba saved it. Before that, and for all other files, a small sign. */
+  const look = (f) => { const paint = known.photos?.get(f.id); return paint ? h('canvas', { class: 'thumb', key: 'photo', role: 'img', 'aria-label': fileName(f), born: paint }) : fileSign(f.kind); };
+  async function fetchPhoto(f) {
+    const photos = (known.photos ??= new Map());
+    if (!f.drive || photos.has(f.id) || !['photo', 'other'].includes(f.kind)) return;
+    photos.set(f.id, null); // Asked once.
+    const blob = await store.photo(f.id), pic = blob && await createImageBitmap(blob).catch(() => null);
+    if (!pic || known.photos !== photos) return;
+    const k = Math.min(1, 1200 / Math.max(pic.width, pic.height));
+    photos.set(f.id, (canvas) => { canvas.width = Math.round(pic.width * k); canvas.height = Math.round(pic.height * k); canvas.getContext('2d').drawImage(pic, 0, 0, canvas.width, canvas.height); });
+    update();
+  }
+  async function shareFile(f) {
+    if (navigator.share) { try { await navigator.share({ title: fileName(f), url: f.url }); } catch { /* You closed the window. */ } return; }
+    try { await navigator.clipboard.writeText(f.url); store.say(say('The link is copied.')); } catch { store.say(say('Copying didn’t work.')); }
+  }
+  /** The files that a text talks about, each on a small card. */
+  const fileCards = (text, how) => { const all = filesIn(text, how); return all.length > 0 && h('div', { class: 'filecards', key: `cards-${all[0].id}` }, all.map(fileCard)); };
+  const fileCard = (f) => { const all = files().find((x) => x.id === f.id) ?? f; return h('button', { type: 'button', key: `file-${f.id}`, class: 'card filecard', onclick: () => openFile(all) }, look(all), h('span', { class: 'title' }, fileName(all)), icon('go', 'end')); };
+  function onefile({ file: old }) {
+    const f = files().find((x) => x.id === old.id) ?? old;
+    fetchPhoto(f);
+    const door = (href, words, look = '') => h('a', { class: `button ${look}`, href, target: '_blank', rel: 'noopener noreferrer' }, words);
+    return { content: () => [h('div', { class: 'onefile', key: f.id }, h('h1', { class: 'name', tabindex: -1 }, fileName(f)), look(f), h('p', { class: 'soft' }, aboutFile(f))),
+      f.url ? h('div', { class: 'buttons', key: 'do' }, door(f.url, say('Open'), 'gold'), h('div', { class: f.get ? 'pair' : '' }, f.get && door(f.get, say('Download')), button(say('Share'), () => shareFile(f))),
+        quiet(say('Soba shares only the link. Only people who may see the file can open it.'))) : quiet(say('This is made-up data, so the file isn’t saved.'))] };
+  }
   function room(name) {
+    if (name.startsWith('file-')) return onefile(place.pages.findLast((p) => p.room === name));
+    if (name === 'files') { const list = files(), n = shown.files ?? 40; return { name: say('Files'), content: () => (list.length ? [
+      rows(list.slice(0, n).map((f) => h('button', { type: 'button', key: f.id, class: 'row filerow', onclick: () => openFile(f) }, look(f), h('span', { class: 'lines' }, h('span', { class: 'title' }, fileName(f)), h('span', { class: 'state' }, aboutFile(f))), icon('go', 'end')))),
+      list.length > n && button(say('Show older'), () => { shown.files = n + 40; update(); }),
+    ] : h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('No files yet!')), h('p', { class: 'soft' }, say('Add one with the + on Home. Files from your AIs show up here, too.')))) }; }
     if (name === 'invite') return { name: say('Invite an AI'), content: inviting };
     if (name === 'book') return book();
     if (name === 'bros') return { name: say('The bros'), content: () => (!store.data.bros.length ? firstBro() : [rows(store.data.bros.map((b) => h('article', { class: 'bro', key: b.name }, face(color(b.name), !filled(b.now)),
@@ -481,9 +520,10 @@ export function start(store, root) {
       h('select', { value, onchange: (e) => { if (e.target.value !== value) store.setTask(it, { [change]: e.target.value }); } }, [...new Set([...list, value])].map((v) => h('option', { key: v, value: v }, filled(v) ? label(v) : say('Not set')))));
     const content = () => h('article', { class: 'read', key: it.look, born: calm },
       h('div', { class: 'top' }, (it.tab !== 'Task' || !live) && tag(it.state, it.needsYou),
-        it.tab === 'Out' ? you(asked(`ask-${it.id}`, it.title), !it.answered && live && !edit && small('request')) : [it.tab !== 'Task' && by(w.name), big(it.tab === 'In' && w.name ? c[0].trim() : it.title, how)]),
+        it.tab === 'Out' ? you(asked(`ask-${it.id}`, withoutFiles(it.title)), fileCards(c[0], { own: true }), !it.answered && live && !edit && small('request')) : [it.tab !== 'Task' && by(w.name), big(it.tab === 'In' && w.name ? c[0].trim() : it.title, how)]),
       it.tab === 'In' && [part(say('Why'), c[1]), part(say('How'), !w.name && live ? it.how : c[2])],
-      it.tab === 'Out' && answers(live ? it.how : c[1]),
+      it.tab === 'Out' && [answers(live ? it.how : c[1]), fileCards(c[1])],
+      it.tab === 'In' && fileCards(c.slice(0, 3).join('\n')),
       it.tab === 'Draft' && [part(say('Where'), c[0], how), filled(c[2]) && h('p', { class: 'card letter words' }, linked(c[2], true, how)), part(say('Why'), c[3])],
       it.tab === 'Task' && [live && h('div', { class: 'card picks' }, pick(say('Status'), c[2], STATUSES, 'status'), pick(say('Priority'), c[1], [...PRIORITIES, ''], 'priority')), part(say('Until'), c[3]),
         filled(c[4]) && h('div', { class: 'part voice' }, by(w.name), long(`note-${it.id}`, c[4]))],
@@ -545,7 +585,7 @@ export function start(store, root) {
     live = null;
     const tops = shelf(), read = place.pages.length > tops.length ? place.pages.at(-1) : null, desk = DESK.matches;
     const at = tops.at(-1)?.room ?? (desk && place.tab === 'more' ? 'bin' : place.tab);
-    const reading = (p) => (p.old ? binned(p) : p.leaf ? leaf(p) : itemPage(p)), name = (p) => (p.old ? `bin-${p.old.row}` : p.leaf ? `leaf-${p.leaf.row}` : p.item.id);
+    const reading = (p) => (p.file ? onefile(p) : p.old ? binned(p) : p.leaf ? leaf(p) : itemPage(p)), name = (p) => (p.file ? p.room : p.old ? `bin-${p.old.row}` : p.leaf ? `leaf-${p.leaf.row}` : p.item.id);
     const list = () => ({ home, hall, tasks, more }[at]?.() ?? room(at));
     here = null;
     if (!desk) {
@@ -568,7 +608,7 @@ export function start(store, root) {
     const right = open ? reading(open) : { content: () => (page.alone ? firstStep() : h('div', { class: 'clear', key: 'clear' }, bowl(mood()), at === 'home' ? [h('p', { class: 'big' }, say('Nothing needs you')), h('p', { class: 'soft' }, say('Enjoy your noodles.'))]
       : page.some !== 0 && h('p', { class: 'soft' }, say('Pick one on the left.')))) };
     return [side(at), pane(page, `list-${at}`, { as: 'section', look: 'list', top: titled(page), note: false }),
-      pane(right, open ? `read-${here}` : `none-${at}`, { look: 'reading', note: 'low', top: h('header', { class: 'header over' }, toast(), right.menu && right.menu.map(([label, symbol, act]) => link(label, symbol, act))) })];
+      pane(right, open ? `read-${here}` : `none-${at}`, { look: 'reading', note: 'low', top: h('header', { class: 'header over' }, toast(), open?.file && link(say('Back'), 'back', back), right.menu && right.menu.map(([label, symbol, act]) => link(label, symbol, act))) })];
   }
 
   const things = (n) => (n === 1 ? say('1 thing for you') : say('{n} things for you', { n }));
@@ -587,7 +627,7 @@ export function start(store, root) {
     const line = (id, name, symbol, count, look) => h('button', { type: 'button', key: id, class: look, 'aria-label': spoken(id, name), 'aria-current': at === id ? 'page' : null, onclick: () => walk(id, at) }, icon(symbol), h('span', { class: 'title' }, name), count);
     return h('nav', { class: 'side', key: 'side' }, h('p', { class: 'brand' }, bowl(mood()), 'Soba'),
       tabsText().slice(0, 3).map(([id, name]) => line(id, name, id, id === 'home' && store.data?.needs > 0 && h('span', { class: 'badge' }, store.data.needs))),
-      rooms().map(([id, name, symbol], i) => line(id, name, symbol, store.data?.[id]?.length > 0 && h('span', { class: 'soft' }, store.data[id].length), i ? '' : 'apart')),
+      rooms().map(([id, name, symbol], i) => line(id, name, symbol, many(id) > 0 && h('span', { class: 'soft' }, many(id)), i ? '' : 'apart')),
       h('div', { class: 'below' }, status(), lastLine()));
   }
   function walk(id, at) {

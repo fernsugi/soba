@@ -552,6 +552,12 @@ export class Store {
       return false;
     }
   }
+  /** A photo that Soba saved, or null. No net, or no permission? Then you see its small sign, and nothing else happens. */
+  async photo(id) {
+    const soba = this.#soba, visit = this.#visit;
+    if (!soba || this.paused || this.#over || this.leaving) return null;
+    try { const blob = await soba.backend.photo(id); return visit === this.#visit && !this.#over && !this.leaving ? blob : null; } catch { return null; }
+  }
   finish(item) { this.soon(item.tab === 'Out' && item.needsYou ? say('Done! Moving to Bin…') : say('Moving to Bin…'), { show: (s) => s.remove(item) }, (soba) => soba.moveToBin(item)); }
   sendDraft(item, who) {
     this.soon(say('Telling the team to send it to {name}', { name: who }), { note: say('Telling the team to send a draft'), done: say('Your team knows 📨'), show: (s) => s.said(item, 'send') }, (soba) => this.#reply(soba, item, 'send'));
