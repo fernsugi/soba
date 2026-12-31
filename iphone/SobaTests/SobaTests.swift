@@ -750,7 +750,7 @@ final class SobaTests: XCTestCase {
             let list = "• Soup — Pip\n\n• Tea — Momo" + gap + "All good."
             XCTAssertEqual(v(list + "\n— Momo"), [momo(list)])
         }
-        for start in ["- ", "* ", "+ ", "– ", "— ", "1. ", "12) ", "  - [x] ", "> * "] {
+        for start in ["- ", "* ", "+ ", "– ", "— ", "1. ", "12) ", "  - [x] ", "> * ", "▪ ", "▪\u{FE0F} ", "1\u{FE0F}\u{20E3} ", "2\u{20E3}", "🔟 ", "① ", "⑳", "・", "> ・ "] {
             let list = "Menu:\n" + start + "Soup — **Pip**\n\nAll good."
             XCTAssertEqual(v(list + "\n— Momo\n\nAnother idea.\n— Pip"), [momo(list), pip("Another idea.")], start)
         }
@@ -761,7 +761,10 @@ final class SobaTests: XCTestCase {
         XCTAssertEqual(v("🍜 Soup — Pip\n\nOk\n— Momo"), [pip("🍜 Soup"), momo("Ok")], "another emoji is no list")
         // A smiley doesn't close the bracket of a note.
         for (line, words) in [("Fine :) (see — Pip)", "Fine :) (see)"), ("Fine (see (details) — Pip)", "Fine (see (details))"),
-                              ("Fine :) (see (details — Pip))", "Fine :) (see (details))"), ("Fine (done) — Pip)", "Fine (done)")] {
+                              ("Fine :) (see (details — Pip))", "Fine :) (see (details))"), ("Fine (done) — Pip)", "Fine (done)"),
+                              // Japanese has wide brackets, and some people mix them.
+                              ("はい（メモ — Pip）", "はい（メモ）"), ("はい（メモ（一つ）と、 — Pip）🍜", "はい（メモ（一つ）と、）"), ("はい（済み） — Pip）", "はい（済み）"),
+                              ("はい（メモ (note — Pip)）", "はい（メモ (note)）"), ("はい（メモ — Pip)", "はい（メモ)")] {
             XCTAssertEqual(v(line), [pip(words)], line)
             XCTAssertEqual(v(line + "\n\nAll good.\n— Momo"), [pip(words), momo("All good.")], line)
         }
