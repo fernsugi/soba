@@ -19,6 +19,7 @@ test('the name comes from the words around the link, and each file is there once
   assert.deepEqual(list.map((f) => [f.id, f.name, f.kind]), [['a1', 'park.jpg', 'photo'], ['b2', 'Trip plan.docx', 'words'], ['abcdef', '', 'words']]);
   assert.deepEqual(filesIn(`[https://bank.example/x.pdf](https://bad.example/y.pdf)`).map((f) => [f.name, f.site]), [['y.pdf', 'bad.example']], 'a false name never hides the real place');
   assert.deepEqual(filesIn(`1) cat.wav (voice, 3 MB): ${D}c1/view\n“tea.mp3”、${D}c2/view\nSee v1.2 of it: ${D}c3/view\nlist.pdf is not here: ${DOC}/edit`).map((f) => [f.name, f.kind]), [['cat.wav', 'sound'], ['tea.mp3', 'sound'], ['', 'other'], ['list.pdf', 'paper']]);
+  assert.deepEqual(filesIn(`See https://x.example/y.pdf and ${D}a1/view\n猫の写真.jpg：${D}a2/view\nmenu.pdf ${D}a3/view, tea.mp3 ${D}a4/view、${D}a5/view`).map((f) => f.name), ['y.pdf', '', '猫の写真.jpg', 'menu.pdf', 'tea.mp3', ''], 'a name belongs to one link only');
   assert.deepEqual(filesIn('📎 Mochi, look at 52', { own: true }), []);
   assert.deepEqual(filesIn('📎 lake.txt', { own: true }).map((f) => [f.name, f.url]), [['lake.txt', '']]);
   assert.deepEqual(filesIn('📎 lake.txt'), []);

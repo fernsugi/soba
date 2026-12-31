@@ -35,10 +35,11 @@ export function filesIn(text, { own = false } = {}) {
   const found = new Map(), lines = text.split('\n');
   const put = (file, name) => { const known = found.get(file.id); if (!known) found.set(file.id, { ...file, ...told(file, name) }); else if (!known.named) Object.assign(known, told(known, name)); };
   for (const [i, line] of lines.entries()) {
-    const links = line.includes('http') ? marks(line).filter((bit) => bit.url) : [], above = CLIP.exec(lines[i - 1] ?? '')?.[1];
+    const links = line.includes('http') ? marks(line).filter((bit) => bit.url) : []; let read = 0; const above = CLIP.exec(lines[i - 1] ?? '')?.[1];
     for (const { url, words } of links) {
-      const file = fileAt(url), alone = line.trim() === url;
-      if (file) put(file, words !== url && !/^https?:/i.test(words) ? words.replace(/^🖼️ /u, '') : alone && above && !above.includes('http') ? above : before(line, url));
+      const file = fileAt(url), alone = line.trim() === url, at = line.indexOf(url, read), free = line.slice(read, Math.max(at, read)); // Only the words since the link before it. A name belongs to one link.
+      if (at >= 0) read = at + url.length;
+      if (file) put(file, words !== url && !/^https?:/i.test(words) ? words.replace(/^🖼️ /u, '') : alone && above && !above.includes('http') ? above : before(free));
     }
     const name = own && !links.length && CLIP.exec(line)?.[1];
     if (name && kindOf(name) && !/https?:/.test(lines[i + 1] ?? '')) put({ id: `📎 ${name}`, url: '', drive: false, name, kind: kindOf(name) }, name);
@@ -46,7 +47,7 @@ export function filesIn(text, { own = false } = {}) {
   return [...found.values()];
 }
 /** “1) cat.wav (voice): link” has a name, too: the last word before the link that looks like one. */
-const before = (line, url) => line.slice(0, line.indexOf(url)).split(/[\s/:*"“”「」『』()（）<>|,、]+/u).findLast(kindOf) ?? '';
+const before = (words) => words.split(/[\s/:：*"“”「」『』()（）<>|,，、。;；]+/u).findLast(kindOf) ?? '';
 /** A name with an ending tells what kind of file it is. */
 const told = (file, name) => (filled(name) ? { name: bare(name).trim(), named: true, kind: kindOf(name) ?? file.kind } : {});
 
