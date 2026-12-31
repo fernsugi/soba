@@ -179,6 +179,8 @@ import SwiftUI
         var visit: Int, turn: Int, until: Date
         /// All that the box said before these words. At first it was empty.
         var before: [String] = []
+        /// The other cards you saw then. Maybe you asked for the same thing two times.
+        var others: [Item] = []
         /// What Bin had already, as short numbers. An older copy of something alike proves nothing.
         var old: Set<Int>
     }
@@ -199,13 +201,23 @@ import SwiftUI
         func tidying(_ b: Binned) -> Bool { b.when >= ago && b.item.map { copy in Self.same(copy, item) && before.contains { Self.says(copy, $0) } } == true }
         // You changed your reply? Then Bin counts as it was before your first one.
         let old = last?.old ?? Set((real?.bin ?? []).filter { !tidying($0) }.map(Self.code))
-        sent.append(Sent(words: words.trimmed, item: item, visit: visit, turn: turn, until: Date() + lookTime, before: before, old: old))
+        let others = (last?.others ?? []) + (real?[item.tab] ?? []).filter { $0.col != item.col && !Self.same($0, item) }
+        sent.append(Sent(words: words.trimmed, item: item, visit: visit, turn: turn, until: Date() + lookTime, before: before, others: others, old: old))
     }
     private static func code(_ row: Binned) -> Int { [row.when, row.text].hashValue }
     /// The words alone. Spaces and line breaks can come out in another way.
     private static func flat(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
-    /// Does the box in this copy have just these words? A bro's note in brackets behind them changes nothing.
-    private static func says(_ copy: Item, _ words: String) -> Bool { let said = flat(copy.said); return said.hasPrefix(words) && (said.dropFirst(words.count).trimmingPrefix(" ").first.map("(（[".contains) ?? true) }
+    /// Does the box in this copy have just these words? A bro's note in brackets behind them changes nothing. But “(Yes) or no” isn't an empty box.
+    private static func says(_ copy: Item, _ words: String) -> Bool {
+        let said = flat(copy.said), words = words.filled || !said.hasPrefix("(blank)") ? words : "(blank)"
+        return said == words || words.filled && said.hasPrefix(words) && said.dropFirst(words.count).trimmingPrefix(" ").first.map("(（[".contains) == true
+    }
+    /// Are your words in this text? “No” isn't in “Nobody”. And “Rice” is in “Rice and soup”, too, so the other words you know go out first, the longest ones at the very first.
+    private static func has(_ text: String, _ mine: String, besides others: [String]) -> Bool {
+        let rest = others.filter { $0 != mine && $0.contains(mine) }.sorted { $0.count > $1.count }.reduce(flat(text)) { $0.replacingOccurrences(of: $1, with: " ") }
+        let letter = #"[\p{Latin}\p{N}]"#
+        return rest.range(of: "(?<!\(letter))\(NSRegularExpression.escapedPattern(for: mine))(?!\(letter))", options: .regularExpression) != nil
+    }
     /// Is this copy the very card you replied to, with nothing new in it?
     private static func same(_ copy: Item, _ card: Item) -> Bool { copy.tab == card.tab && copy.cells.dropLast().map(flat) == card.cells.dropLast().map(flat) }
 
@@ -223,24 +235,23 @@ import SwiftUI
         }
         if let now = fresh[item.tab].first(where: { $0.id == item.id }) {
             // An empty gold box means a bro has read it. That's settled, also when the item goes to Bin a moment later.
-            // Much later, other words can be your own, from your computer.
-            return !now.said.filled ? .settled : Self.flat(now.said) == mine ? .there : soon ? .lost : .settled
+            // Much later, or under a newer answer, other words can be your own, from your computer.
+            return !now.said.filled ? .settled : Self.flat(now.said) == mine ? .there : soon && Self.same(now, item) ? .lost : .settled
         }
         if fresh[item.tab].contains(where: { $0.col == item.col && Self.flat($0.said) == mine }) { return .there } // Only the question has other words now.
-        // It went to Bin. Is your reply in its copy? Bros sometimes add a note behind your words. But “Red bowl” is inside “Red bowl, please”, too,
-        // so first all longer words go out that aren't your new ones: yours from before, and the card's own, like “Pick one: Red bowl / Blue bowl”.
+        // It went to Bin. Is there a copy of the very card you replied to? Then look for your words only there. The other ones have a newer answer, or they're just another card with the same question.
         func name(_ i: Item) -> [String] { i.cells.prefix(i.tab == .draft ? 2 : 1).map(Self.flat) }
-        let new = bin(), copies = new.compactMap(\.item).filter { $0.tab == item.tab && name($0) == name(item) }
-        let lines = item.cells.dropLast().flatMap { $0.split(separator: "\n") }.map { Self.flat(String($0)) }
-        let longer = (s.before + lines).filter { $0 != mine && $0.contains(mine) }.sorted { $0.count > $1.count }
-        func has(_ text: String) -> Bool { longer.reduce(Self.flat(text)) { $0.replacingOccurrences(of: $1, with: " ") }.contains(mine) }
-        if copies.contains(where: { has($0.said) }) || new.contains(where: { b in b.item == nil && has(b.text) && name(item).allSatisfy(Self.flat(b.text).contains) }) { return .settled }
-        // Look at the copies of the very card you replied to. Are there none, then at those with the same title.
-        let same = copies.filter { Self.same($0, item) }, near = same.isEmpty ? copies : same, empty = near.filter { Self.says($0, "") }
-        // Only what the box said before? Then nobody saw your new words. Under other words of the card, an empty box alone doesn't say that.
-        if near.allSatisfy({ copy in s.before.contains { Self.says(copy, $0) } }), !same.isEmpty || near.count > empty.count { return .lost }
-        // An empty box under a newer answer, or under a newer text of a draft? Then a bro had read you.
-        if same.isEmpty, !empty.isEmpty, item.tab != .inbox { return .settled }
+        let new = bin(), copies = new.compactMap(\.item).filter { c in c.tab == item.tab && name(c) == name(item) && !s.others.contains { Self.same($0, c) } }
+        let very = copies.filter { Self.same($0, item) }, near = very.isEmpty ? copies : very
+        // Your words are in it, maybe with a bro's note behind them? All is well. Some bros save a card in their own way, with the whole question. So its words don't count as yours.
+        let question = item.cells.dropLast().flatMap { [$0] + $0.split(separator: "\n").map(String.init) }.map(Self.flat)
+        func inside(_ b: Binned) -> Bool { b.item == nil && name(item).allSatisfy(Self.flat(b.text).contains) && Self.has(b.text, mine, besides: s.before + question) }
+        if near.contains(where: { Self.has($0.said, mine, besides: s.before) }) || new.contains(where: inside) { return .settled }
+        func old(_ c: Item) -> Bool { s.before.contains { $0 != mine && Self.says(c, $0) } }
+        // A newer answer, and your old words aren't under it? Whoever wrote that one had read you.
+        if item.tab != .inbox, copies.contains(where: { !Self.same($0, item) && (Self.says($0, "") || !old($0)) }) { return .settled }
+        // Only what the box said before? Then nobody saw your new words. An empty box proves that only under the very same answer.
+        if !near.isEmpty, near.allSatisfy({ old($0) && (!very.isEmpty || !Self.says($0, "")) }) { return .lost }
         // Nothing to go by. Right after your words that's a note. Much later you may have changed them somewhere else, or Bin was tidied, so nobody knows.
         return soon ? .lost : .settled
     }

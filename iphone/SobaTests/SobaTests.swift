@@ -289,25 +289,46 @@ final class SobaTests: XCTestCase {
         await back(); await store.answer(try card(), "Old bowl"); await sheet.set("In", 6, 3, "New bowl, from my computer")
         note = await look(); XCTAssertNil(note, "the same, and the card is still there")
         try await copy(it, ""); await clear(); note = await look(); XCTAssertNil(note, "not yours any more")
-
-        // By the rules: you want another try, so a bro writes a new answer and clears only your reply. Then you finish the card on your computer.
-        let out = try XCTUnwrap(store.data?[.out].first { $0.answered })
-        for time in [0, 120.0] { // Much later, or right away.
-            store.lookTime = time; for (i, c) in out.cells.enumerated() { await sheet.set("Out", 3 + i, out.col, c) }; await store.refresh()
-            await store.answer(try XCTUnwrap(store.data?[.out].first { $0.col == out.col }), "Shorter, please"); await sheet.set("Out", 4, out.col, "Soba! 🍜"); await sheet.set("Out", 5, out.col, "")
-            try await copy(Item(tab: .out, col: out.col, cells: [out.cells[0], "Soba! 🍜", ""]), ""); for r in 3...5 { await sheet.set("Out", r, out.col, "") }
-            note = await look(); XCTAssertNil(note, "a bro had read your words")
-
-            // A bro reads “Nice!”, and you change it. The bro adds a line to the answer, and tidies the card with your old words.
-            for (i, c) in out.cells.enumerated() { await sheet.set("Out", 3 + i, out.col, c) }; await store.refresh()
-            for w in ["Nice!", "Nice, but shorter please"] { await store.answer(try XCTUnwrap(store.data?[.out].first { $0.col == out.col }), w) }
-            try await copy(Item(tab: .out, col: 9, cells: [out.cells[0], "Another one.", ""]), "") // You had asked for the same thing two times.
-            try await copy(Item(tab: .out, col: out.col, cells: [out.cells[0], out.cells[1] + "\n\nThank you!\n— Miso", ""]), "Nice!"); for r in 3...5 { await sheet.set("Out", r, out.col, "") }
-            note = await look(); XCTAssertTrue(note?.contains("Your reply: Nice, but shorter please") == true, "the bro saw only your first words")
+        await back(); await store.answer(try card(), "Tea"); await store.answer(try card(), "No"); try await copy(it, "Tea (Nobody else wants one)"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: No") == true, "“No” isn't in “Nobody”")
+        await back(); await store.answer(try card(), "Tall bowl"); try await copy(it, "(Tall) or small, both are fine"); await clear()
+        note = await look(); XCTAssertNil(note, "you changed it on your computer. A reply can begin with a bracket, too, so that's no empty box")
+        await back(); await store.answer(try card(), "Flat bowl"); try await copy(it, "(blank) (nobody answered)"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Flat bowl") == true, "but this one is empty, with a bro's note")
+    }
+    /// In Out a card can get a newer answer. Whoever wrote that one had read your reply, but not when your old words are still under it.
+    @MainActor func testANewerAnswerMeansThatABroHadReadYou() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory()); await store.open(sheet)
+        let roses = "Roses are red.\n— Yuzu ", violets = "Violets are blue.\n— Pipi"
+        var ask = "", n = 0
+        func put(_ col: Int, _ cells: [String] = ["", "", ""]) async { for (i, c) in cells.enumerated() { await sheet.set("Out", 3 + i, col, c) } }
+        func bin(_ answer: String, _ said: String = "(blank)") async throws { _ = try await sheet.append(under: Area(tab: "Bin", row: 2, col: 1, rows: 1, cols: 2), [Soba.stamp(Date()), "Out | Your request: \(ask) | Agent’s answer: \(answer) | Your reply: \(said)"]) }
+        /// You say these words, and put the phone away. A bro does something, and in the end the card is in Bin. What do you hear when you come back?
+        func day(_ words: [String], other: String? = nil, _ bro: () async throws -> Void) async throws -> String? {
+            n += 1; ask = "A poem for day \(n)?"; await put(9, [ask, roses, ""]); if let other { await put(10, [ask, other, ""]) }; await store.refresh()
+            for w in words { await store.answer(try XCTUnwrap(store.data?[.out].first { $0.col == 9 }), w) }
+            try await bro(); if await sheet.tabs["Out"]?.at(4, 9) == roses { await put(9) }; await put(10)
+            await store.cameBack(); let note = store.notice; store.seen(); return note
         }
-        store.lookTime = 0; for (i, c) in out.cells.enumerated() { await sheet.set("Out", 3 + i, out.col, c) }; await store.refresh()
-        await store.answer(try XCTUnwrap(store.data?[.out].first { $0.col == out.col }), "Shorter, please"); try await copy(out, ""); try await copy(Item(tab: .out, col: 9, cells: [out.cells[0], "Another one.", ""]), ""); for r in 3...5 { await sheet.set("Out", r, out.col, "") }
-        note = await look(); XCTAssertTrue(note?.contains("Your reply: Shorter, please") == true, "you asked for the same thing two times, and only the other one was read")
+        for time in [0, 120.0] { // Much later, or right away.
+            store.lookTime = time
+            var note = try await day(["Shorter, please"]) { try await bin("Roses. — Yuzu") }
+            XCTAssertNil(note, "you wanted another try. The newer answer shows that a bro had read you, and then you finished the card on your computer")
+            note = try await day(["Shorter, please"]) { try await bin("Roses are red. — Yuzu") }
+            XCTAssertTrue(note?.contains("Your reply: Shorter, please") == true, "still the old answer, so nobody did. Other line breaks in the copy change nothing")
+            note = try await day(["Nice!", "Nice, but shorter please"]) { try await bin(roses, "Nice!"); try await bin("Roses. — Yuzu") }
+            XCTAssertNil(note, "a careful bro saved a copy, saw your new words, stopped, and made a better answer")
+            note = try await day(["Nice!", "Nice, but shorter please"]) { try await bin("Roses are red. Here you are! — Yuzu", "Nice!") }
+            XCTAssertTrue(note?.contains("Your reply: Nice, but shorter please") == true, "a newer answer, but with your old words under it")
+            note = try await day(["Nice!", "Hm, no", "Nice!"]) { try await bin(roses, "Hm, no"); try await bin("Roses are red. Here you are! — Yuzu", "Nice!") }
+            XCTAssertNil(note, "your last words are the same as your first ones, and they're there")
+            note = try await day(["Nice!", "Shorter, please"], other: violets) { try await bin(roses, "Nice!"); try await bin(violets, "Shorter, please") }
+            XCTAssertTrue(note?.contains("Your reply: Shorter, please") == true, "you asked for two poems, and that one is your other card")
+            note = try await day(["Shorter, please"], other: violets) { try await bin(violets); try await bin(roses) }
+            XCTAssertTrue(note?.contains("Your reply: Shorter, please") == true, "the same, and only the other one was read")
+        }
+        let note = try await day(["Shorter, please"]) { await put(9, [ask, "Roses.\n— Yuzu", "Thanks!"]) }
+        XCTAssertNil(note, "the card is still there, and you went on with the newer answer on your computer")
     }
     /// Someone adds a row above “Your reply”. Then nothing is written, and the app says why.
     func testAMovedRowStopsEveryWrite() async throws {
