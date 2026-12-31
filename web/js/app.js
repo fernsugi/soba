@@ -1,5 +1,5 @@
 // Every page of Soba, drawn from the store. The look is copied from the iPhone app.
-import { fileShelf } from './files.js';
+import { fileShelf, picked } from './files.js';
 import { bowl, face, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
@@ -39,6 +39,7 @@ export function start(store, root) {
   /** Where you are: a tab, and the pages opened on top of it. Going back is the browser's own Back. */
   let place = { tab: 'home', pages: [] }, step = 0, way = '';
   const trail = [place];
+  let kept = picked(); // Photos and files that you didn't send yet.
   const scrolls = new Map(), folds = new Set(), finds = {}, shown = {};
   let drawn = [], card = null, gone = null, seenUndo = 0, dialog = null, menu = false, edit = null, live = null, pause = 0;
   /** In a wide window: the page that opened by itself, and which row is open. */
@@ -82,7 +83,7 @@ export function start(store, root) {
   /** New data waits while you type or talk. After a minute of silence it comes in, even if the cursor is still in the box. */
   function typing() { store.typing(true); clearTimeout(pause); pause = setTimeout(() => store.typing(false), 60000); }
   /** Signed out or closed: nothing you saw stays behind in this page. */
-  function forget() {
+  function forget() { kept = picked();
     place = { tab: 'home', pages: [] }; step = 0; way = ''; trail.length = 0; trail.push(place);
     scrolls.clear(); folds.clear();
     for (const o of [finds, shown, last]) for (const k of Object.keys(o)) delete o[k];
@@ -212,7 +213,7 @@ export function start(store, root) {
       top.append(name, stop);
       el.append(top);
     }
-    if (now.files) { more = fileShelf(el, { changed: () => grow(), tell: (words) => store.say(words, 5) }); more.label(); el.append(more.el); go.before(more.plus); }
+    if (now.files) { more = fileShelf(el, kept, { changed: () => grow(), tell: (words) => store.say(words, 5) }); more.label(); el.append(more.el); go.before(more.plus); }
     el.append(news, line);
     draw(go, [], [icon(now.editing ? 'check' : 'up')]);
     box.oninput = () => { typing(); store.setWord(now.key, box.value === (now.start ?? '') ? '' : box.value); draft = store.word(now.key); grow(); };
