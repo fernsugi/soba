@@ -240,6 +240,10 @@ final class SobaTests: XCTestCase {
         note = await look(); XCTAssertNil(note, "that copy is another card with the same question")
         await back(); try await copy(it, ""); await store.refresh(); await store.answer(try card(), "New bowl"); await clear()
         note = await look(); XCTAssertTrue(note?.contains("Your reply: New bowl") == true, "that copy is from just now: a bro was tidying already")
+        await back(); await sheet.set("In", 6, 3, "From my computer"); try await copy(it, "From my computer (said in our chat, too)"); await store.refresh(); await store.answer(try card(), "Last bowl"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Last bowl") == true, "the same, and the bro added a note")
+        await back(); try await copy(it, ""); await sheet.set("In", 6, 3, "Also from my computer"); await store.refresh(); await store.answer(try card(), "Cold bowl"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Cold bowl") == true, "that copy is even older than your words from the computer")
 
         await back(); await store.answer(try card(), "Red bowl"); await store.answer(try card(), "Blue bowl")
         try await copy(it, "Red bowl"); try await add("Custom | Wish: More emojis"); await clear()
@@ -258,7 +262,11 @@ final class SobaTests: XCTestCase {
         try await copy(Item(tab: .inbox, col: 3, cells: [it.cells[0], "Another party.", it.cells[2], ""]), "Yes"); await clear()
         note = await look(); XCTAssertTrue(note?.contains("Your reply: Tea bowl") == true, "another card with the same question changes nothing")
         store.lookTime = 120; await back(); await store.answer(try card(), "Red bowl, please"); await store.answer(try card(), "Red bowl"); try await add("\(it.cells[0]) → Red bowl, please"); await clear()
-        note = await look(); XCTAssertTrue(note?.contains("Your reply: Red bowl") == true, "a bro saved your old words in another way"); store.lookTime = 0
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Red bowl") == true, "a bro saved your old words in another way")
+        await back(); await store.answer(try card(), "Blue bowl"); try await add("In: \(it.cells[0]) \(it.cells[2]) → nobody answered"); await clear()
+        note = await look(); XCTAssertTrue(note?.contains("Your reply: Blue bowl") == true, "those words are the question's own")
+        await back(); await store.answer(try card(), "Blue bowl"); try await add("In: \(it.cells[0]) \(it.cells[2]) → Blue bowl"); await clear()
+        note = await look(); XCTAssertNil(note, "and here are yours, too"); store.lookTime = 0
         await back(); await store.answer(try card(), "Both"); try await copy(it, "Both (and yes in our chat)"); await clear()
         note = await look(); XCTAssertNil(note, "a bro added a note behind your words")
 
@@ -289,6 +297,13 @@ final class SobaTests: XCTestCase {
             await store.answer(try XCTUnwrap(store.data?[.out].first { $0.col == out.col }), "Shorter, please"); await sheet.set("Out", 4, out.col, "Soba! 🍜"); await sheet.set("Out", 5, out.col, "")
             try await copy(Item(tab: .out, col: out.col, cells: [out.cells[0], "Soba! 🍜", ""]), ""); for r in 3...5 { await sheet.set("Out", r, out.col, "") }
             note = await look(); XCTAssertNil(note, "a bro had read your words")
+
+            // A bro reads “Nice!”, and you change it. The bro adds a line to the answer, and tidies the card with your old words.
+            for (i, c) in out.cells.enumerated() { await sheet.set("Out", 3 + i, out.col, c) }; await store.refresh()
+            for w in ["Nice!", "Nice, but shorter please"] { await store.answer(try XCTUnwrap(store.data?[.out].first { $0.col == out.col }), w) }
+            try await copy(Item(tab: .out, col: 9, cells: [out.cells[0], "Another one.", ""]), "") // You had asked for the same thing two times.
+            try await copy(Item(tab: .out, col: out.col, cells: [out.cells[0], out.cells[1] + "\n\nThank you!\n— Miso", ""]), "Nice!"); for r in 3...5 { await sheet.set("Out", r, out.col, "") }
+            note = await look(); XCTAssertTrue(note?.contains("Your reply: Nice, but shorter please") == true, "the bro saw only your first words")
         }
         store.lookTime = 0; for (i, c) in out.cells.enumerated() { await sheet.set("Out", 3 + i, out.col, c) }; await store.refresh()
         await store.answer(try XCTUnwrap(store.data?[.out].first { $0.col == out.col }), "Shorter, please"); try await copy(out, ""); try await copy(Item(tab: .out, col: 9, cells: [out.cells[0], "Another one.", ""]), ""); for r in 3...5 { await sheet.set("Out", r, out.col, "") }
