@@ -41,7 +41,7 @@ test('reply to an item, then change the reply', { skip }, async () => {
   await p.tap('Write a reply'); await p.sees('Why');
   assert.equal(await focused(p), 'TEXTAREA', 'the box is ready to type');
   await p.type('Green, please'); await p.tap('Send'); await p.sees('2 things for you'); await p.sees('Reply saved');
-  await p.tap('Which cover'); await p.sees('You replied'); await p.wait(650); assert.match(await p.run(() => document.querySelector('.you').innerText), /^You\s+Green, please\s+Edit$/); await p.tap('Edit');
+  await p.tap('Which bowls'); await p.sees('You replied'); await p.wait(650); assert.match(await p.run(() => document.querySelector('.you').innerText), /^You\s+Green, please\s+Edit$/); await p.tap('Edit');
   assert.equal(await typed(p), 'Green, please');
   await p.type(' 💚'); await p.tap('Save'); await p.sees('Reply changed');
   assert.equal((await sheet()).In[5][2], 'Green, please 💚');
