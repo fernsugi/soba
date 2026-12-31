@@ -253,7 +253,7 @@ extension String {
         func anotherAnswer(_ i: Int) -> Bool {
             if i >= lastSign || lines[i + 1].filled { return false }
             // A list can pair each item with a name, like “• Soup — Pip”.
-            if lines[i].bareEmoji.range(of: #"^\s*(?:>\s*)*(?:[•◦▪*+–—✅⬜👉-]|\d+[.)])\s"#, options: .regularExpression) != nil { return false }
+            if lines[i].fits(#"^\s*(?:>\s*)*(?:(?:[•◦▪*+–—✅⬜👉-]\uFE0F?|\d+[.)])\s|\d\uFE0F?\u20E3|[①-⑳🔟・])"#) { return false }
             var next = i + 2
             while next < lastSign, !lines[next].filled { next += 1 }
             return !alone(next)
@@ -263,10 +263,10 @@ extension String {
             var words = part.joined(separator: "\n").trimmed
             part = []
             guard words.filled else { return }
-            // In “(a note — Pip)” the last bracket belongs to the note. A smiley like :) before it closes nothing.
+            // In “(a note — Pip)” the last bracket belongs to the note. A smiley like :) before it closes nothing. Japanese has wide brackets, and some people mix them.
             var open = 0
-            for c in words.unicodeScalars { if c == "(" { open += 1 } else if c == ")", open > 0 { open -= 1 } }
-            words += String(repeating: ")", count: min(open, tail.unicodeScalars.filter { $0 == ")" }.count))
+            for c in words.unicodeScalars { if c == "(" || c == "（" { open += 1 } else if c == ")" || c == "）", open > 0 { open -= 1 } }
+            words += String(tail.unicodeScalars.filter { $0 == ")" || $0 == "）" }.prefix(open))
             // “Pick one: …” under a sign still belongs to that bro.
             if name == nil, !list.isEmpty, !words.contains("\n"), words.range(of: Item.pick, options: [.regularExpression, .caseInsensitive]) != nil { list[list.count - 1].text += "\n\n" + words }
             else { list.append(Voice(name: name, text: words)) }
@@ -274,7 +274,7 @@ extension String {
         for (i, line) in lines.enumerated() {
             // A sign has its own line, or it follows the last words. It may also end a paragraph before another signed answer, but “Who — Pip?” stays a question.
             // The browser has the same rules, voices in web/js/sheet.js. “I asked — Pip” at the end of a paragraph can still look like a sign.
-            if let s = signs[i], i == last || alone(i) || (anotherAnswer(i) && s.tail.bareEmoji.range(of: #"^[*_\s)\p{Extended_Pictographic}\p{Emoji_Component}]*$"#, options: .regularExpression) != nil) {
+            if let s = signs[i], i == last || alone(i) || (anotherAnswer(i) && s.tail.fits(#"^[*_\s)）\p{Extended_Pictographic}\p{Emoji_Component}]*$"#)) {
                 part.append(s.before)
                 close(known.first { $0.caseInsensitiveCompare(s.name) == .orderedSame }, tail: s.tail)
             } else { part.append(line) }
@@ -436,6 +436,8 @@ extension String {
     var filled: Bool { !trimmed.isEmpty }
     /// Some keyboards put a hidden letter after an emoji. It looks the same, but the iPhone compares whole letters, so a search for “⏳” would miss it.
     var bareEmoji: String { String(unicodeScalars.filter { $0 != "\u{FE0F}" }) }
+    /// Does it look like this? It reads sign by sign, just like the browser. The iPhone's other search compares whole letters, and “1️⃣” is one letter there.
+    func fits(_ pattern: String) -> Bool { (try? NSRegularExpression(pattern: pattern))?.firstMatch(in: self, range: NSRange(startIndex..., in: self)) != nil }
     /// Wide letters, like “ｓｏｂａ” from a Japanese keyboard, find the same words.
     func has(_ words: String) -> Bool {
         func find(_ words: String, in all: String) -> Bool { all.range(of: words, options: [.caseInsensitive, .widthInsensitive], locale: .current) != nil }
