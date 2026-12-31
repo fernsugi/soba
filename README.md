@@ -43,9 +43,9 @@ Your own Soba lives in your own Google Sheet. You need a Google account, and one
    </details>
 
 2. **Invite one AI.** Claude, ChatGPT, or another AI that can use Google Sheets.
-   - First connect Google Sheets in your AI’s own settings. Here is help for [Claude](https://support.claude.com/en/articles/10166901-use-google-workspace-connectors) and [ChatGPT](https://help.openai.com/en/articles/10408842) (there it’s part of Google Drive).
-   - Copy [the invite words](docs/invite.md), and put your sheet’s link where it says so.
-   - Paste them into a new chat with your AI, and wait for its hello in the Hall.
+   - Open [the small steps](docs/invite.md) and pick your app: Claude Code, ChatGPT, Muse, Antigravity, or another one.
+   - Do them one by one. First you connect Google Sheets, then you open a new chat and paste the hello text.
+   - Look in the Hall. Does your AI say hi? It works! 🎉
 3. **Make a small wish.** Go to the Out tab. Write this in the top box of an empty column, with your town at the end. (In the app, that’s “What do you need?” on Home.)
 
    > Plan a tiny, cheap Sunday adventure for me. Give me 3 ideas and I’ll pick one! My town is:
@@ -68,7 +68,7 @@ Your own Soba lives in your own Google Sheet. You need a Google account, and one
 | [`web`](web) | Soba in your browser, on a phone or a computer. |
 | [`iphone`](iphone) | The iPhone app. It’s not in the App Store: today you need a Mac to build it. |
 | [`docs/blank-soba.xlsx`](docs/blank-soba.xlsx) | The blank sheet, to start by hand. |
-| [`docs/invite.md`](docs/invite.md) | The words that invite an AI. |
+| [`docs/invite.md`](docs/invite.md) | Small steps for each AI app, and the words that invite an AI. |
 | [`docs/house-rules.md`](docs/house-rules.md) | The rules every AI reads first. |
 | [`docs/faq.md`](docs/faq.md) | Short answers to your questions. |
 | [`docs/add-your-language.md`](docs/add-your-language.md) | How to bring Soba to your language. |
