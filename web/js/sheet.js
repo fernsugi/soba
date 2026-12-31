@@ -151,7 +151,7 @@ export function voices(text, names) {
   const anotherAnswer = (i) => {
     if (i >= lastSign || filled(lines[i + 1])) return false;
     // A list can pair each item with a name, like “• Soup — Pip”.
-    if (/^\s*(?:>\s*)*(?:[•◦▪*+–—-]|\d+[.)])\s/.test(lines[i])) return false;
+    if (/^\s*(?:>\s*)*(?:[•◦▪*+–—-]|[✅⬜👉]\uFE0F?|\d+[.)])\s/u.test(lines[i])) return false;
     let next = i + 2;
     while (next < lastSign && !filled(lines[next])) next++;
     return !alone(lines[next]);

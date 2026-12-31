@@ -414,6 +414,14 @@ test('names on list items stay in the answer above a standalone sign', () => {
     ], start);
   }
 });
+test('names on emoji list items stay put, while other emoji can start a signed answer', () => {
+  const read = (text) => voices(text, ['Pip', 'Momo']);
+  for (const marker of ['✅', '⬜', '👉']) for (const variant of ['', '\uFE0F']) {
+    const text = marker + variant + ' Soup — Pip\n\nOk';
+    same(read(text + '\n— Momo'), [{ name: 'Momo', text }]);
+  }
+  same(read('🍜 Soup — Pip\n\nOk\n— Momo'), [{ name: 'Pip', text: '🍜 Soup' }, { name: 'Momo', text: 'Ok' }]);
+});
 test('a smiley before a signed note keeps its closing parenthesis', () => {
   for (const [line, text] of [
     ['Fine :) (see — Pip)', 'Fine :) (see)'],
