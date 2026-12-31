@@ -552,11 +552,11 @@ export class Store {
       return false;
     }
   }
-  /** A photo that Soba saved, or null. No net, or no permission? Then you see its small sign, and nothing else happens. */
+  /** A photo that Soba saved, or null when there's none for Soba. Undefined means: not now, like without a net. Then the page may ask again. */
   async photo(id) {
     const soba = this.#soba, visit = this.#visit;
-    if (!soba || this.paused || this.#over || this.leaving) return null;
-    try { const blob = await soba.backend.photo(id); return visit === this.#visit && !this.#over && !this.leaving ? blob : null; } catch { return null; }
+    if (!soba || this.paused || this.#over || this.leaving) return undefined;
+    try { const blob = await soba.backend.photo(id); return visit === this.#visit && !this.#over && !this.leaving ? blob : null; } catch { return undefined; }
   }
   finish(item) { this.soon(item.tab === 'Out' && item.needsYou ? say('Done! Moving to Bin…') : say('Moving to Bin…'), { show: (s) => s.remove(item) }, (soba) => soba.moveToBin(item)); }
   sendDraft(item, who) {

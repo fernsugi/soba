@@ -38,13 +38,15 @@ export function filesIn(text, { own = false } = {}) {
     const links = line.includes('http') ? marks(line).filter((bit) => bit.url) : [], above = CLIP.exec(lines[i - 1] ?? '')?.[1];
     for (const { url, words } of links) {
       const file = fileAt(url), alone = line.trim() === url;
-      if (file) put(file, words !== url && !/^https?:/i.test(words) ? words.replace(/^🖼️ /u, '') : alone && above && !above.includes('http') ? above : '');
+      if (file) put(file, words !== url && !/^https?:/i.test(words) ? words.replace(/^🖼️ /u, '') : alone && above && !above.includes('http') ? above : before(line, url));
     }
     const name = own && !links.length && CLIP.exec(line)?.[1];
     if (name && kindOf(name) && !/https?:/.test(lines[i + 1] ?? '')) put({ id: `📎 ${name}`, url: '', drive: false, name, kind: kindOf(name) }, name);
   }
   return [...found.values()];
 }
+/** “1) cat.wav (voice): link” has a name, too: the last word before the link that looks like one. */
+const before = (line, url) => line.slice(0, line.indexOf(url)).split(/[\s/:*"“”「」『』()（）<>|,、]+/u).findLast(kindOf) ?? '';
 /** A name with an ending tells what kind of file it is. */
 const told = (file, name) => (filled(name) ? { name: bare(name).trim(), named: true, kind: kindOf(name) ?? file.kind } : {});
 
@@ -54,8 +56,8 @@ export function withoutFiles(text) {
   return rest.join('\n').trim() || lines.filter((line, i) => !(fileAt(line.trim()) && CLIP.test(lines[i - 1] ?? ''))).join('\n');
 }
 
-/** All files in the sheet, the newest first, each one only once. `you` stands for yourself. What's open now comes before the older words in Hall and Bin. */
-export function allFiles(data, sheetID, you) {
+/** All files in the sheet, the newest first, each one only once. `you` stands for yourself, `own` is for the made-up data. What's open now comes before the older words in Hall and Bin. */
+export function allFiles(data, sheetID, you, own = false) {
   const all = new Map(), names = data.names;
   const add = (files, from, time = '') => { for (const f of files) {
     if (f.id === sheetID) continue;
@@ -65,14 +67,14 @@ export function allFiles(data, sheetID, you) {
   } };
   const item = (i, time) => {
     const c = i.cells;
-    if (i.tab === 'Out') { add(filesIn(c[0], { own: true }), you, time); for (const v of voices(c[1], names)) add(filesIn(v.text), v.name, time); } else {
+    if (i.tab === 'Out') { add(filesIn(c[0], { own }), you, time); for (const v of voices(c[1], names)) add(filesIn(v.text), v.name, time); } else {
       const w = i.signed(names); for (const x of w.cells.slice(0, -1)) add(filesIn(x), w.name, time);
       if (i.tab === 'Task') add(filesIn(w.cells.at(-1)), w.name, time);
     }
     if (i.tab !== 'Task') add(filesIn(i.said), you, time);
   };
   for (const tab of ['Out', 'In', 'Draft', 'Task']) for (const i of data.items[tab].toReversed()) item(i);
-  const old = [...data.hall.map((m) => ({ time: m.time, m })), ...data.bin.map((b) => ({ time: b.time, b }))].filter(({ m, b }) => (m ?? b).text.includes('http') || b?.text.includes('📎')).sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0));
+  const old = [...data.hall.map((m) => ({ time: m.time, m })), ...data.bin.map((b) => ({ time: b.time, b }))].filter(({ m, b }) => (m ?? b).text.includes('http') || (own && b?.text.includes('📎'))).sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0));
   for (const { time, m, b } of old) if (m) add(filesIn(m.text), m.from, time); else if (b.item) item(b.item, time); else add(filesIn(b.text), null, time);
   return [...all.values()].map((f) => ({ ...f, when: when(f.time) }));
 }

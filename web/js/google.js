@@ -49,11 +49,12 @@ export class GoogleSheets {
   async photo(id) {
     const ask = (more) => this.#net(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?${more}`, { method: 'GET', headers: { Authorization: `Bearer ${this.#key()}` }, signal: AbortSignal.timeout(60000), cache: 'no-store', referrerPolicy: 'no-referrer' });
     const about = await ask('fields=mimeType,size,trashed');
-    if (!about.ok) return null;
+    const no = (x) => { if (![403, 404].includes(x.status)) throw notSaved(x.status); return null; }; // Not Soba's file, or gone. Any other “no” may be over in a moment.
+    if (!about.ok) return no(about);
     const { mimeType = '', size, trashed } = await about.json();
     if (trashed || !/^image\/(?!svg)/.test(mimeType) || !(Number(size) <= 10 * 1024 * 1024)) return null;
     const answer = await ask('alt=media');
-    return answer.ok ? answer.blob() : null;
+    return answer.ok ? answer.blob() : no(answer);
   }
   #send(method, path, body) { return send(this.#net, method, this.#base + path, this.#key(), body); }
 }

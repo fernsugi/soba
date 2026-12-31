@@ -394,7 +394,7 @@ export function start(store, root) {
   const signOut = () => h('button', { type: 'button', class: 'quit', key: 'quit', onclick: () => { dialog = 'leave'; update(); } }, store.isDemo ? say('Close made-up data') : say('Sign out'));
   const lastLine = () => h('div', { class: 'lastline', key: 'lastline' }, signOut(), languagePicker());
 
-  const files = () => { if (known.data !== store.data) Object.assign(known, { data: store.data, list: store.data ? allFiles(store.data, store.sheetID, youLabel()) : [] }); return known.list; };
+  const files = () => { if (known.data !== store.data) Object.assign(known, { data: store.data, list: store.data ? allFiles(store.data, store.sheetID, youLabel(), store.isDemo) : [] }); return known.list; };
   const many = (room) => (room === 'files' ? files() : store.data?.[room])?.length;
   const fileName = (f) => (filled(f.name) ? f.name : { words: say('A Google Doc'), table: say('A Google Sheet'), slides: say('Google Slides') }[f.kind] ?? say('A file in Google Drive'));
   const aboutFile = (f) => [f.from ?? say('Your team'), f.when, f.site].filter(filled).join(' · ');
@@ -404,8 +404,10 @@ export function start(store, root) {
   async function fetchPhoto(f) {
     const photos = (known.photos ??= new Map());
     if (!f.drive || photos.has(f.id) || !['photo', 'other'].includes(f.kind)) return;
-    photos.set(f.id, null); // Asked once.
-    const blob = await store.photo(f.id), pic = blob && await createImageBitmap(blob).catch(() => null);
+    photos.set(f.id, null); // On its way.
+    const blob = await store.photo(f.id);
+    if (blob === undefined) { photos.delete(f.id); return; } // No net? Then the page asks again next time.
+    const pic = blob && await createImageBitmap(blob).catch(() => null);
     if (!pic || known.photos !== photos) return;
     const k = Math.min(1, 1200 / Math.max(pic.width, pic.height));
     photos.set(f.id, (canvas) => { canvas.width = Math.round(pic.width * k); canvas.height = Math.round(pic.height * k); canvas.getContext('2d').drawImage(pic, 0, 0, canvas.width, canvas.height); });
@@ -416,7 +418,7 @@ export function start(store, root) {
     try { await navigator.clipboard.writeText(f.url); store.say(say('The link is copied.')); } catch { store.say(say('Copying didn’t work.')); }
   }
   /** The files that a text talks about, each on a small card. */
-  const fileCards = (text, how) => { const all = filesIn(text, how); return all.length > 0 && h('div', { class: 'filecards', key: `cards-${all[0].id}` }, all.map(fileCard)); };
+  const fileCards = (text, how) => { const all = filesIn(text, how).filter((f) => f.id !== store.sheetID); return all.length > 0 && h('div', { class: 'filecards', key: `cards-${all[0].id}` }, all.map(fileCard)); };
   const fileCard = (f) => { const all = files().find((x) => x.id === f.id) ?? f; return h('button', { type: 'button', key: `file-${f.id}`, class: 'card filecard', onclick: () => openFile(all) }, look(all), h('span', { class: 'title' }, fileName(all)), icon('go', 'end')); };
   function onefile({ file: old }) {
     const f = files().find((x) => x.id === old.id) ?? old;
@@ -520,7 +522,7 @@ export function start(store, root) {
       h('select', { value, onchange: (e) => { if (e.target.value !== value) store.setTask(it, { [change]: e.target.value }); } }, [...new Set([...list, value])].map((v) => h('option', { key: v, value: v }, filled(v) ? label(v) : say('Not set')))));
     const content = () => h('article', { class: 'read', key: it.look, born: calm },
       h('div', { class: 'top' }, (it.tab !== 'Task' || !live) && tag(it.state, it.needsYou),
-        it.tab === 'Out' ? you(asked(`ask-${it.id}`, withoutFiles(it.title)), fileCards(c[0], { own: true }), !it.answered && live && !edit && small('request')) : [it.tab !== 'Task' && by(w.name), big(it.tab === 'In' && w.name ? c[0].trim() : it.title, how)]),
+        it.tab === 'Out' ? you(asked(`ask-${it.id}`, withoutFiles(it.title)), fileCards(c[0], { own: store.isDemo }), !it.answered && live && !edit && small('request')) : [it.tab !== 'Task' && by(w.name), big(it.tab === 'In' && w.name ? c[0].trim() : it.title, how)]),
       it.tab === 'In' && [part(say('Why'), c[1]), part(say('How'), !w.name && live ? it.how : c[2])],
       it.tab === 'Out' && [answers(live ? it.how : c[1]), fileCards(c[1])],
       it.tab === 'In' && fileCards(c.slice(0, 3).join('\n')),
