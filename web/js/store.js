@@ -35,10 +35,10 @@ const theirs = (item) => flat(item.cells.slice(0, -1).join(' '));
 const title = (item) => item.cells.slice(0, item.tab === 'Draft' ? 2 : 1).map(flat);
 /** Does a box have just these words? A helper's note in brackets behind them changes nothing. But “(Yes) or no” isn't an empty box. */
 const says = (item, words) => { const said = flat(item.said), w = words || (said.startsWith('(blank)') ? '(blank)' : ''); return said === w || (w !== '' && said.startsWith(w) && /^ ?[(（[]/.test(said.slice(w.length))); };
-const LETTER = /[\p{Script=Latin}\p{N}]/u;
-/** Are your words in this text? “No” isn't in “Nobody”. And “Rice” is in “Rice and soup”, too, so the other words you know go out first, the longest ones at the very first. */
-const has = (text, mine, others) => others.filter((w) => w !== mine && w.includes(mine)).sort((a, b) => b.length - a.length).reduce((t, w) => t.replaceAll(w, ' '), flat(text))
-  .split(mine).some((after, i, all) => i > 0 && !LETTER.test(all[i - 1].at(-1) ?? '') && !LETTER.test(after[0] ?? ''));
+const LETTER = '\\p{Script=Latin}\\p{N}';
+/** Are your words in this text? “No” isn't in “Nobody”, and “2” isn't in “table 22”. And “Rice” is in “Rice and soup”, too, so the other words you know go out first, the longest ones at the very first. */
+const has = (text, mine, others) => new RegExp(`(^|[^${LETTER}])${mine.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}(?![${LETTER}])`, 'u')
+  .test(others.filter((w) => w !== mine && w.includes(mine)).sort((a, b) => b.length - a.length).reduce((t, w) => t.replaceAll(w, ' '), flat(text)));
 
 export class Store {
   phase = 'welcome';

@@ -667,6 +667,8 @@ test('is it really your card in Bin, with really your words? Only then Soba is s
     assert.equal(await day(['Rice and soup', 'Rice'], () => copy('Rice'), minutes), null);
     assert.equal(await day(['Rice and soup', 'Rice'], () => copy('Rice (and tea, they said in our chat)'), minutes), null, 'helpers sometimes add a note');
     assert.match(await day(['Tea', 'No'], () => copy('Tea (Nobody else wants one)'), minutes), /“Reply: No”/, 'a note behind your old words. And “No” isn’t in “Nobody”');
+    assert.match(await day(['1', '2'], () => copy('1 (for table 22)'), minutes), /“Reply: 2”/, 'and “2” isn’t in “22”');
+    assert.equal(await day(['1', '2'], () => copy('2 (for table 22)'), minutes), null, 'but here it is');
     assert.match(await day(['Tea', 'Milk'], () => { copy('Tea'); bin('Custom | What?: Milk in every tea'); }, minutes), /“Reply: Milk”/, 'a wish from Custom has nothing to do with it');
     assert.match(await day(['Tea', 'Milk'], () => { copy('Tea'); copy('Milk', 'Another card with the same question.'); }, minutes), /“Reply: Milk”/, 'and another card has nothing to do with it, too');
     assert.equal(await day(['Tea', 'Milk'], () => bin(`${old[0]} → Milk`), minutes), null, 'a helper saved it in another way');
