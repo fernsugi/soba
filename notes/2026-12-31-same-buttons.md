@@ -1,0 +1,2 @@
+- In Japanese and Korean, the iPhone app shows the yes and no buttons at the same questions as the browser. Before, some were missing.
+- “Let me know” and “please reply” in Japanese and Korean now ask for your own words in the browser, too.

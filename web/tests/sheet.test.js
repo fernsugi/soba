@@ -346,6 +346,11 @@ test('one-tap replies', () => {
   assert.equal(inbox(how, { said: '1/9' }).how, how, 'after your answer all of it is there again');
   assert.equal(inbox('Pick one: any day you like, or tell me more').how, 'Pick one: any day you like, or tell me more');
 });
+test('yes or no, or your own words: the same as on the iPhone', () => {
+  const list = JSON.parse(readFileSync(new URL('quick.json', import.meta.url), 'utf8')), quick = ([what, how]) => inbox(how, { what }).quick;
+  for (const ask of list['yes or no']) same(quick(ask), ['Go for it', 'Not now'], ask.join(' '));
+  for (const ask of list['your own words']) same(quick(ask), [], ask.join(' '));
+});
 test('an answer in Out can have one-tap replies too', () => {
   const out = (answer, said = '') => new Item('Out', 3, ['Hi', answer, said]);
   const asks = out("I'd make it tiny.\n\nPick one: yes, make it tiny / take the page out / leave it\n— Yuzu");
