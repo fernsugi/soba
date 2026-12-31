@@ -1,0 +1,1 @@
+- New house rule for your AIs: your new words can’t get lost. An AI takes your reply out in one single step, and only if it’s still the same. Did you change your mind in that second? Then your new words stay, and the AI looks again.
