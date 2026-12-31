@@ -679,7 +679,7 @@ test('is it really your card in Bin, with really your words? Only then Soba is s
   assert.match(await day(['Cake', 'Pie'], () => copy('Cake'), 10), /“Reply: Pie”/, 'but a new one does');
   assert.equal(await day(['Pie'], () => copy('(blank)', 'Another card with the same question.'), 10), null, 'not your card');
   assert.match(await day(['Pie'], null, 10, { already: () => copy('(blank)') }), /“Reply: Pie”/, 'a helper was tidying already when you wrote your first words');
-  assert.match(await day(['Pie'], null, 10, { there: 'Cake', already: () => copy('Cake') }), /“Reply: Pie”/);
+  for (const said of ['Cake', 'Cake (they said it in our chat)', '(blank)']) assert.match(await day(['Pie'], null, 10, { there: 'Cake', already: () => copy(said) }), /“Reply: Pie”/, said);
 });
 test('you ask for the same thing again, and it gets lost: an old copy in Bin doesn’t hide that', async () => {
   const { store, sheet } = await make();

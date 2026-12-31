@@ -33,6 +33,8 @@ const flat = (words) => words.replace(/\s+/g, ' ').trim();
 const theirs = (item) => flat(item.cells.slice(0, -1).join(' '));
 /** The part of a card that stays, also when it gets a newer answer or a newer text. */
 const title = (item) => item.cells.slice(0, item.tab === 'Draft' ? 2 : 1).map(flat);
+/** Does a box have just these words? A helper's note in brackets behind them changes nothing. */
+const says = (item, words) => { const said = flat(item.said); return said.startsWith(words) && /^ ?([(（[]|$)/.test(said.slice(words.length)); };
 const LETTER = /[\p{Script=Latin}\p{N}]/u;
 /** Are your words in this text? “No” isn't in “Nobody”. And “Rice” is in “Rice and soup”, too, so the other words you know go out first, the longest ones at the very first. */
 const has = (text, mine, others) => others.filter((w) => w !== mine && w.includes(mine)).sort((a, b) => b.length - a.length).reduce((t, w) => t.replaceAll(w, ' '), flat(text))
@@ -380,8 +382,8 @@ export class Store {
     }
   }
   /** What happened to your words? They're still “there”, they're “settled” (a helper has them, or nobody can know), or they're “lost”. The iPhone app has the same rules. */
-  #fate({ words, item, before, others, old, until }, fresh) {
-    const mine = flat(words), soon = Date.now() < until, list = fresh.items[item?.tab ?? 'Out'], bin = fresh.bin.filter((b) => !old.has(b.time + b.text)); // Only what came to Bin after your words can be about them.
+  #fate({ words, item, before, others, bin: known, until }, fresh) {
+    const mine = flat(words), soon = Date.now() < until, list = fresh.items[item?.tab ?? 'Out'], bin = fresh.bin.filter((b) => !known.has(b.time + b.text)); // Only what came to Bin after your words can be about them.
     if (!item) return list.some((i) => flat(i.cells[0]) === mine) || bin.some((b) => (b.item ? b.item.tab === 'Out' && flat(b.item.cells[0]) === mine : flat(b.text).includes(mine))) ? 'there' : 'lost';
     const same = (i) => title(i).join(' ') === title(item).join(' '), now = list.find((i) => i.col === item.col && same(i));
     if (now && !filled(now.said)) return 'settled'; // A helper has read it. What someone writes there later is something new.
@@ -392,18 +394,20 @@ export class Store {
     // Your words are in it, maybe with a helper's note behind them? All is well. Some helpers save a card in their own way, with the whole question. So its words don't count as yours.
     const question = item.cells.slice(0, -1).flatMap((c) => [c, ...c.split('\n')]).map(flat);
     if (count.some((i) => has(i.said, mine, before)) || bin.some((b) => !b.item && title(item).every((t) => flat(b.text).includes(t)) && has(b.text, mine, [...before, ...question]))) return 'settled';
-    // Old: it has what the box said before, maybe with a note in brackets. An empty box is only old under the very same answer.
-    const isOld = (i) => (filled(i.said) || very.includes(i)) && before.some((w) => { const said = flat(i.said); return w !== mine && (said === w || (w && said.startsWith(w) && /^ ?[(（[]/.test(said.slice(w.length)))); });
-    if (item.tab !== 'In' && copies.some((i) => !very.includes(i) && !isOld(i))) return 'settled'; // Whoever wrote that newer answer had read you.
-    if (count.length && count.every(isOld)) return 'lost';
+    const old = (i) => before.some((w) => w !== mine && says(i, w)), empty = (i) => says(i, '');
+    // A newer answer, and your old words aren't under it? Whoever wrote that one had read you.
+    if (item.tab !== 'In' && copies.some((i) => !very.includes(i) && (empty(i) || !old(i)))) return 'settled';
+    // Only what the box said before? Then nobody saw your new words. An empty box proves that only under the very same answer.
+    if (count.length && count.every((i) => old(i) && (very.length || !empty(i)))) return 'lost';
     return soon ? 'lost' : 'settled'; // Much later you may have changed it somewhere else, or Bin was tidied. So nobody knows.
   }
-  /** `before` is all that the box said until now, `others` are the other cards you saw, and `old` is what Bin had before your first words here: an older copy proves nothing.
+  /** `before` is all that the box said until now, and at first it was empty. `others` are the other cards you saw. `bin` is what Bin had before your first words here: an older copy proves nothing.
    *  Is it this very card, just like it was before your words, and not older than ten minutes? Then a helper may be tidying it at this moment, so that copy isn't old. */
   #sentNow(soba, words, item, last) {
-    const ago = stamp(new Date(Date.now() - 600_000)), tidying = (b) => item && /^\d{4}-/.test(b.time) && b.time >= ago && b.item?.tab === item.tab && theirs(b.item) === theirs(item) && flat(b.item.said) === flat(item.said);
-    const old = last?.old ?? new Set((this.#real?.bin ?? []).filter((b) => !tidying(b)).map((b) => b.time + b.text)), next = (this.#real?.items[item?.tab] ?? []).filter((i) => i.col !== item.col).map(theirs);
-    this.#sent.push({ soba, words, item, old, before: item ? [...(last?.before ?? []), flat(item.said)] : [], others: [...(last?.others ?? []), ...next].filter((t) => t !== theirs(item)), until: Date.now() + 120000 });
+    const before = item ? [...(last?.before ?? ['']), flat(item.said)] : [], ago = stamp(new Date(Date.now() - 600_000));
+    const tidying = (b) => item && /^\d{4}-/.test(b.time) && b.time >= ago && b.item?.tab === item.tab && theirs(b.item) === theirs(item) && before.some((w) => says(b.item, w));
+    const bin = last?.bin ?? new Set((this.#real?.bin ?? []).filter((b) => !tidying(b)).map((b) => b.time + b.text)), next = (this.#real?.items[item?.tab] ?? []).filter((i) => i.col !== item.col).map(theirs);
+    this.#sent.push({ soba, words, item, before, bin, others: [...(last?.others ?? []), ...next].filter((t) => t !== theirs(item)), until: Date.now() + 120000 });
   }
   async #reply(soba, item, words) {
     const last = this.#sent.find((x) => x.item?.id === item.id);
