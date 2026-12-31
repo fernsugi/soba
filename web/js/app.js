@@ -212,7 +212,7 @@ export function start(store, root) {
       top.append(name, stop);
       el.append(top);
     }
-    if (now.files) { more = fileShelf(el, { changed: () => grow(), tell: (words) => store.say(words, 5) }); more.label(); el.append(more.el); line.prepend(more.plus); }
+    if (now.files) { more = fileShelf(el, { changed: () => grow(), tell: (words) => store.say(words, 5) }); more.label(); el.append(more.el); go.before(more.plus); }
     el.append(news, line);
     draw(go, [], [icon(now.editing ? 'check' : 'up')]);
     box.oninput = () => { typing(); store.setWord(now.key, box.value === (now.start ?? '') ? '' : box.value); draft = store.word(now.key); grow(); };

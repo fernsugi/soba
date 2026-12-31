@@ -6,7 +6,7 @@ import { say } from './words.js';
 const MOST = 5, BIGGEST = 10 * 1024 * 1024;
 const size = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
-/** The small pictures above the box, and the + in front of it. `changed` runs after every change, `tell` shows a short note. */
+/** The small pictures above the box, and the + right next to Send. `changed` runs after every change, `tell` shows a short note. */
 export function fileShelf(area, { changed, tell }) {
   let files = [], count = 0, drawn = [];
   const el = document.createElement('div'), plus = document.createElement('label'), pick = Object.assign(document.createElement('input'), { type: 'file', multiple: true });
