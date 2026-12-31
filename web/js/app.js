@@ -430,8 +430,20 @@ export function start(store, root) {
   /** The words that bring a new AI to your sheet. */
   async function copyInvite() { try { await navigator.clipboard.writeText(invite(sheetLink())); store.say(say('Copied! Paste it in your AI’s chat.'), 6); } catch { store.say(say('Copying didn’t work. Mark the words below and copy them.'), 6); } }
   function inviting() {
-    return [h('ol', { class: 'steps' }, [say('Connect Google Sheets in your AI’s own settings. Claude, ChatGPT and many others can do that.'), say('Copy these words.'), say('Paste them into a new chat with your AI.'), say('Did you make a wish? A sheet can’t wake an AI, so tell it: “Check Soba.” Or ask it to look once an hour.')].map((s) => h('li', {}, s))),
-      button(say('Copy the words'), copyInvite, 'gold'), h('p', { class: 'card letter words' }, invite(sheetLink()))];
+    const words = () => say('Tap “Copy the words” below. Paste them there.');
+    const apps = [
+      ['Claude Code', '', [say('Open Claude. Go to Connectors. Connect Google Sheets.'), say('For Google Sheets only, set read and write to “Always allow”. Leave everything else as it is. Your AI may still ask you sometimes. That’s okay!'), say('Now open a new chat. Pick “Auto”. Use this chat only for Soba.'), words(), say('Look in Hall. Does your helper say hi? It works! 🎉'), say('In the same chat, type /loop 30m and its name, like: /loop 30m Mochi')],
+        say('Step 2 is your choice. Skip it, and you tap “Allow” more often. We tell your AI to ask you before it sends, shares, deletes or pays. That’s a house rule, not a lock. Keep the chat open and your computer on.')],
+      ['ChatGPT', '', [say('Connect Google Sheets, if your ChatGPT has it.'), say('Open your helper’s chat. No helper yet? Open a new chat.'), words(), say('Write: “Check my Soba sheet every 30 minutes, if you can.”')], say('Your computer can sleep. Not every account has the same timer.')],
+      ['Muse', '', [say('Open Settings, then Connectors. Connect Google Sheets.'), say('Open a new chat.'), words(), say('Write: “Check my Soba sheet every 15 minutes.”')], say('Your computer can sleep.')],
+      ['Antigravity', say('You don’t need Turbo: it can run everything and open every file, without asking.'), [say('Click Plugins, then Marketplace. Click + next to Google Sheets. Sign in with Google.'), say('Open a new chat.'), words(), say('Does it ask to write in your sheet? Read it. Is it your Soba sheet? Then you can say yes.'), say('Type: /schedule every 30 minutes, check my Soba sheet')], say('Keep Antigravity and your computer on.')],
+      [say('Another app'), '', [say('Can your app open Google Sheets? Connect it.'), say('Open a new chat.'), words(), say('Ask it: “Can you check my Soba sheet every hour?”')], say('It can’t? Just write “Check my Soba sheet” when you want.')],
+    ];
+    const fold = (key, name, group, ...inside) => h('details', { key, class: 'fold', name: group }, h('summary', { class: 'row slim' }, h('span', { class: 'title' }, name), icon('go', 'end')), h('div', { class: 'inside' }, inside)); // The browser opens and closes these by itself, one app at a time.
+    return [h('h2', { key: 'which', class: 'which' }, say('Which app do you have?')),
+      h('div', { key: 'apps', class: 'card rows' }, apps.map(([name, first, steps, last], i) => fold(`app${i}`, name, 'app', first && h('p', {}, first), h('ol', { class: 'steps' }, steps.map((s) => h('li', {}, s))), h('p', { class: 'soft' }, last)))),
+      button(say('Copy the words'), copyInvite, 'gold'),
+      h('div', { key: 'read', class: 'card rows' }, fold('words', say('See the words'), null, h('p', { class: 'words' }, invite(sheetLink()))))];
   }
   const big = (title, how) => h('h1', { class: title.length > 90 ? 'title long' : 'title', tabindex: -1 }, linked(title, false, how));
 
