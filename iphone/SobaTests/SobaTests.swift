@@ -725,6 +725,7 @@ final class SobaTests: XCTestCase {
         XCTAssertEqual(v("Yes. (Note:\nSee you soon — Pip)\n\nYes.\n— Momo\n\nPick one: a / b"), [pip("Yes. (Note:\nSee you soon)"), momo("Yes.\n\nPick one: a / b")])
         XCTAssertEqual(v("Yes — Pip 🍜\r\n\r\nSheet: yes.\r\n— Momo"), [pip("Yes"), momo("Sheet: yes.")])
         XCTAssertEqual(v("One.\n\nTwo.\nThree. — **pip**\n  \nFour.\nFive. – Momo"), [pip("One.\n\nTwo.\nThree."), momo("Four.\nFive.")])
+        for heart in ["❤️", "❤", "👨‍🍳", "👍🏽"] { XCTAssertEqual(v("Yes — Pip \(heart)\n\nMore.\n— Momo"), [pip("Yes"), momo("More.")], heart) }
         // A name in the middle is still part of the words.
         XCTAssertEqual(v("I asked — Pip\n\n— Momo"), [momo("I asked — Pip")])
         XCTAssertEqual(v("I asked — Pip\n\nAnd then?"), [Voice(text: "I asked — Pip\n\nAnd then?")])

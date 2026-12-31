@@ -246,6 +246,8 @@ extension String {
                   let name = Range(m.range(at: 1), in: line), let tail = Range(m.range(at: 2), in: line) else { return nil }
             return (String(line[..<all.lowerBound]), String(line[name]), String(line[tail]))
         }
+        /// Some keyboards put a hidden letter after ✅ or ❤, and the iPhone's search doesn't always step over it. So it goes first.
+        func plain(_ s: String) -> String { String(s.unicodeScalars.filter { $0 != "\u{FE0F}" }) }
         /// A sign on a line of its own.
         func alone(_ i: Int) -> Bool { signs[i].map { !$0.before.filled } ?? false }
         let lastSign = lines.indices.last { $0 == last ? signs[$0] != nil : alone($0) } ?? -1
@@ -253,9 +255,7 @@ extension String {
         func anotherAnswer(_ i: Int) -> Bool {
             if i >= lastSign || lines[i + 1].filled { return false }
             // A list can pair each item with a name, like “• Soup — Pip”.
-            // Some keyboards put a hidden letter after ✅, and the iPhone's search doesn't step over it. So it goes first.
-            let plain = String(lines[i].unicodeScalars.filter { $0 != "\u{FE0F}" })
-            if plain.range(of: #"^\s*(?:>\s*)*(?:[•◦▪*+–—✅⬜👉-]|\d+[.)])\s"#, options: .regularExpression) != nil { return false }
+            if plain(lines[i]).range(of: #"^\s*(?:>\s*)*(?:[•◦▪*+–—✅⬜👉-]|\d+[.)])\s"#, options: .regularExpression) != nil { return false }
             var next = i + 2
             while next < lastSign, !lines[next].filled { next += 1 }
             return !alone(next)
@@ -276,7 +276,7 @@ extension String {
         for (i, line) in lines.enumerated() {
             // A sign has its own line, or it follows the last words. It may also end a paragraph before another signed answer, but “Who — Pip?” stays a question.
             // The browser has the same rules, voices in web/js/sheet.js. “I asked — Pip” at the end of a paragraph can still look like a sign.
-            if let s = signs[i], i == last || alone(i) || (anotherAnswer(i) && s.tail.range(of: #"^[*_\s)\p{Extended_Pictographic}\p{Emoji_Component}]*$"#, options: .regularExpression) != nil) {
+            if let s = signs[i], i == last || alone(i) || (anotherAnswer(i) && plain(s.tail).range(of: #"^[*_\s)\p{Extended_Pictographic}\p{Emoji_Component}]*$"#, options: .regularExpression) != nil) {
                 part.append(s.before)
                 close(known.first { $0.caseInsensitiveCompare(s.name) == .orderedSame }, tail: s.tail)
             } else { part.append(line) }
