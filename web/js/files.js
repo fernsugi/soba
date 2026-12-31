@@ -17,7 +17,7 @@ export function fileShelf(area, kept, { changed, tell }) {
   const show = () => {
     const now = kept.files.map(({ id, file, paint }) => h('div', { key: id, class: paint ? 'file photo' : 'file' },
       paint ? h('canvas', { role: 'img', 'aria-label': file.name, born: paint }) : h('span', { class: 'lines' }, h('span', { class: 'filename' }, file.name), h('span', { class: 'soft' }, size(file.size))),
-      h('button', { type: 'button', class: 'off', disabled: kept.busy, 'aria-label': say('Remove {name}', { name: file.name }), onclick: () => { kept.files.splice(kept.files.findIndex((f) => f.id === id), 1); show(); } }, icon('close'))));
+      h('button', { type: 'button', class: 'off', disabled: kept.busy, 'aria-label': say('Remove {name}', { name: file.name }), onclick: () => { const i = kept.files.findIndex((f) => f.id === id); if (i >= 0 && !kept.busy) { kept.files.splice(i, 1); show(); } } }, icon('close'))));
     draw(el, drawn, now); drawn = now; el.hidden = !kept.files.length; pick.disabled = kept.busy; changed();
   };
   /** A small copy on a canvas, so the page never has to open a picture by its address. */

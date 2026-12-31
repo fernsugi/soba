@@ -631,6 +631,7 @@ export function start(store, root) {
     const copy = async (e) => { try { await navigator.clipboard.writeText(words); leave(); } catch { e.target.textContent = say('Copying didn’t work'); } };
     return box('leave', shut, title(store.isDemo ? say('Close the made-up data?') : say('Sign out of Google here?')),
       words && h('p', {}, say('You didn’t send this yet, and signing out forgets it:\n\n“{words}”', { words: short(words, 160, 4) ?? words })),
+      !store.isDemo && kept.files.length > 0 && h('p', {}, say('These files aren’t sent yet, and signing out forgets them: {names}', { names: kept.files.map((f) => f.file.name).join(', ') })),
       words && button(say('Copy my words and sign out'), copy, 'gold'), button(store.isDemo ? say('Close') : say('Sign out'), leave, 'red'), button(say('Cancel'), shut));
   }
   const box = (key, shut, ...kids) => h('dialog', { key, 'aria-labelledby': 'asks', oncancel: (e) => { e.preventDefault(); shut(); }, born: (el) => el.showModal() }, kids);

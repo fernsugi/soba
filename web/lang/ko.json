@@ -154,6 +154,7 @@
   "Close the made-up data?": "예시를 닫을까요?",
   "Sign out of Google here?": "Soba에서 로그아웃할까요?",
   "You didn’t send this yet, and signing out forgets it:\n\n“{words}”": "아직 보내지 않은 글이 있어요. 로그아웃하면 사라져요:\n\n“{words}”",
+  "These files aren’t sent yet, and signing out forgets them: {names}": "아직 보내지 않은 파일이 있어요. 로그아웃하면 사라져요: {names}",
   "Copy my words and sign out": "내 글을 복사하고 로그아웃",
   "Close": "닫기",
   "Remove {name}": "{name} 빼기",

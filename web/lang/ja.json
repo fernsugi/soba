@@ -154,6 +154,7 @@
   "Close the made-up data?": "サンプルを閉じますか？",
   "Sign out of Google here?": "Sobaからログアウトしますか？",
   "You didn’t send this yet, and signing out forgets it:\n\n“{words}”": "まだ送っていない文章があります。ログアウトすると消えます：\n\n「{words}」",
+  "These files aren’t sent yet, and signing out forgets them: {names}": "まだ送っていないファイルがあります。ログアウトすると消えます：{names}",
   "Copy my words and sign out": "文章をコピーしてログアウト",
   "Close": "閉じる",
   "Remove {name}": "{name}を外す",

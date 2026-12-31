@@ -85,8 +85,14 @@ test('picked files wait for you when you go to Hall and back, and they’re gone
   await p.tap('Hall', '.tabs'); await p.wait(400); await p.tap('Home', '.tabs'); await count(p, 2);
   await p.run(() => document.querySelector('.file .off').click()); await count(p, 1); assert.ok(await p.run(() => document.querySelector('.file').innerText.includes('lake.txt')));
   assert.equal(await p.run(() => JSON.stringify(localStorage).includes('lake')), false, 'nothing about them is kept in the browser');
-  await p.tap('More', '.tabs'); await p.tap('Sign out'); await p.tap('Sign out', 'dialog'); await p.sees('one warm bowl');
+  await p.tap('More', '.tabs'); await p.tap('Sign out'); await p.sees('These files aren’t sent yet, and signing out forgets them: lake.txt'); await p.tap('Sign out', 'dialog'); await p.sees('one warm bowl');
   await p.tap('Open my Soba'); await p.tap('Taro'); await p.tap('My Soba'); await p.sees('3 things for you'); await count(p, 0);
+});
+test('two clicks on the same x take out one file, not two', { skip }, async () => {
+  const p = await demo();
+  await drop(p, 'a.txt', 'b.txt', 'c.txt'); await count(p, 3);
+  await p.run(() => { const x = document.querySelector('.file .off'); x.click(); x.click(); }); await p.wait(200);
+  assert.deepEqual(await p.run(() => [...document.querySelectorAll('.filename')].map((e) => e.innerText)), ['b.txt', 'c.txt']);
 });
 test('back on Home while a file is still being saved: you see it waiting, and then its link', { skip }, async () => {
   const p = await signedIn(), before = (await sheet()).Out[2].length;

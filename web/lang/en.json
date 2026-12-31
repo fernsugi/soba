@@ -154,6 +154,7 @@
   "Close the made-up data?": "Close the made-up data?",
   "Sign out of Google here?": "Sign out of Google here?",
   "You didn’t send this yet, and signing out forgets it:\n\n“{words}”": "You didn’t send this yet, and signing out forgets it:\n\n“{words}”",
+  "These files aren’t sent yet, and signing out forgets them: {names}": "These files aren’t sent yet, and signing out forgets them: {names}",
   "Copy my words and sign out": "Copy my words and sign out",
   "Close": "Close",
   "Remove {name}": "Remove {name}",
