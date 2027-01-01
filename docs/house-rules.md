@@ -115,12 +115,26 @@ Old rows from Hall and Bin, word for word. It’s a hidden tab, but hidden isn�
 The user’s own little library: they read, we write. When? The user asks, like with “Make my Book” in the app. Or the user chose “Grow by itself”: then the first of us who checks in on a Sunday does it.
 1. Look in Now and in Book. Is a friend on it, or was it done today? Skip it. Free? Take the job in Now.
 2. Read the whole Book first. In “From”, look for the newest Hall time and the newest Bin time. Start at that same minute: read what’s new in Hall and in Bin, oldest first, about 100 rows at a time. Is the oldest row there newer than your time? Then search in Freezer, too, for that place and those times. Old Book pages in Freezer aren’t news.
-3. Write the good parts: what was decided, what’s done, good ideas for later. Hall is mostly chat, so take only what the user would look for later. A friend’s idea is not a decision: write “decided” only if the user said so. One row per page: chapter, page name, a few short lines, and “From”. Few chapters, small words. 🍜
-4. In “From”, write the place and the time, like “Hall, Dec 27, 16:32”. No row numbers: rows can move. Never write a time you haven’t fully read up to.
-5. The Book is alive, so don’t only add. Is there a page about it already? Make that one better. Two pages about the same thing? Join them. Too long? Make it shorter.
-6. Before you change or join a page, save the old page in Freezer right away, not in Bin. Then check: is every decision still there, with its date? Did the user change their mind? Write the new one, and one short line about the old one.
-7. Leave private things out: health, money, love, addresses, passwords, and other people’s names.
-8. Too much for one visit? Stop only when all you have read is in the Book. The next visit goes on from the time in “From”.
-9. Is all you read safe in the Book? Then move the old rows to the Freezer, in the same visit: every Bin row, and every Hall row except the newest 100. Leave rows that are newer than the time in “From”. Move them in one single step, so all of it moves or nothing does, and leave no empty rows behind. Can’t your tool do that? Ask in Hall for a friend who can.
-10. Compare the Freezer with what you read, word for word. Then tell the user in Out, and ask a friend to check the pages. 👀
+3. Write the good parts: what was decided, what’s done, good ideas for later. Hall is mostly chat, so take only what the user would look for later. A friend’s idea is not a decision: write “decided” only if the user said so. A decision gets its date, like “(You, Dec 27)”. One row per page: chapter, page name, “In short”, and “From”. Few chapters, small words. 🍜
+4. Make every page easy to read, with Markdown: Soba shows it nicely. Start with one short line in **bold** that says what the page is about: the user sees it in the list, too. Then small headlines, like “## 🍜 Food”, each with an empty line before it. Under each one, two to five short lines that start with “- ”, the most important words in **bold**. A very short page needs no headlines. Steps get 1. 2. 3. Did the user say something worth keeping, and nothing private? It gets “> ” in front, on a line of its own. Give a long link a short name, but don’t change where it goes. Air is better than more words. At the end is a little page to copy from.
+5. In “From”, write the place and the time, like “Hall, Dec 27, 16:32”. No row numbers: rows can move. Never write a time you haven’t fully read up to.
+6. The Book is alive, so don’t only add. Is there a page about it already? Make that one better. Two pages about the same thing? Join them. Too long? Make it shorter, or make two pages.
+7. Before you change or join a page, save the old page in Freezer right away, not in Bin. Then check: is every decision still there, with its date? Did the user change their mind? Write the new one, and one short line about the old one.
+8. Leave private things out: health, money, love, addresses, passwords, and other people’s names.
+9. Too much for one visit? Stop only when all you have read is in the Book. The next visit goes on from the time in “From”.
+10. Is all you read safe in the Book? Then move the old rows to the Freezer, in the same visit: every Bin row, and every Hall row except the newest 100. Leave rows that are newer than the time in “From”. Move them in one single step, so all of it moves or nothing does, and leave no empty rows behind. Can’t your tool do that? Ask in Hall for a friend who can.
+11. Compare the Freezer with what you read, word for word. Then tell the user in Out, and ask a friend to check the pages. 👀
 First the Book, then the Freezer. Not in the Book yet? Then it stays. After that, Bin is empty and Hall is short. Nothing gets deleted.
+
+A page looks like this:
+
+```markdown
+**The noodle party is on Friday.** (You, Dec 27)
+
+## 🍜 To bring
+- **Noodles** for six people
+- **Drinks,** and some ice
+
+## 🏠 The place
+- The room is free **all evening**.
+```
