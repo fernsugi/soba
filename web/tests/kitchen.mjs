@@ -36,3 +36,11 @@ export const typed = (p, part = '.app') => p.run((q) => document.querySelector(`
 export const focused = (p) => p.run(() => document.activeElement?.tagName);
 /** The words of everything that fits, in one line each. */
 export const texts = (p, what) => p.run((q) => [...document.querySelectorAll(q)].map((e) => e.innerText.replace(/\s+/g, ' ').trim()), what);
+/** Photos and files. It's a try-out for now, so only this address shows the +. */
+export const FILES = { end: '#files' };
+/** Drops made-up files on the box where you type. One that starts with “big” goes up in pieces. */
+export const drop = (p, ...names) => p.run((list) => { const t = new DataTransfer(); for (const n of list) t.items.add(new File([`made up: ${n}`, n.startsWith('big') ? 'x'.repeat(600000) : ''], n, { type: 'text/plain' })); document.querySelector('.talk').dispatchEvent(new DragEvent('drop', { dataTransfer: t, bubbles: true, cancelable: true })); }, names);
+export const count = (p, n) => p.until((k) => document.querySelectorAll('.file').length === k, n);
+/** What's in the pretend folder “Soba files”. */
+export const files = async () => (await (await fetch(`${address}/pretend/files`)).json()).filter((f) => f.parents);
+export const send = (p) => p.run(() => document.querySelector('.talk .send').click());

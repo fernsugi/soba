@@ -28,59 +28,72 @@ export function pretend() {
     /** What's wrong right now, and only for saving if you like: { kind: 'gone', saving: true } */
     trouble: null,
     calls: [],
-    /** The pretend Drive: { id, name, parents, type, size }. Only what Soba made itself is in here, like with the real light access. */
-    files: [],
+    /** The pretend Drive: { id, name, parents, type, size }. Only what Soba made itself is in here, like with the real light access. `half`: files that still miss a piece. */
+    files: [], half: new Map(),
     async answer(ask, answer) {
       const url = new URL(ask.url, 'http://localhost');
       const parts = [];
       for await (const part of ask) parts.push(part);
       const body = Buffer.concat(parts).toString('latin1'), text = Buffer.concat(parts).toString();
-      const say = (code, words) => answer.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(words));
+      const say = (code, words = {}, head = {}) => answer.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...head }).end(JSON.stringify(words));
       if (url.pathname === '/pretend/trouble') { google.trouble = JSON.parse(text); return say(200, {}); }
       if (url.pathname === '/pretend/friend') { friend(google.sheets['my-soba'], JSON.parse(text)); return say(200, {}); }
       if (url.pathname === '/pretend/long') { grow(google.sheets['my-soba'], JSON.parse(text)); return say(200, {}); }
       if (url.pathname === '/pretend/files') return say(200, google.files.map(({ data, ...f }) => f));
       if (url.pathname === '/pretend/sheet') return say(200, google.sheets[url.searchParams.get('id') ?? 'my-soba'].tabs);
-      if (url.pathname === '/pretend/again') { google.sheets['my-soba'] = soba(); google.trouble = null; google.calls = []; google.files = []; return say(200, {}); }
+      if (url.pathname === '/pretend/again') { google.sheets['my-soba'] = soba(); google.trouble = null; google.calls = []; google.files = []; google.half.clear(); return say(200, {}); }
 
       const [, id, rest] = /^\/pretend\/v4\/spreadsheets(?:\/([^/:]+)(?:\/values)?(.*))?$/.exec(url.pathname) ?? [];
       const saving = ask.method !== 'GET', { kind, saving: only, ms = 4000 } = google.trouble ?? {};
       const act = () => {
-        if (/^\/pretend\/(upload\/)?drive\//.test(url.pathname)) return keep(google.files, ask, url, body);
+        if (/^\/pretend\/(upload\/)?drive\//.test(url.pathname)) return keep(google, ask, url, body);
         if (!id && saving) { google.sheets['new-soba'] = made(JSON.parse(text)); return { code: 200, body: { spreadsheetId: 'new-soba' } }; }
         if (!google.sheets[id]) return TROUBLES.gone();
         return work(google.sheets[id], ask.method, rest, url, text);
       };
-      google.calls.push(`${ask.method} ${decodeURIComponent(rest ?? '')}`);
-      if (!ask.headers.authorization?.startsWith('Bearer pretend-')) { const x = TROUBLES.keyEnded(); return say(x.code, x.body); }
+      google.calls.push(`${ask.method} ${decodeURIComponent(rest ?? url.pathname)}`);
+      if (!url.searchParams.has('upload_id') && !ask.headers.authorization?.startsWith('Bearer pretend-')) { const x = TROUBLES.keyEnded(); return say(x.code, x.body); } // A piece needs no key: its long address is only for this one file.
       if (kind && !(only && !saving)) {
         if (kind === 'slow') await new Promise((ok) => setTimeout(ok, ms));
         else if (kind === 'noNet') return ask.socket.destroy();
         else if (kind === 'lost' && saving) { await act(); google.trouble = { kind: 'noNet' }; return ask.socket.destroy(); }
         else if (TROUBLES[kind]) { const x = TROUBLES[kind](); return say(x.code, x.body); }
       }
-      const { code, body: words, raw, type } = await act();
+      const { code, body: words, raw, type, head } = await act();
       if (raw) return answer.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }).end(raw);
-      return say(code, words);
+      return say(code, words, head);
     },
   };
   return google;
 }
 
-/** The few things Soba asks Google Drive for: a number for a new file, its own folder, and saving. */
-function keep(files, ask, url, body) {
-  const utf8 = (x) => Buffer.from(x, 'latin1').toString();
+/** The few things Soba asks Google Drive for: a number for a new file, its own folder, and saving, in one go or in pieces. A file with a missing piece isn't in Drive yet. */
+function keep({ files, half }, ask, url, body) {
+  const utf8 = (x) => Buffer.from(x, 'latin1').toString(), mark = url.searchParams.get('upload_id');
+  const add = (f) => { if (files.some((x) => x.id === f.id)) return no(409, 'ALREADY_EXISTS', 'A file already exists with the provided ID.'); files.push(f); return { code: 200, body: { id: f.id } }; };
   if (url.pathname.endsWith('/generateIds')) return { code: 200, body: { ids: [`file-${randomUUID()}`] } };
   const one = ask.method === 'GET' && /\/files\/([\w-]+)$/.exec(url.pathname)?.[1], it = one && files.find((f) => f.id === one);
   if (one && !it) return TROUBLES.gone();
   if (one) return url.searchParams.get('alt') === 'media' ? { code: 200, raw: Buffer.from(it.data, 'latin1'), type: it.type } : { code: 200, body: { mimeType: it.type, size: String(it.size), trashed: false } };
   if (ask.method === 'GET') return { code: 200, body: { files: files.filter((f) => f.appProperties?.soba === 'files' && url.searchParams.get('q').includes("appProperties has { key='soba' and value='files' }")).map(({ id }) => ({ id })) } };
-  if (!url.pathname.startsWith('/pretend/upload/')) { const f = { id: 'the-folder', ...JSON.parse(utf8(body)) }; files.push(f); return { code: 200, body: { id: f.id } }; }
+  if (ask.method === 'PUT') {
+    const f = half.get(mark), [from, to, size] = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(ask.headers['content-range'] ?? '')?.slice(1).map(Number) ?? [];
+    if (!f) return TROUBLES.gone();
+    if (size !== f.size || from !== f.data.length || to - from + 1 !== body.length || (to + 1 < size && (to + 1) % 262144)) return no(400, 'INVALID_ARGUMENT', 'Not the next piece.');
+    f.data += body;
+    if (to + 1 < size) return { code: 308, head: { Range: `bytes=0-${to}` } };
+    half.delete(mark); return add(f);
+  }
+  if (!url.pathname.startsWith('/pretend/upload/')) return add({ id: 'the-folder', ...JSON.parse(utf8(body)) });
+  const home = (f) => files.some((x) => x.id === f.parents[0]);
+  if (url.searchParams.get('uploadType') === 'resumable') {
+    const f = JSON.parse(utf8(body)), id = randomUUID();
+    if (!home(f)) return TROUBLES.gone();
+    half.set(id, { ...f, type: ask.headers['x-upload-content-type'], size: Number(ask.headers['x-upload-content-length']), data: '' });
+    return { code: 200, head: { Location: `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=${id}` } };
+  }
   const cut = `--${/boundary=(.+)$/.exec(ask.headers['content-type'])[1]}`, [, about, file] = body.split(cut), [, words] = about.split('\r\n\r\n'), f = JSON.parse(utf8(words)), start = file.indexOf('\r\n\r\n');
-  if (files.some((x) => x.id === f.id)) return no(409, 'ALREADY_EXISTS', 'A file already exists with the provided ID.');
-  if (!files.some((x) => x.id === f.parents[0])) return TROUBLES.gone();
-  files.push({ ...f, type: /Content-Type: (.+)/.exec(file)[1].trim(), size: file.length - start - 6, data: file.slice(start + 4, -2) });
-  return { code: 200, body: { id: f.id } };
+  return home(f) ? add({ ...f, type: /Content-Type: (.+)/.exec(file)[1].trim(), size: file.length - start - 6, data: file.slice(start + 4, -2) }) : TROUBLES.gone();
 }
 
 /** A new sheet with the words Google was asked to write. */

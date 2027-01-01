@@ -6,10 +6,24 @@ import { say } from './words.js';
 /** The light kind of access: only the one sheet you pick, nothing else in your Drive. */
 export const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
+/** The way to Google. With `moved` it tells how much of a file is up already, from 0 to 1. Only the older way of asking can do that. `stop` ends it in the middle. */
+export const net = (url, { moved, stop, ...more } = {}) => (!moved ? fetch(url, more) : new Promise((ok, no) => {
+  const x = new XMLHttpRequest(), off = () => x.abort();
+  let quiet; const alive = () => { clearTimeout(quiet); quiet = setTimeout(off, 60000); }; // A slow net may take its time. But a whole minute without news? Then it's broken.
+  x.open(more.method, url);
+  for (const [name, value] of Object.entries(more.headers)) x.setRequestHeader(name, value);
+  x.upload.onprogress = (e) => { alive(); moved(e.total ? e.loaded / e.total : 0); };
+  x.onload = () => ok({ ok: x.status >= 200 && x.status < 300, status: x.status, headers: { get: (name) => x.getResponseHeader(name) }, json: async () => JSON.parse(x.responseText) });
+  x.onerror = x.onabort = () => no(new TypeError('It didn’t get there.'));
+  x.onloadend = () => clearTimeout(quiet);
+  stop?.addEventListener('abort', off);
+  if (stop?.aborted) x.onabort(); else { alive(); x.send(more.body); }
+}));
+
 /** Reads and writes one sheet. `key()` gives Google's key, or throws when it's over. */
 export class GoogleSheets {
-  #base; #key; #net; #folder = '';
-  constructor(id, key, net = (...x) => fetch(...x)) { this.#base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}`; this.#key = key; this.#net = net; }
+  #base; #key; #net; #folder = null;
+  constructor(id, key, way = net) { this.#base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}`; this.#key = key; this.#net = way; }
 
   async read(areas) {
     const ranges = areas.map((a) => `ranges=${encodeURIComponent(a1(a))}`).join('&');
@@ -31,19 +45,48 @@ export class GoogleSheets {
     await this.#send('POST', ':batchUpdate', { requests: [{ findReplace: { range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: col - 1, endColumnIndex: col }, find: words, replacement: '', matchCase: true, matchEntireCell: true } }] });
   }
   /**
-   * Saves one file in your own Drive, in the folder “Soba files”, and gives its link. Soba never changes who can open it: Google Drive decides that.
-   * `file.mark` is the number that the file gets in Drive. The answer got lost? Then the next try uses the same number, so you never get it twice.
+   * Brings a file on its way the moment you pick it: all of it but the last piece. So it's no file in your Drive yet. It becomes one when you tap Send, and never if you don't.
+   * `file.mark` is the number that it gets there. So its link is known already, and it never gets there twice.
    */
-  async saveFile(file) {
-    const ask = (...x) => drive(this.#net, this.#key(), ...x);
-    file.mark ??= (await ask('GET', '/drive/v3/files/generateIds?count=1&space=drive&type=files')).ids?.[0];
+  async bringFile(file, { moved = () => {}, stop } = {}) {
+    file.mark ??= (await this.#drive('GET', '/drive/v3/files/generateIds?count=1&space=drive&type=files')).ids?.[0];
     if (!file.mark) throw notSaved();
-    this.#folder ||= await folder(ask);
-    const cut = `soba-${crypto.randomUUID()}`, about = { id: file.mark, name: file.name, parents: [this.#folder] }, type = /^[\w.+-]+\/[\w.+-]+$/.test(file.type) ? file.type : 'application/octet-stream';
-    const body = new Blob([`--${cut}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(about)}\r\n--${cut}\r\nContent-Type: ${type}\r\n\r\n`, file.data, `\r\n--${cut}--`]);
-    try { await ask('POST', '/upload/drive/v3/files?uploadType=multipart&fields=id', body, `multipart/related; boundary=${cut}`); }
-    catch (e) { if (e.code === 404) this.#folder = ''; if (e.code !== 409) throw e; } // 404: someone deleted the folder, so the next try makes a new one. 409: it's there already, from the try before.
-    return `https://drive.google.com/file/d/${file.mark}/view`;
+    Object.assign(file, { link: `https://drive.google.com/file/d/${file.mark}/view`, way: '' });
+    const { size } = file.data, most = Math.ceil(size / PIECE - 1) * PIECE;
+    if (most <= 0) return; // It's only one small piece, and that one goes with your words.
+    try {
+      const way = await this.#start(file);
+      if (!way || stop?.aborted) return;
+      const went = await piece(this.#net, way, file, 0, most, { moved, stop });
+      file.got = Number(/-(\d+)$/.exec(went.head('Range'))?.[1] ?? -1) + 1; // So much is there, says Google.
+      if (file.got) file.way = way;
+    } catch (e) { if (!e.code && !e.offline) throw e; } // The pieces didn't get there? No problem: then the whole file goes with your words.
+  }
+  /** You tapped Send: the last piece goes up, and now it's a file in your own Drive, in the folder “Soba files”. Soba never changes who can open it: Google Drive decides that. */
+  async saveFile(file) {
+    if (file.saved) return;
+    /** This step makes it a file. No clear answer? Then nobody knows if it's there, and Soba says so when you take it out. */
+    const last = (asked) => asked.catch((e) => { file.maybe ||= !!e.offline || e.code >= 500; throw e; });
+    const { way, got, data: { size } } = file, rest = async (to, from) => { if (to) file.saved = !!(await last(piece(this.#net, to, file, from, size, { moved() {} }))).id; };
+    file.way = ''; // The pieces get one try. After that the whole file goes up.
+    try { await rest(way, got); } catch (e) { if (!e.code) throw e; }
+    if (file.saved) return;
+    try {
+      if (size > BIG) await rest(await this.#start(file), 0);
+      const cut = `soba-${crypto.randomUUID()}`;
+      if (!file.saved) await this.#inFolder(file, (about) => last(this.#drive('POST', '/upload/drive/v3/files?uploadType=multipart&fields=id', new Blob([`--${cut}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(about)}\r\n--${cut}\r\nContent-Type: ${typeOf(file)}\r\n\r\n`, file.data, `\r\n--${cut}--`]), `multipart/related; boundary=${cut}`, { moved() {} })));
+    } catch (e) { if (e.code !== 409) throw e; } // 409: it's there already, and only the answer got lost.
+    file.saved = true;
+  }
+  /** Tells Google about a file, and gets a way that is only for this one. Empty when Google's answer is odd. */
+  async #start(file) {
+    const answer = await this.#inFolder(file, (about) => this.#drive('POST', '/upload/drive/v3/files?uploadType=resumable&fields=id', JSON.stringify(about), 'application/json; charset=UTF-8', { headers: { 'X-Upload-Content-Type': typeOf(file), 'X-Upload-Content-Length': file.data.size } })), way = answer.head('Location');
+    return way.startsWith(`${GOOGLE}/upload/`) ? way : '';
+  }
+  /** Does something with a file in the folder “Soba files”. Two files at the same time look for it together, so there's only one. Someone deleted it? Then the next try makes a new one. */
+  async #inFolder(file, work) {
+    const look = (this.#folder ??= folder((...x) => this.#drive(...x))); let home;
+    try { home = await look; return await work({ id: file.mark, name: file.name, parents: [home] }); } catch (e) { if ((!home || e.code === 404) && this.#folder === look) this.#folder = null; throw e; }
   }
   /** A photo that Soba saved, to look at. Null for everything else: Google shows Soba only its own files, and a very big one would take too long. */
   async photo(id) {
@@ -57,8 +100,17 @@ export class GoogleSheets {
     return answer.ok ? answer.blob() : no(answer);
   }
   #send(method, path, body) { return send(this.#net, method, this.#base + path, this.#key(), body); }
+  #drive(...x) { return drive(this.#net, this.#key(), ...x); }
 }
 
+const GOOGLE = 'https://www.googleapis.com';
+/** Google takes a big file in pieces of this size, or in more of them at once. Only the last one may be smaller. */
+const PIECE = 256 * 1024;
+/** And a file with more than 5 MB never goes up together with its name, says Google. */
+const BIG = 5e6;
+const typeOf = ({ type }) => (/^[\w.+-]+\/[\w.+-]+$/.test(type) ? type : 'application/octet-stream');
+/** Brings a part of a file. This way is only for that one file, so it needs no key. Google's answer 308 means: I have this part, go on. */
+const piece = (way, url, file, from, to, how) => drive(way, '', 'PUT', url.slice(GOOGLE.length), file.data.slice(from, to), typeOf(file), { ...how, headers: { 'Content-Range': `bytes ${from}-${to - 1}/${file.data.size}` } });
 const notSaved = (code) => Object.assign(new SobaError(say('Your file isn’t saved yet. Please try again.')), { code });
 /** Finds the folder “Soba files”, or makes it. Its hidden mark is only for Soba, so you can give it any name you like. */
 async function folder(ask) {
@@ -69,13 +121,13 @@ async function folder(ask) {
   return id;
 }
 /** Google Drive has its own kinds of “no”, and none of them is about your sheet. So nothing closes here. */
-async function drive(net, key, method, path, body, type) {
+async function drive(way, key, method, path, body, type, { headers, ...more } = {}) {
   let answer, said;
   try {
-    answer = await net(`https://www.googleapis.com${path}`, { method, headers: { Authorization: `Bearer ${key}`, ...(type && { 'Content-Type': type }) }, body, signal: AbortSignal.timeout(body ? 120000 : 25000), cache: 'no-store', referrerPolicy: 'no-referrer' });
+    answer = await way(GOOGLE + path, { ...(more.moved ? more : { signal: AbortSignal.timeout(25000) }), method, headers: { ...(key && { Authorization: `Bearer ${key}` }), ...(type && { 'Content-Type': type }), ...headers }, body, cache: 'no-store', referrerPolicy: 'no-referrer' });
     said = await answer.json().catch(() => ({}));
-  } catch { throw new SobaError(say('No connection right now. Please try again.')); }
-  if (answer.ok) return said;
+  } catch { throw new SobaError(say('No connection right now. Please try again.'), { offline: true }); }
+  if (answer.ok || answer.status === 308) return { ...said, head: (name) => answer.headers?.get(name) ?? '' };
   if (answer.status === 401) throw new SobaError(say('Google wants to know it’s you.'), { keyEnded: true });
   if ((said.error?.errors ?? []).some((x) => x.reason === 'storageQuotaExceeded')) throw new SobaError(say('Your Google Drive is full. Make some room, then try again.'));
   throw notSaved(answer.status);

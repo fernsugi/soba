@@ -52,7 +52,7 @@ export async function open() {
         },
         async go(url) { await tell('Page.navigate', { url }); await page.until(() => document.readyState === 'complete' && document.querySelector('#soba h1')); },
         words: () => page.run(() => document.querySelector('dialog')?.innerText ?? document.querySelector('.app')?.innerText),
-        sees: (words) => page.until((w) => document.body.innerText.includes(w), words),
+        sees: (words, inside = 'body') => page.until((w, where) => [...document.querySelectorAll(where)].some((e) => e.innerText.includes(w)), words, inside),
         gone: (words) => page.until((w) => !document.body.innerText.includes(w), words),
         /** Where the middle of a button, link or box with these words is. It has to be on the screen, with nothing on top. */
         async spot(words, inside = 'body') {
