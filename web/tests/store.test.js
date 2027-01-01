@@ -313,6 +313,15 @@ test('two people in one browser never see each other’s words, also in the same
   assert.deepEqual([google.who, store.word('ask')], ['miso', 'A secret party']);
   assert.match(store.notice, /Blue bowl/);
 });
+test('you tapped Send, and your photo still goes up: a note has its name until then, also when someone else signs in meanwhile', async () => {
+  const { store, memory, google } = await make({ who: ['miso', 'yuzu', 'miso'] }), inside = () => memory.getItem('soba.unsent') ?? '';
+  const over = store.hold('📎 park.jpg'); assert.ok(store.unsaved && inside().includes('park.jpg')); over(); over(); assert.deepEqual([store.unsaved, inside(), store.notice], [false, '', null]);
+  const here = store.hold('📎 bowl.jpg'); here(true); assert.deepEqual([store.notice, inside()], [null, ''], 'you’re here, so you see it yourself');
+  const gone = store.hold('📎 bowl.jpg'); await store.wentAway(); gone(true); assert.match(store.notice, /📎 bowl\.jpg/); await store.cameBack(); store.seen(); assert.equal(inside(), '');
+  const late = store.hold('📎 lake.jpg'); await store.goOn(); late(); assert.deepEqual([google.who, store.notice, store.unsaved], ['yuzu', null, false], 'yuzu sees nothing of it'); assert.ok(inside().includes('lake.jpg'));
+  await store.goOn(); assert.match(store.notice, /📎 lake\.jpg/); store.seen(); assert.equal(inside(), ''); // Miso is back, and so is the note.
+  store.hold('📎 cup.jpg'); await store.leave(); assert.deepEqual([store.notice, inside()], [UNSURE, '']);
+});
 test('an old reply you only opened isn’t “unsent”', async () => {
   const { store } = await make();
   store.setWord('edit', ' Water the plants ');
