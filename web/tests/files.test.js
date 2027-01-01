@@ -55,8 +55,13 @@ test('a photo with more than 5 MB always takes the way for big files, also when 
 });
 test('the answer got lost? Then the next try never makes a second copy', async () => {
   const { asked, g } = made(NUMBER, FOLDER, [500, {}], [409, {}]), file = await ready(g, park());
-  await assert.rejects(g.saveFile(file), /isn’t saved yet/); assert.ok(!file.saved);
+  await assert.rejects(g.saveFile(file), /isn’t saved yet/); assert.ok(!file.saved && file.maybe, 'Google had a problem, so nobody knows');
   await g.saveFile(file); assert.ok(file.saved); assert.ok((await asked[3][2].body.text()).includes('"id":"a1"'));
+});
+test('only a last step without a clear answer leaves it open if your file is there', async () => {
+  const PART = [308, {}, { Range: 'bytes=0-524287' }], open = async (size, ...answers) => { const { g } = made(NUMBER, ...answers), file = await ready(g, park(size)); assert.ok(!file.maybe, 'not before Send'); await assert.rejects(g.saveFile(file)); assert.ok(!file.saved); return !!file.maybe; };
+  for (const [size, ...answers] of [[0, FOLDER, null], [0, FOLDER, [503, {}]], [600000, FOLDER, START, PART, null], [600000, FOLDER, START, PART, [500, {}], [403, {}]], [6e6, FOLDER, START, null, START, null]]) assert.equal(await open(size, ...answers), true, JSON.stringify(answers));
+  for (const [size, ...answers] of [[0, null], [0, FOLDER, [403, {}]], [600000, FOLDER, START, PART, [404, {}], [403, {}]], [6e6, FOLDER, START, null, null], [6e6, FOLDER, START, null, START, [400, {}], [400, {}]]]) assert.equal(await open(size, ...answers), false, JSON.stringify(answers));
 });
 test('every “no” from Drive is about the file, and never closes your sheet', async () => {
   const FULL = { error: { errors: [{ reason: 'storageQuotaExceeded' }] } };

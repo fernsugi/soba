@@ -53,6 +53,8 @@ test('your reply shows its photo, not a long link', { skip }, async () => {
   const p = await signedIn(FILES);
   await open(p, 'Which bowls', 'Your reply'); await p.type('This blue'); await drop(p, 'bowl.txt'); await state(p, 'there'); await send(p); await p.sees('Reply saved'); await p.wait(650);
   await open(p, 'Which bowls'); await p.sees('You replied'); const said = await p.run(() => document.querySelector('.you').innerText); assert.ok(said.includes('This blue') && said.includes('bowl.txt') && !said.includes('https'), said);
+  await p.tap('Back'); await p.wait(650); await open(p, 'Give me two easy', 'Your reply'); await drop(p, 'soup.txt'); await state(p, 'there'); await send(p); await p.sees('Reply saved'); await p.wait(650); await open(p, 'Give me two easy'); await p.sees('soup.txt');
+  assert.equal((await p.run(() => [...document.querySelectorAll('.you')].at(-1).innerText)).split('soup.txt').length, 2, 'only a photo? Then its card says the name, and nothing else does');
 });
 test('you add a photo while you change your reply or your request. Cancel takes it out again', { skip }, async () => {
   const p = await signedIn(FILES);
@@ -117,6 +119,19 @@ test('your file got there, but your words didn’t? You take the file out of the
   const p = await signedIn(FILES), say = '“Soba files” in your Drive.', on = (name) => p.run((n) => { const save = store.ask; store.ask = async (words, more) => { for (const f of more.files) if (f.name === n) f.saved = true; store.ask = save; return false; }; }, name);
   await drop(p, 'bowl.txt', 'cup.txt'); await state(p, 'there', 2); await on('bowl.txt'); await send(p); await state(p, 'there', 2);
   await off(p, 1); await count(p, 1); assert.ok(!(await p.words()).includes(say), 'the cup never got there'); await off(p); await count(p, 0); await p.sees(`bowl.txt is still in ${say}`); assert.deepEqual(p.errors, []);
+});
+test('your photo got there, but Google’s answer got lost? Nobody knows, so Soba says that it may be in your Drive. You send it again? Then it’s there only once', { skip }, async () => {
+  const p = await signedIn(FILES), before = (await sheet()).Out[2].length, may = (name) => `${name} may be in “Soba files” in your Drive already.`, lose = async (name) => { await drop(p, name); await state(p, 'there'); await tell('trouble', { kind: 'lost', saving: true }); await send(p); };
+  for (const name of ['big lake.txt', 'park.txt']) { // One goes up in pieces, the other one in one go.
+    await lose(name); await p.sees('No connection right now'); await fine(); await state(p, 'there'); assert.ok((await drive()).includes(name)); await off(p); await count(p, 0); await p.sees(may(name));
+  }
+  await lose('cup.txt'); await p.sees('No connection right now'); await fine(); await state(p, 'there'); assert.equal((await sheet()).Out[2].length, before, 'nothing is in your sheet yet'); await send(p); await p.sees('Sent to the team'); assert.match((await sheet()).Out[2].at(-1), link('cup')); assert.deepEqual(await drive(), ['big lake.txt', 'cup.txt', 'park.txt']);
+  await p.run(() => store.wentAway({ closing: false })); await lose('bowl.txt'); await p.sees('📎 bowl.txt', 'dialog'); const note = await p.run(() => document.querySelector('dialog').innerText); assert.ok(note.includes('bowl.txt\n(It may be in “Soba files” in your Drive already.)') && !note.includes('https'), `you’re in another app, so a note says it: ${note}`); assert.deepEqual(p.errors.filter((e) => !/ERR_|409/.test(e)), []);
+});
+test('the page closes while the last piece goes up: next time the note has no link, because nobody knows if your photo got there', { skip }, async () => {
+  const p = await signedIn(FILES), kept = () => p.run(() => localStorage.getItem('soba.unsent') ?? '');
+  await drop(p, 'big park.txt'); await state(p, 'there'); await slow(1500); await send(p); await count(p, 0); assert.ok((await kept()).includes('(It may be in “Soba files”') && !(await kept()).includes('https'), await kept());
+  await p.run(() => location.reload()); await p.wait(400); await fine(); await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('(It may be in “Soba files” in your Drive already.)', 'dialog'); assert.ok(!(await p.run(() => document.querySelector('dialog').innerText)).includes('https')); assert.deepEqual(p.errors, []);
 });
 test('you sign out, or open another sheet, while a file is on its way: nothing of it is left here', { skip }, async () => {
   const p = await signedIn(FILES);

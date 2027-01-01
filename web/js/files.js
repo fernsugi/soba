@@ -1,6 +1,7 @@
 // Photos and files next to your words. They're on their way to Google the moment you pick them, so Send is fast. But they become files in your own Drive only when you tap it.
 import { draw, h } from './dom.js';
 import { filling, icon } from './art.js';
+import { fileLines, fileNote } from './filelist.js';
 import { say } from './words.js';
 
 const MOST = 5, BIGGEST = 10 * 1024 * 1024;
@@ -9,8 +10,8 @@ const size = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB`
 /** What you picked for one box and didn't send yet. It lives longer than the box, so it's still there when you come back from Hall. Only in the open page, never in the browser's storage.
  * `line`: one file goes up after the other. `saw`: what the card said when you picked the first one. `halt`: you took one out, so nobody waits for it any more. */
 export const picked = () => ({ files: [], count: 0, busy: false, saw: '', line: Promise.resolve(), show: () => {}, halt: () => {} });
-/** Your words with the name and the link of each file. You don't send them after all? Then a link counts only for a file that's in your Drive already. */
-export const together = (words, files, sent = true) => [words.trim(), ...files.map(({ file, save }) => `📎 ${file.name.replace(/\s+/g, ' ')}${save.link && (sent || save.saved) ? `\n${save.link}` : ''}`)].filter(Boolean).join('\n');
+/** Your words with the name and the link of each file. You don't send them after all? Then they're words for a note. */
+export const together = (words, files, sent = true) => [words.trim(), ...files.map(({ save }) => (sent ? fileLines(save) : fileNote(save)))].filter(Boolean).join('\n');
 
 /** The small pictures above the box, and the + inside it. `changed` runs after every change, `tell` shows a short note, and `bring` brings a file on its way. */
 export function fileShelf(area, kept, { changed, tell, bring }) {
@@ -43,7 +44,8 @@ export function fileShelf(area, kept, { changed, tell, bring }) {
     if (i < 0) return;
     kept.files.splice(i, 1); f.off = true;
     f.stop.abort(); kept.halt(); show();
-    if (f.save.saved) tell(say('{name} is still in “Soba files” in your Drive.', { name: f.file.name })); // You tapped Send for it, and only your words didn't get through. Without that it never became a file there.
+    const { name, saved, maybe } = f.save; // You tapped Send for it, and something didn't get through. Without that it never became a file there.
+    if (saved || maybe) tell(saved ? say('{name} is still in “Soba files” in your Drive.', { name }) : say('{name} may be in “Soba files” in your Drive already.', { name }));
   }
   /** A small copy on a canvas, so the page never has to open a picture by its address. */
   async function painter(file) {

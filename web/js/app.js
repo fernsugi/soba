@@ -26,7 +26,7 @@ const LOW = matchMedia('not all and (min-height: 31.25em)');
 const MOUSE = matchMedia('(pointer: fine)');
 /** Photos and files are a try-out for now: the +, the small cards and “Files” in More show only at the address with #files at the end. Everybody else sees no change. */
 const FILES = location.hash === '#files';
-const wordsOnly = (text) => (FILES ? withoutFiles(text) : text);
+const wordsOnly = (text, title) => (FILES ? withoutFiles(text, title) : text);
 /** Soba in a few short lines. The house rules are for the AIs, so they stay in the sheet. */
 const helpText = () => [
   [say('A question for you?'), say('It shows on Home. Tap an answer, or write one.')],
@@ -563,7 +563,7 @@ export function start(store, root) {
       it.tab === 'Draft' && [part(say('Where'), c[0], how), filled(c[2]) && h('p', { class: 'card letter words' }, linked(c[2], true, how)), part(say('Why'), c[3])],
       it.tab === 'Task' && [live && h('div', { class: 'card picks' }, pick(say('Status'), c[2], STATUSES, 'status'), pick(say('Priority'), c[1], [...PRIORITIES, ''], 'priority')), part(say('Until'), c[3]),
         filled(c[4]) && h('div', { class: 'part voice' }, by(w.name), long(`note-${it.id}`, c[4]))],
-      it.tab !== 'Task' && filled(it.said) && you(h('p', { class: 'words' }, linked(wordsOnly(it.said), true)), fileCards(it.said, { own: store.isDemo }), live && !it.sending && !edit && small('reply')),
+      it.tab !== 'Task' && filled(it.said) && you(filled(wordsOnly(it.said, false)) && h('p', { class: 'words' }, linked(wordsOnly(it.said, false), true)), fileCards(it.said, { own: store.isDemo }), live && !it.sending && !edit && small('reply')),
       live && h('div', { class: 'buttons' }, openApp(it), it.quick.length > 0 && quick(it, next),
         // The answer asks you something? Then its answers are the buttons. “Move to Bin” stays in the menu.
         it.tab === 'Out' && it.needsYou && !it.quick.length && button(say('All done'), bin, 'gold'),
