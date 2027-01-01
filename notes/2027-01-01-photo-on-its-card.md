@@ -1,2 +1,3 @@
-- You look at your card again, and your photo is right there, on its small card. No long link, and no extra tap.
-- A card with many photos? They come one after the other. So they get there on a slow net, too, and each one comes only once.
+- You look at your card again, and your photo is right there, on its small card. No extra tap. It works in Bin, too.
+- An answer with a photo or a file shows its small card now, and no long link.
+- A card with many photos? They come one after the other. So they get there on a slow net, too. You open another card? Then its photos come first.

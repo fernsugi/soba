@@ -28,6 +28,8 @@ test('your words stand alone, and the file has its own card', () => {
   assert.equal(withoutFiles(`Which one?\n📎 park.jpg\n${D}a1/view`), 'Which one?');
   assert.equal(withoutFiles(`📎 park.jpg\n${D}a1/view`), '📎 park.jpg'); assert.equal(withoutFiles(`📎 park.jpg\n${D}a1/view`, false), '', 'a reply needs no title'); assert.equal(withoutFiles(`Blue\n📎 park.jpg\n${D}a1/view`, false), 'Blue');
   assert.equal(withoutFiles(`See ${D}a1/view`), `See ${D}a1/view`);
+  for (const [text, rest] of [[`Here you go:\n\n📎 park.jpg\n${D}a1/view\n\nDo you like it?`, 'Here you go:\n\nDo you like it?'], [`One\n📎 park.jpg\n${D}a1/view\n📎 lake.jpg\n${D}b1/view\nTwo`, 'One\nTwo'], ['One\n\n\nTwo', 'One\n\n\nTwo'], [`📎 Call Mom\nSee ${D}a1/view`, `📎 Call Mom\nSee ${D}a1/view`]]) assert.equal(withoutFiles(text, false), rest);
+  const own = '📎 Our sheet\nhttps://docs.google.com/spreadsheets/d/my-soba/edit'; assert.equal(withoutFiles(own, false, 'my-soba'), own, 'your own sheet has no card, so its link stays'); assert.equal(withoutFiles(own, false, 'another'), '');
 });
 test('all files: open things first, then the newest, with who and when', () => {
   const s = new Snapshot();
@@ -113,6 +115,27 @@ test('photos on one card come one after the other, so a slow net is never asked 
   await at(3, 'Which one?'); await at(4, `${[1, 2, 3, 4].map((n) => `📎 ${n}.jpg\n${D}p${n}/view`).join('\n')}\n— Pipi`); await at(5, '');
   await p.run(() => store.refresh()); await p.tap('Which one?'); await p.until(() => document.querySelectorAll('.filecard canvas').length === 3);
   assert.deepEqual(await faces(p), ['0 0 0', 'sign', '0 0 0', '0 0 0']); assert.deepEqual(await p.run(() => window.net), { now: 0, most: 1, asks: ['p1', 'p2', 'p3', 'p4'] }); assert.deepEqual(p.errors, []);
+});
+test('you go to another card: its photo comes next, and the ones of the closed card wait until you are back', { skip }, async () => {
+  const p = await signedIn(), row = (await sheet()).Out, col = 1 + row[2].findIndex((x, i) => i > 1 && x), at = (c, r, value) => tell('friend', { tab: 'Out', row: r, col: c, value });
+  await p.run(() => {
+    window.asks = []; store.photo = async (id) => { window.asks.push(id); await new Promise((ok) => { window.next = ok; }); const c = Object.assign(document.createElement('canvas'), { width: 60, height: 60 }); c.getContext('2d').fillRect(0, 0, 60, 60); return new Promise((ok) => { c.toBlob(ok); }); };
+  });
+  const go = async (n) => { await p.until((k) => window.asks.length === k, n); await p.run(() => window.next()); }, asks = () => p.run(() => window.asks.join(' '));
+  await at(col, 3, `Which one?\n${[1, 2, 3].map((n) => `📎 ${n}.jpg\n${D}p${n}/view`).join('\n')}`); await at(col, 4, ''); await at(col, 5, ''); await at(col + 3, 3, `And here?\n📎 lake.jpg\n${D}lake/view`);
+  await p.run(() => store.refresh()); await p.tap('Which one?'); await p.until(() => window.asks.length === 1); await p.tap('Back'); await p.wait(650); await p.tap('And here?'); await p.sees('lake.jpg');
+  await go(1); await go(2); await p.until(() => document.querySelector('.filecard canvas')); assert.equal(await asks(), 'p1 lake', 'nobody waits for photos that you don’t see');
+  await p.tap('Back'); await p.wait(650); await p.tap('Which one?'); await go(3); await go(4); await p.until(() => document.querySelectorAll('.filecard canvas').length === 3); assert.equal(await asks(), 'p1 lake p2 p3', 'each one comes only once'); assert.deepEqual(p.errors, []);
+});
+test('an answer, and an old card in Bin: your photo is on its small card, the long link is gone, and all words around it stay', { skip }, async () => {
+  const p = await signedIn(), now = await sheet(), col = 1 + now.Out[2].findIndex((x, i) => i > 1 && x), file = (n) => `📎 ${n}.jpg\n${D}${n}/view`, at = (r, value) => tell('friend', { tab: 'Out', row: r, col, value });
+  await p.run(() => { store.photo = async () => { const c = Object.assign(document.createElement('canvas'), { width: 60, height: 60 }); c.getContext('2d').fillRect(0, 0, 60, 60); return new Promise((ok) => { c.toBlob(ok); }); }; });
+  await at(3, 'Draw a bowl'); await at(4, `Here it is:\n\n${file('bowl')}\n\nDo you like it?\n— Pipi`); await at(5, '');
+  await tell('friend', { tab: 'Bin', row: now.Bin.length + 1, col: 1, value: '2099-01-01 10:00 JST' }); await tell('friend', { tab: 'Bin', row: now.Bin.length + 1, col: 2, value: `Out | Your request: Where is it?\n${file('park')} | Agent’s answer: At the lake.\n${file('lake')}\n— Pipi | Your reply: ${file('tree')}` });
+  await p.run(() => store.refresh()); await p.tap('Draw a bowl'); await p.until(() => document.querySelectorAll('.filecard canvas').length === 1);
+  let words = await p.run(() => document.querySelector('.read').innerText); assert.ok(!/drive\.google|https/.test(words), words); assert.ok(words.includes('Here it is:\n\nDo you like it?'), words); assert.ok(words.includes('Pipi') && words.split('bowl.jpg').length === 2, 'the card says the name, and nothing else does');
+  await p.tap('Back'); await p.wait(650); await p.tap('More', '.tabs'); await p.tap('Bin'); await p.wait(650); await p.tap('Where is it?'); await p.until(() => document.querySelectorAll('.filecard canvas').length === 3);
+  words = await p.run(() => document.querySelector('.read').innerText); assert.ok(!/drive\.google|https/.test(words), words); assert.ok(words.includes('Where is it?') && words.includes('At the lake.'), words); assert.deepEqual(p.errors, []);
 });
 test('no net while you look at your card? The sign stays, and the photo comes by itself later', { skip }, async () => {
   const p = await signedIn();
