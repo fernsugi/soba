@@ -258,7 +258,11 @@ private struct LinkMenu: ViewModifier {
     }
     private struct Key: Hashable { var text: String, how: How }
     /// One row, ready to draw.
-    struct Line { var sign: AttributedString?, wide = AttributedString(), next = false, quote = false, words: AttributedString }
+    struct Line {
+        var sign: AttributedString?, wide = AttributedString()
+        var next = false, quote = false
+        var words: AttributedString
+    }
     private static var known: [Key: AttributedString] = [:], drawn: [Key: [Line]] = [:], names: [String: String] = [:]
 
     static func text(_ s: String, _ how: How = How()) -> Text { Text(words(s, how)) }
