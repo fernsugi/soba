@@ -22,7 +22,7 @@ export const net = (url, { moved, stop, ...more } = {}) => (!moved ? fetch(url, 
 
 /** Reads and writes one sheet. `key()` gives Google's key, or throws when it's over. */
 export class GoogleSheets {
-  #base; #key; #net; #folder = null;
+  #base; #key; #net; #folder = null; #looked = 0;
   constructor(id, key, way = net) { this.#base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}`; this.#key = key; this.#net = way; }
 
   async read(areas) {
@@ -83,9 +83,11 @@ export class GoogleSheets {
     const answer = await this.#inFolder(file, (about) => this.#drive('POST', '/upload/drive/v3/files?uploadType=resumable&fields=id', JSON.stringify(about), 'application/json; charset=UTF-8', { headers: { 'X-Upload-Content-Type': typeOf(file), 'X-Upload-Content-Length': file.data.size } })), way = answer.head('Location');
     return way.startsWith(`${GOOGLE}/upload/`) ? way : '';
   }
-  /** Does something with a file in the folder “Soba files”. Two files at the same time look for it together, so there's only one. Someone deleted it? Then the next try makes a new one. */
+  /** Does something with a file in the folder “Soba files”. Two files at the same time look for it together, so there's only one. Someone deleted it? Then the next try makes a new one.
+   * After a minute it looks again. Did you put the folder in the trash meanwhile? A new photo in there would be gone with it after 30 days. */
   async #inFolder(file, work) {
-    const look = (this.#folder ??= folder((...x) => this.#drive(...x))); let home;
+    if (!this.#folder || Date.now() - this.#looked > 60000) { this.#folder = folder((...x) => this.#drive(...x), this.#folder); this.#looked = Date.now(); }
+    const look = this.#folder; let home;
     try { home = await look; return await work({ id: file.mark, name: file.name, parents: [home] }); } catch (e) { if ((!home || e.code === 404) && this.#folder === look) this.#folder = null; throw e; }
   }
   /** A photo that Soba saved, to look at. Null for everything else: Google shows Soba only its own files, and a very big one would take too long. */
@@ -113,7 +115,9 @@ const typeOf = ({ type }) => (/^[\w.+-]+\/[\w.+-]+$/.test(type) ? type : 'applic
 const piece = (way, url, file, from, to, how) => drive(way, '', 'PUT', url.slice(GOOGLE.length), file.data.slice(from, to), typeOf(file), { ...how, headers: { 'Content-Range': `bytes ${from}-${to - 1}/${file.data.size}` } });
 const notSaved = (code) => Object.assign(new SobaError(say('Your file isn’t saved yet. Please try again.')), { code });
 /** Finds the folder “Soba files”, or makes it. Its hidden mark is only for Soba, so you can give it any name you like. */
-async function folder(ask) {
+async function folder(ask, before) {
+  const known = await before?.catch(() => ''); // The one from a while ago. It's still good when Google says for sure that it isn't in the trash.
+  if (known && (await ask('GET', `/drive/v3/files/${known}?fields=trashed`).catch((e) => { if (e.code === 404) return {}; throw e; })).trashed === false) return known;
   const kind = 'application/vnd.google-apps.folder', q = `mimeType='${kind}' and trashed=false and 'me' in owners and appProperties has { key='soba' and value='files' }`;
   const { files = [] } = await ask('GET', `/drive/v3/files?${new URLSearchParams({ q, fields: 'files(id)', pageSize: 1 })}`);
   const { id } = files[0] ?? await ask('POST', '/drive/v3/files?fields=id', JSON.stringify({ name: 'Soba files', mimeType: kind, appProperties: { soba: 'files' } }), 'application/json');

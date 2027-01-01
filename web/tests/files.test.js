@@ -75,6 +75,23 @@ test('every “no” from Drive is about the file, and never closes your sheet',
   assert.ok((await asked[4][2].body.text()).includes('"parents":["f2"]'), 'the folder was gone, so it looks for it again');
 });
 
+test('the folder is in the trash? Then your next photo gets a new folder, and never lands in the trash', async (t) => {
+  let now = 1e12; t.mock.method(Date, 'now', () => now);
+  const LOOK = 'GET https://www.googleapis.com/drive/v3/files/f1?fields=trashed', homes = async (asked) => (await Promise.all(asked.filter((a) => a[0] === 'POST' && a[1].includes('multipart')).map((a) => a[2].body.text()))).map((x) => /"parents":\["(\w+)"\]/.exec(x)[1]);
+  const go = async (later, ...answers) => { now = 1e12; const { asked, g } = made(NUMBER, FOLDER, FINE, NUMBER, ...answers); await g.saveFile(await ready(g, park())); now += later; const file = await ready(g, park()), no = await g.saveFile(file).then(() => '', (e) => e.message); return { asks: asked.slice(4).map(([how, url]) => `${how} ${url}`), homes: await homes(asked), no }; };
+  const soon = await go(59000, FINE); assert.deepEqual([soon.asks.length, soon.homes], [1, ['f1', 'f1']], 'a moment ago it was fine, so nobody asks again');
+  const fine = await go(61000, [200, { trashed: false }], FINE); assert.deepEqual([fine.asks[0], fine.asks.length, fine.homes], [LOOK, 2, ['f1', 'f1']]);
+  for (const gone of [[200, { trashed: true }], [404, {}]]) { const x = await go(61000, gone, [200, { files: [] }], [200, { id: 'f2' }], FINE); assert.deepEqual([x.asks[0], x.homes, x.no], [LOOK, ['f1', 'f2'], ''], 'you notice nothing'); }
+  const late = await go(61000, null); assert.deepEqual([late.homes, late.no], [['f1'], 'No connection right now. Please try again.']);
+});
+test('five photos at the same time look at the folder only once, also after a while', async (t) => {
+  let now = 1e12; t.mock.method(Date, 'now', () => now);
+  const asked = [], g = new GoogleSheets('one', () => 'made-up', async (url) => { asked.push(url); await null; return { ok: true, status: 200, headers: new Headers(), json: async () => (url.includes('generateIds') ? { ids: [`a${asked.length}`] } : url.includes('fields=trashed') ? { trashed: true } : url.includes('/drive/v3/files?q') ? { files: [] } : { id: `new${asked.length}` }) }; });
+  for (const round of [1, 2]) {
+    const list = await Promise.all([1, 2, 3, 4, 5].map(() => ready(g, park()))); asked.length = 0; await Promise.all(list.map((f) => g.saveFile(f)));
+    assert.deepEqual(['fields=trashed', 'appProperties', '/drive/v3/files?fields=id', 'multipart'].map((x) => asked.filter((url) => url.includes(x)).length), [round - 1, 1, 1, 5], `only one new folder, round ${round}`); now += 61000;
+  }
+});
 test('every box for words has the +, and the address from the try-out still works', { skip }, async () => {
   const look = (p) => p.run(() => [document.querySelectorAll('.plus, .shelf').length, document.querySelectorAll('.talk textarea, .talk .send').length]);
   for (const open of [demo, signedIn]) for (const end of ['', '#files']) { const p = await open({ end }); assert.deepEqual(await look(p), [2, 2], `${open.name} ${end}`); await p.close(); }
