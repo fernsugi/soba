@@ -4,7 +4,7 @@ import XCTest
 
 /// Only to take pictures on the pretend iPhone at GitHub, with made-up words. Never to merge.
 @MainActor final class PictureTests: XCTestCase {
-    private let page = Leaf(row: 4, chapter: "Party", title: "The noodle party", text: """
+    private let page = Leaf(row: 4, chapter: "Friends", title: "The noodle party", text: """
         **Our noodle party is on Friday.** (You, Dec 27)
 
         ## 🍜 To bring
@@ -34,11 +34,15 @@ import XCTest
             try await take("book-\(name)", store) { LeafPage(page: page) }
             try await take("hall-\(name)", store) { HallPage() }
         }
+        try await take("book-dark", store, dark: true) { LeafPage(page: page) }
+        try await take("book-big", store) { LeafPage(page: page).dynamicTypeSize(.accessibility2) }
+        try await take("hall-dark", store, dark: true) { HallPage() }
     }
 
-    private func take(_ name: String, _ store: Store, @ViewBuilder _ view: () -> some View) async throws {
+    private func take(_ name: String, _ store: Store, dark: Bool = false, @ViewBuilder _ view: () -> some View) async throws {
         let window = UIWindow(windowScene: UIApplication.shared.connectedScenes.first as! UIWindowScene)
         window.rootViewController = UIHostingController(rootView: NavigationStack { view() }.environment(store).fontDesign(.rounded).tint(Theme.word))
+        if dark { window.overrideUserInterfaceStyle = .dark }
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         try await Task.sleep(for: .milliseconds(900))
