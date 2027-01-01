@@ -31,7 +31,7 @@ export class GoogleSheets {
     await this.#send('POST', ':batchUpdate', { requests: [{ findReplace: { range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: col - 1, endColumnIndex: col }, find: words, replacement: '', matchCase: true, matchEntireCell: true } }] });
   }
   /**
-   * Saves one file in your own Drive, in the folder “Soba files”, and gives its link. Nobody else can open it: Soba never shares anything.
+   * Saves one file in your own Drive, in the folder “Soba files”, and gives its link. Soba never changes who can open it: Google Drive decides that.
    * `file.mark` is the number that the file gets in Drive. The answer got lost? Then the next try uses the same number, so you never get it twice.
    */
   async saveFile(file) {
