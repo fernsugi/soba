@@ -10,7 +10,7 @@ const box = async (tab, row, col = 2) => (await sheet())[tab][row - 1]?.[col] ??
 async function gets(words, ...where) { let now; const end = Date.now() + 8000; do { now = await box(...where); if (words.test(now)) return; await new Promise((ok) => { setTimeout(ok, 40); }); } while (Date.now() < end); assert.match(now, words); }
 const friend = async (p, tab, row, value, col = 3) => { await tell('friend', { tab, row, col, value }); await p.run(() => { document.activeElement.blur(); return store.refresh(); }); };
 const off = (p, n = 0) => p.run((i) => document.querySelectorAll('.file .off')[i].click(), n);
-const drive = async () => (await files()).map((f) => f.name);
+const drive = async () => (await files()).map((f) => f.name).sort();
 const open = async (p, card, ...more) => { await p.tap(card); await p.wait(650); for (const words of more) await p.tap(words); };
 const link = (name) => new RegExp(`^📎 ${name}\\.txt\\nhttps://drive\\.google\\.com/file/d/file-[\\w-]+/view$`);
 
@@ -22,7 +22,7 @@ test('a file is on its way the moment you pick it. The ring fills, and only Send
   assert.equal(pieces(), 2); assert.deepEqual(await drive(), [], 'nothing is in your Drive before you tap Send'); assert.equal((await sheet()).Out[2].length, before);
   await p.tap('What do you need?'); await p.type('Which one?'); await send(p); await count(p, 0); assert.equal(await typed(p), ''); await p.sees('Sent to the team');
   assert.equal(pieces(), 4, 'only the last piece of each went up at Send'); assert.match((await sheet()).Out[2].at(-1), /^Which one\?\n📎 big park\.txt\nhttps.+\n📎 big lake\.txt\nhttps.+$/);
-  assert.deepEqual((await files()).map((f) => [f.name, f.type, f.size]), [['big park.txt', 'text/plain', 600021], ['big lake.txt', 'text/plain', 600021]]); assert.deepEqual(p.errors, []);
+  assert.deepEqual((await files()).map((f) => [f.name, f.type, f.size]).sort(), [['big lake.txt', 'text/plain', 600021], ['big park.txt', 'text/plain', 600021]]); assert.deepEqual(p.errors, []);
 });
 test('you take a file out before you send, or while it’s on its way: it never becomes a file in your Drive', { skip }, async () => {
   const p = await signedIn(FILES);
@@ -47,7 +47,7 @@ test('a photo is a reply, too: in In, Out and Draft. “send” with a photo is 
   await open(p, 'Which bowls', 'Your reply'); await drop(p, 'bowl.txt'); await state(p, 'there'); await send(p); await p.sees('Reply saved'); await gets(link('bowl'), 'In', 6);
   await p.wait(650); await open(p, 'Give me two easy', 'Your reply'); await p.type('This one'); await drop(p, 'soup.txt'); await state(p, 'there'); await send(p); await p.sees('Reply saved'); await gets(/^This one\n📎 soup\.txt\nhttps/, 'Out', 5);
   await p.wait(650); await open(p, 'To Demo Friend', 'Ask for a change'); await p.type('send'); await drop(p, 'map.txt'); await state(p, 'there'); await send(p); await p.sees('Changes requested'); await gets(/^send\n📎 map\.txt\nhttps/, 'Draft', 7);
-  assert.deepEqual(await drive(), ['bowl.txt', 'soup.txt', 'map.txt']); assert.deepEqual(p.errors, []);
+  assert.deepEqual(await drive(), ['bowl.txt', 'map.txt', 'soup.txt']); assert.deepEqual(p.errors, []);
 });
 test('your reply shows its photo, not a long link', { skip }, async () => {
   const p = await signedIn(FILES);
@@ -59,7 +59,7 @@ test('you add a photo while you change your reply or your request. Cancel takes 
   await open(p, 'Find a quiet', 'Edit'); await drop(p, 'map.txt'); await state(p, 'there'); await p.tap('Cancel'); await p.gone('Change your request');
   await p.tap('Edit'); await count(p, 0); await drop(p, 'door.txt'); await state(p, 'there'); await send(p); await p.sees('Request changed'); await gets(/^Find a quiet café near the station\.\n📎 door\.txt\nhttps/, 'Out', 3, 3);
   await p.tap('Back'); await friend(p, 'In', 6, 'The blue one'); await p.wait(650); await open(p, 'Which bowls', 'Edit'); await p.type(', like here'); await drop(p, 'bowl.txt'); await state(p, 'there'); await send(p);
-  await p.sees('Reply changed'); await gets(/^The blue one, like here\n📎 bowl\.txt\nhttps/, 'In', 6); assert.deepEqual(await drive(), ['door.txt', 'bowl.txt']); assert.deepEqual(p.errors, []);
+  await p.sees('Reply changed'); await gets(/^The blue one, like here\n📎 bowl\.txt\nhttps/, 'In', 6); assert.deepEqual(await drive(), ['bowl.txt', 'door.txt']); assert.deepEqual(p.errors, []);
 });
 test('you tap Send for a reply and go on: it goes out by itself, and the page you’re on stays', { skip }, async () => {
   const p = await signedIn(FILES), now = () => p.run(() => document.querySelector('.tabs [aria-current=page]').innerText.trim());

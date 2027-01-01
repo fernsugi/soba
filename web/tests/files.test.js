@@ -78,7 +78,7 @@ test('your words go out with the names and links of your files', { skip }, async
   await drop(p, 'picnic 🍱.txt', 'noodles.txt'); await count(p, 2);
   await p.tap('What do you need?'); await p.type('Which one is nicer?'); await send(p);
   await p.sees('Sent to the team'); await count(p, 0);
-  const all = await files(); assert.deepEqual(all.map((f) => [f.name, f.type, f.size]), [['picnic 🍱.txt', 'text/plain', 24], ['noodles.txt', 'text/plain', 20]]);
+  const all = (await files()).sort((a, b) => b.size - a.size); assert.deepEqual(all.map((f) => [f.name, f.type, f.size]), [['picnic 🍱.txt', 'text/plain', 24], ['noodles.txt', 'text/plain', 20]]); // They go up at the same time, so any of them can be there first.
   const wish = (await sheet()).Out[2].at(-1);
   assert.equal(wish, `Which one is nicer?\n📎 picnic 🍱.txt\nhttps://drive.google.com/file/d/${all[0].id}/view\n📎 noodles.txt\nhttps://drive.google.com/file/d/${all[1].id}/view`);
   assert.deepEqual(p.errors, []);
