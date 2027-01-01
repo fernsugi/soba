@@ -1,0 +1,1 @@
+- A new front page here on GitHub: it starts with ChatGPT, Claude and Gemini in one Hall, and with “Just look around”. The Google Sheet is only the place where everything is kept, so it comes later. The pictures are new, too. 🍜
