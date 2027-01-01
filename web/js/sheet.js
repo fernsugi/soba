@@ -68,13 +68,17 @@ export function stamp(date = new Date(), zone = Intl.DateTimeFormat().resolvedOp
   const d = get({ year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return `${d.year}-${d.month}-${d.day} ${d.hour}:${d.minute} ${zone === 'Asia/Tokyo' ? 'JST' : get({ timeZoneName: 'short' }).timeZoneName ?? 'UTC'}`;
 }
+/** The same day as in `stamp()`, only much quicker: Hall and Bin ask for it again for every line they show. */
+const thisDay = (d = new Date()) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+/** Writes a day in your language: “12월 26일”. Making one of these is slow, so each one stays. It knows only UTC, so the day stays right when you travel with the page open. */
+const WRITERS = {}, writer = (year) => WRITERS[`${language} ${year}`] ??= new Intl.DateTimeFormat(language, { timeZone: 'UTC', month: 'short', day: 'numeric', ...(year && { year: 'numeric' }) });
 /** “2026-12-27 00:26 JST” becomes “00:26” today, or “Dec 26, 21:10” before that. */
-export function when(text, today = stamp().slice(0, 10)) {
+export function when(text, today = thisDay()) {
   const t = text.trim().replace(/^(\d{4}-\d\d-\d\d(?: \d\d?:\d\d)?) (?:[A-Z]{2,5}|(?:GMT|UTC)[+-]\d{1,2}(?::\d\d)?)$/, '$1');
   if (t.startsWith(today)) return t.slice(today.length).trim();
   const m = /^(\d{4})-(\d\d)-(\d\d)(?: (.+))?$/.exec(t), month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m?.[2]) - 1];
   if (!month) return t;
-  if (language !== 'en') return new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', ...(m[1] !== today.slice(0, 4) && { year: 'numeric' }) }).format(new Date(m[1], m[2] - 1, m[3])) + (m[4] ? ` ${m[4]}` : ''); // “12월 26일 21:10”
+  if (language !== 'en') return writer(m[1] !== today.slice(0, 4)).format(Date.UTC(m[1], m[2] - 1, m[3])) + (m[4] ? ` ${m[4]}` : ''); // “12월 26일 21:10”
   return `${month} ${Number(m[3])}${m[1] === today.slice(0, 4) ? '' : ` ${m[1]}`}${m[4] ? `, ${m[4]}` : ''}`;
 }
 
