@@ -535,10 +535,9 @@ export function start(store, root) {
   function pane(page, key, { as = 'main', look = way, top, free, note = true, named = !DESK.matches } = {}) {
     const keepScroll = (el) => { el.place = key; el.scrollTop = scrolls.get(key) ?? 0; };
     const along = free && LOW.matches; // On a low page the title moves along with the words, so there's room to read.
-    return h(as, { class: `page ${look}`, key }, !along && top, note === true && toast(free && !along),
+    return h(as, { class: `page ${look}`, key }, !along && top, note && toast(free && !along),
       h('div', { class: 'scroll', key: 'scroll', born: keepScroll, ...(DESK.matches && { tabindex: 0, role: 'region', 'aria-label': page.title ?? page.name ?? say('The one you read') }) }, along && top, // Without a mouse the arrow keys move it.
          h('div', { class: 'column' }, named && page.name && store.data && h('h1', { class: 'name', tabindex: -1 }, page.name), store.data ? page.content() : loading())),
-      note && paused(),
       page.bar && h('div', { class: 'bar', key: 'bar' }, h('div', { class: 'column' }, page.bar)));
   }
   const over = (page) => h('header', { class: 'header over' }, h('button', { type: 'button', class: 'round', 'aria-label': say('Back'), onclick: back }, icon('back')), tools(page));
@@ -570,7 +569,7 @@ export function start(store, root) {
     const right = open ? reading(open) : { content: () => (page.alone ? firstStep() : h('div', { class: 'clear', key: 'clear' }, bowl(mood()), at === 'home' ? [h('p', { class: 'big' }, say('Nothing needs you')), h('p', { class: 'soft' }, say('Enjoy your noodles.'))]
       : page.some !== 0 && h('p', { class: 'soft' }, say('Pick one on the left.')))) };
     return [side(at), pane(page, `list-${at}`, { as: 'section', look: 'list', top: titled(page), note: false }),
-      pane(right, open ? `read-${here}` : `none-${at}`, { look: 'reading', note: 'low', top: h('header', { class: 'header over' }, toast(), right.menu && right.menu.map(([label, symbol, act]) => link(label, symbol, act))) })];
+      pane(right, open ? `read-${here}` : `none-${at}`, { look: 'reading', note: false, top: h('header', { class: 'header over' }, toast(), right.menu && right.menu.map(([label, symbol, act]) => link(label, symbol, act))) })];
   }
 
   const things = (n) => (n === 1 ? say('1 thing for you') : say('{n} things for you', { n }));
@@ -596,14 +595,12 @@ export function start(store, root) {
     if (id === at && place.pages.length <= shelf().length) { root.querySelector('.scroll').scrollTo({ top: 0, behavior: 'smooth' }); return; }
     go(rooms().some(([r]) => r === id) ? { tab: 'more', pages: [{ room: id }] } : { tab: id, pages: [] }, 'side');
   }
-  const message = (text, label, onclick, off) => h('div', { class: label ? 'toast act' : 'toast', key: 'toast' }, h('span', {}, text), label && h('button', { type: 'button', class: 'pill', disabled: off, onclick }, label));
-  /** A message comes from the top, away from the buttons, so nobody taps Undo by accident. It takes the title's place for a moment, or waits just under “Back”. */
+  const message = (text, label, onclick, off) => h('div', { class: label ? 'toast act' : 'toast', key: label ?? 'toast' }, h('span', {}, text), label && h('button', { type: 'button', class: 'pill', disabled: off, onclick }, label));
+  /** A message comes from the top, where you look first, and away from the buttons, so nobody taps Undo by accident. It takes the title's place for a moment, or waits just under “Back”. While Google waits for you, its button stays there. Nothing on the page yet? Then the page says it in the middle. */
   function toast(free) {
-    const t = store.toast, on = t && (!store.paused || t.undo);
-    return h('div', { class: free ? 'toasts high' : 'toasts', key: 'toasts', role: 'status' }, on && message(t.text, t.undo && say('Undo'), () => store.undo()));
+    const t = store.toast, stays = store.paused && store.data && !t?.undo;
+    return h('div', { class: `toasts${free ? ' high' : ''}${stays ? ' stay' : ''}`, key: 'toasts', role: 'status' }, stays ? message(t?.text ?? store.problem, say('Go on'), () => store.goOn(), store.signingIn) : t && message(t.text, t.undo && say('Undo'), () => store.undo()));
   }
-  /** While Google waits for you, its button stays at the bottom. */
-  const paused = () => h('div', { class: 'toasts low', key: 'paused', role: 'status' }, store.paused && !store.toast?.undo && message(store.toast?.text ?? store.problem, say('Go on'), () => store.goOn(), store.signingIn));
 
   /** Three doors: your own sheet, a fresh one, or made-up words. */
   function welcome() {
