@@ -60,7 +60,8 @@ import XCTest
         let g = photo("IMG_1.jpg"); store.shelf("x").add([g], for: ""); try await Task.sleep(for: .milliseconds(500))
         let only = Shelf.together("", [g])
         await store.save("x", files: [g], show: { $0.ask(only) }) { try await $0.ask(only) }
-        try await take("2-only-photo", store, dark: false, big: false, NavigationStack { ItemPage(item: try XCTUnwrap(store.data?[.out].last)) })
+        let last = try XCTUnwrap(store.data?[.out].last)
+        try await take("2-only-photo", store, dark: false, big: false, NavigationStack { ItemPage(item: last) })
         try await take("2-rows", store, dark: false, big: false, ScrollView { VStack { ForEach(store.data?[.out] ?? []) { ItemRow(item: $0) } }.padding() }.background(Theme.bg))
     }
 
