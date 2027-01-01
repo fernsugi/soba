@@ -56,7 +56,7 @@ import UniformTypeIdentifiers
 /// What you picked for one box and didn't send yet. They're on their way to Google the moment you pick them, so Send is fast. But they become files in your own Drive only when you tap it.
 /// It lives longer than the box, so it's still there when you come back from Hall. The browser has the same one: web/js/files.js.
 @MainActor @Observable final class Shelf {
-    static let most = 5, biggest = 10 * 1024 * 1024
+    nonisolated static let most = 5, biggest = 10 * 1024 * 1024
     private(set) var files: [Attached] = []
     /// You tapped Send, and something is still going up. Until it's there, nothing new comes in and nothing goes out.
     private(set) var busy = false

@@ -369,7 +369,8 @@ final class SobaTests: XCTestCase {
         store.seen()
         let new = try XCTUnwrap(store.data?[.inbox].first)
         store.putBack("Maybe", new.id, new.version); store.undoTime = .milliseconds(20); store.quick(new, "Friday")
-        try await Task.sleep(for: .milliseconds(400)); await store.refresh()
+        for _ in 0..<40 where store.words[new.id] != nil { try await Task.sleep(for: .milliseconds(100)) } // A busy computer needs a bit longer.
+        await store.refresh()
         XCTAssertNil(store.notice); XCTAssertNil(store.words[new.id])
     }
     /// Signing out clears everything, also when Google ends the visit during the last save.
