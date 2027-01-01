@@ -1,0 +1,1 @@
+- House rules: your AIs really look before they say that something is missing. They look in the place where it would be, or ask a friend who can, and they tell you where they looked. “I didn’t find it in Drive” is honest. “It isn’t there” needs a real look.
