@@ -1,0 +1,1 @@
+- Once an hour, Google asks again if it's really you. This message with “Go on” is at the top now, where you look first. It takes the title's place, so it never covers your cards or buttons. It also leaves more room with very big letters.

@@ -1,7 +1,7 @@
 // The pages with a pretend Google when something surprising happens: no net, a clear no, or a friend who writes at the same time.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { address, browser, focused, google, PHONE, sheet, signedIn, skip, tell, typed, WIDE } from './kitchen.mjs';
+import { address, browser, focused, google, HALF, PHONE, sheet, signedIn, skip, tell, typed, WIDE } from './kitchen.mjs';
 
 test('new data never touches the box you type in', { skip }, async () => {
   const p = await signedIn();
@@ -58,6 +58,22 @@ test('Google’s hour is over: one tap goes on, right where you were', { skip },
   assert.equal(await typed(p), 'Noodles?');
   assert.equal((await sheet()).Out[2].length, 4, 'nothing was sent by itself');
   await p.tap('Send'); await p.sees('Sent to the team');
+});
+test('while Google waits for you, its button is on top, and nothing is under it', { skip }, async () => {
+  for (const [look, letters] of [[{ width: 320, height: 568 }], [{ width: 320, height: 568 }, '53px'], [{ width: 667, height: 375 }], [HALF], [WIDE]]) {
+    const p = await signedIn(look), what = JSON.stringify([look, letters]);
+    const fits = async (where) => assert.deepEqual(await p.run(() => {
+      const box = document.querySelector('.toast.act'), a = box.getBoundingClientRect(), b = box.closest('.page').querySelector('.scroll').getBoundingClientRect();
+      return { top: a.top >= 0 && a.top < 80, free: a.bottom <= b.top, room: b.height > innerHeight * 0.3 };
+    }), { top: true, free: true, room: true }, `${where} ${what}`);
+    if (letters) await p.run((size) => { document.documentElement.style.fontSize = size; }, letters);
+    await p.run(() => { google.over = true; return store.refresh(); }); await p.sees('one hour at a time'); await fits('a page with a title');
+    await p.run(() => document.querySelector('.focus button, .row').click()); await p.until(() => document.querySelector('.header.over')); await fits('a card');
+    await p.tap('Go on'); await p.tap('Miso'); await p.gone('one hour at a time'); await p.close();
+  }
+  // Nothing on the page yet? Then one message in the middle is enough.
+  const p = await signedIn(); await p.run(() => { store.data = null; google.over = true; return store.refresh(); }); await p.sees('one hour at a time');
+  assert.deepEqual(await p.run(() => [...document.querySelectorAll('button')].filter((b) => b.textContent === 'Go on').length), 1); await p.close();
 });
 test('three kinds of no: a clear one closes, an unclear no hides, “slow down” stays open', { skip }, async () => {
   const p = await signedIn();
