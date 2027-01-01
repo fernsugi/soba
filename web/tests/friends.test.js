@@ -22,8 +22,8 @@ test('a wish: one takes it, they talk in Hall, the answer comes, and your reply 
   const { soba, card, more, hall } = make();
   await soba.ask('Dinner with eggs?'); assert.equal((await card('Dinner')).state, 'Waiting for the team');
   await more(1); assert.equal((await card('Dinner')).state, 'The team is on it');
-  await more(2); let c = await card('Dinner'); assert.deepEqual([c.state, c.quick, c.said], ['Your answer is here', ['Yes, please', 'No, thanks'], '']); assert.match(c.cells[1], /Fry two eggs[^]*\n— Mochi$/);
-  assert.deepEqual(await hall(), [['Mochi', 'Everyone', '“Dinner with eggs?” is mine! 🙋 Does anybody have an idea?'], ['Tofu', 'Mochi', 'Yes, I have one! I’ll tell you.'], ['Mochi', 'Everyone', 'Thank you! The answer is on Home. 🎉']]);
+  await more(2); let c = await card('Dinner'); assert.deepEqual([c.state, c.quick, c.said], ['Your answer is here', ['Yes, please', 'No, thanks'], '']); assert.match(c.cells[1], /Fry two eggs[^]*\n— ChatGPT$/);
+  assert.deepEqual(await hall(), [['ChatGPT', 'Everyone', '“Dinner with eggs?” is mine! 🙋 Does anybody have an idea?'], ['Claude', 'ChatGPT', 'Yes, I have one! I’ll tell you.'], ['ChatGPT', 'Everyone', 'Thank you! The answer is on Home. 🎉']]);
   await soba.reply(c, 'Yes, please'); await more(1); c = await card('Dinner');
   assert.deepEqual([c.state, c.quick, c.said], ['Your answer is here', [], ''], 'no question any more, so Home shows “All done”'); assert.match(c.cells[1], /2 eggs/);
 });
@@ -38,11 +38,11 @@ test('they can’t understand every wish, and then they say so', async () => {
 test('your reply to a card that was there from the start: it goes to Bin, or the shopping list comes', async () => {
   const { soba, card, more, bin, hall, news } = make();
   await soba.reply(await card('Which bowls', 'In'), 'Blue bowl'); await more(1); assert.equal(await card('Which bowls', 'In'), undefined);
-  assert.match(JSON.stringify(await bin()), /Which bowls for the noodle party\?[^]*Blue bowl/); assert.deepEqual((await hall()).at(-1), ['Tofu', 'Everyone', '“Blue bowl”, got it! This one is done. ✨']);
+  assert.match(JSON.stringify(await bin()), /Which bowls for the noodle party\?[^]*Blue bowl/); assert.deepEqual((await hall()).at(-1), ['Claude', 'Everyone', '“Blue bowl”, got it! This one is done. ✨']);
   const mail = await card('Email', 'Draft'); await soba.reply(mail, 'Shorter, please'); await more(1); const same = await card('Email', 'Draft');
-  assert.deepEqual([same.cells.slice(0, 3), same.said, same.needsYou, news()], [mail.cells.slice(0, 3), '', true, 2], 'they can’t write you a new mail, so the same one comes back'); assert.match(same.cells[3], /only a made-up helper[^]*\n— Pipi$/);
+  assert.deepEqual([same.cells.slice(0, 3), same.said, same.needsYou, news()], [mail.cells.slice(0, 3), '', true, 2], 'they can’t write you a new mail, so the same one comes back'); assert.match(same.cells[3], /only a made-up helper[^]*\n— Gemini$/);
   await soba.reply(await card('Email', 'Draft'), 'send'); await more(1); assert.equal(await card('Email', 'Draft'), undefined); assert.match((await hall()).at(-1)[2], /The mail to Emma is out! .*Nobody really gets it/);
-  await soba.reply(await card('Give me two'), 'Cold soba'); await more(1); const c = await card('Give me two'); assert.match(c.cells[1], /Soba noodles[^]*\n— Pipi$/); assert.equal(c.said, '');
+  await soba.reply(await card('Give me two'), 'Cold soba'); await more(1); const c = await card('Give me two'); assert.match(c.cells[1], /Soba noodles[^]*\n— Gemini$/); assert.equal(c.said, '');
 });
 test('your own words: a question never gets a goodbye, and a button also counts when you write it yourself', async () => {
   const list = /Soba noodles/, gone = undefined;
@@ -88,13 +88,13 @@ test('the story is in your language, it always just happened, and everything in 
     const list = JSON.parse(readFileSync(new URL(`../lang/${code}.json`, import.meta.url), 'utf8')), w = (words) => list[words] ?? assert.fail(words); await speak([code], ['ja', 'ko'], async () => list);
     const { soba, more, bin } = make(), s = await soba.load(), all = [s.items.In[0], s.items.Draft[0], s.items.Out[0]];
     assert.deepEqual(all.map((i) => i.quick), [[w('Blue bowl'), w('Red bowl')], [], [w('Cold soba'), w('Rice and tuna')]], code); assert.equal(s.needs, 3); assert.equal(s.items.Out[1].state, w('The team is on it'));
-    assert.deepEqual(s.openTasks.map((i) => i.title), [w('Plan the noodle party'), w('Find a present for Dad'), w('Compare two phone plans')]); assert.deepEqual(s.bros.map((b) => b.name), ['Mochi', 'Tofu', 'Pipi']);
+    assert.deepEqual(s.openTasks.map((i) => i.title), [w('Plan the noodle party'), w('Find a present for Dad'), w('Compare two phone plans')]); assert.deepEqual(s.bros.map((b) => b.name), ['ChatGPT', 'Claude', 'Gemini']);
     assert.deepEqual(s.book.map((p) => [p.chapter, p.title]), [['Party', 'The noodle party'], ['Party', 'Who brings what'], ['Good to know', 'Best soba near the station']].map((p) => p.map(w)));
     assert.deepEqual(s.bin.map((b) => b.item.tab), ['Out', 'Out', 'Draft', 'In', 'Task']); assert.equal(s.custom.length, 2);
     const times = s.hall.map((m) => m.time); assert.ok(times.every((t) => Date.now() - Date.parse(t.replace(/ \S+$/, '')) < 2 * 864e5)); assert.deepEqual(times, times.toSorted());
     // Everything the helpers can say there is in your language, too.
     const mine = new Set(Object.values(list).flatMap((x) => x.split('\n')));
-    await soba.reply(all[2], pick); await more(1); const answer = (await soba.load()).items.Out[0].cells[1]; assert.equal(answer.split('\n— ')[0], w('🛒 You need:\n• Soba noodles\n• 2 eggs\n• Soba sauce\n\nEnjoy!')); assert.ok(answer.split('\n').every((l) => !l || mine.has(l) || l === '— Pipi'));
+    await soba.reply(all[2], pick); await more(1); const answer = (await soba.load()).items.Out[0].cells[1]; assert.equal(answer.split('\n— ')[0], w('🛒 You need:\n• Soba noodles\n• 2 eggs\n• Soba sauce\n\nEnjoy!')); assert.ok(answer.split('\n').every((l) => !l || mine.has(l) || l === '— Gemini'));
     await soba.reply((await soba.load()).items.Out[0], thanks); await more(1); assert.ok(JSON.stringify(await bin()).includes(thanks), 'a thank you is enough, so the card is done');
     await soba.reply(all[1], 'send'); await more(1); assert.match(JSON.stringify(await bin()), new RegExp(w('Emma')));
   }
