@@ -335,7 +335,7 @@ private struct MakeBook: View {
                     }
                 }
             } message: {
-                Text(waiting ? "Your AIs are writing it. Look again a bit later." : "Your AIs read Hall and Bin and write the good parts in your Book. Nothing gets deleted.")
+                Text(waiting ? "Your AIs are writing it. Look again a bit later." : "Your AIs write the good parts of Hall and Bin in your Book. Then the old rows move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.")
             }
     }
 }

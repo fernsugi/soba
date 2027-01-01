@@ -128,9 +128,45 @@ export function marks(text, { heads = false, cut = false, exact = false } = {}) 
   }
   if (cut) for (const sign of ['***', '**', '___', '__', '~~']) if (open.has(sign)) shut(sign);
 
+  return tidy(bits);
+}
+
+/** Pieces that look the same become one. */
+function tidy(bits) {
   const out = [], same = (a, b) => ['bold', 'slanted', 'gone', 'code', 'soft', 'big', 'site', 'url'].every((k) => a[k] === b[k]);
   for (const bit of bits.filter((b) => b.words)) if (out.length && !bit.url && same(out.at(-1), bit)) out.at(-1).words += bit.words; else out.push(bit);
   return out;
+}
+
+const LISTED = /^(\u2003*)(?:[•⬜✅]|\d{1,3}[.)])\s+/;
+/**
+ * The same pieces again, row by row. Each line of a list gets a row of its own, so a long line can go on under its words and not under the dot. A quote gets one, too.
+ * All plain lines that follow each other stay together, with their empty lines. The iPhone app does it the same way, in Marks.swift.
+ * `sign`: “• ”, “10. ” or “✅ ”, with the space in front for a list inside a list. `wide`: the longest sign of the same list, so all words start at the same place. `next`: the row before belongs to the list, too.
+ */
+export function rows(bits) {
+  const lines = [[]], starts = [], out = [];
+  for (const bit of bits) for (const [n, words] of bit.words.split('\n').entries()) {
+    if (n) { starts.push({ ...bit, words: '\n' }); lines.push([]); }
+    if (words) lines.at(-1).push({ ...bit, words });
+  }
+  let wide;
+  for (const [n, line] of lines.entries()) {
+    const [one] = line, last = out.at(-1), start = starts[n - 1];
+    const [sign, deep] = (one && !one.big && !one.code && !one.url && LISTED.exec(one.words)) || [];
+    if (one?.soft && one.words.startsWith('▎ ')) {
+      one.words = one.words.slice(2);
+      if (last?.quote) last.marks.push({ ...start, soft: true }, ...line); else out.push({ quote: true, marks: line });
+    } else if (sign && (line.length > 1 || one.words.length > sign.length)) { // Only a sign and no words: that's no list.
+      const next = !!last?.sign, at = deep.length;
+      if (!next) wide = [];
+      if (!(wide[at]?.length >= sign.length)) wide[at] = sign;
+      out.push({ sign: { ...one, words: sign }, wide, at, next, marks: line });
+      one.words = one.words.slice(sign.length);
+    } else if (last && !last.sign && !last.quote) last.marks.push(start, ...line);
+    else out.push({ marks: line });
+  }
+  return out.map(({ wide: all, at, ...row }) => ({ ...row, ...(all && { wide: all[at] }), marks: tidy(row.marks) }));
 }
 
 /** Only the words, for a title or a small line. */

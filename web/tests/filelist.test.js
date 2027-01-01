@@ -96,6 +96,16 @@ test('no net for a moment? The photo comes the next time you open it', { skip },
   await p.run(() => { window.fetch = real; }); await p.tap('Back'); await p.wait(300); await p.tap('park.png');
   await p.until(() => document.querySelector('.onefile canvas')?.width === 40);
 });
+test('you sign out while a photo is still coming: then nothing of it stays open', { skip }, async () => {
+  const p = await signedIn(FILES);
+  await photo(p); await count(p, 1); await send(p); await count(p, 0); await p.tap('More', '.tabs'); await p.tap('Files'); await p.sees('park.png');
+  await p.run(() => { // It counts the big pictures, and the next one takes its time.
+    const real = window.createImageBitmap; window.big = { made: 0, open: 0 };
+    window.createImageBitmap = async (...x) => { const pic = await real(...x), close = pic.close.bind(pic); window.big.made += 1; window.big.open += 1; pic.close = () => { window.big.open -= 1; close(); }; await new Promise((ok) => { window.ready = ok; }); return pic; };
+  });
+  await p.tap('park.png'); await p.until(() => window.big.made === 1); await p.run(() => store.leave()); await p.sees('Just look around');
+  await p.run(() => window.ready()); await p.wait(200); assert.deepEqual(await p.run(() => window.big), { made: 1, open: 0 }); assert.deepEqual(p.errors, []);
+});
 test('a real sheet: no card without a link, and none for your own sheet', { skip }, async () => {
   const p = await signedIn(FILES), row = (await sheet()).Out, col = 1 + row[2].findIndex((x, i) => i > 1 && x), at = (r, value) => tell('friend', { tab: 'Out', row: r, col, value });
   await at(3, 'What’s on it?\n📎 menu.pdf'); await at(4, `Look in https://docs.google.com/spreadsheets/d/my-soba/edit and ${D}s1/view\n— Pipi`); await at(5, '');

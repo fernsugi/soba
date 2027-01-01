@@ -160,15 +160,43 @@ extension Store { static var undoFirst: String { say("5 seconds to undo, if you 
 /// Words from the sheet, the way they're meant: **bold**, lists, and web links you can tap.
 struct Linked: View {
     private let text: AttributedString
+    private let rows: [Looks.Line]
     private let links: [URL]
     private let pick: Bool
     /// Words you can select are slower to draw, so long lists leave `pick` off.
     init(_ s: String, pick: Bool = false, cut: Bool = false, exact: Bool = false, size: Font.TextStyle = .body, weight: Font.Weight = .regular) {
-        text = Looks.words(s, .init(heads: pick, cut: cut, exact: exact, size: size, weight: weight)); links = text.links; self.pick = pick
+        let how = Looks.How(heads: pick, cut: cut, exact: exact, size: size, weight: weight)
+        text = Looks.words(s, how); rows = Looks.lines(s, how); links = text.links; self.pick = pick
     }
     var body: some View {
-        let t = Text(text).fontDesign(nil).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-        if !links.isEmpty { t.linkMenu(links, all: text) } else if pick { t.textSelection(.enabled) } else { t }
+        if rows.isEmpty {
+            let t = Text(text).fontDesign(nil).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            if !links.isEmpty { t.linkMenu(links, all: text) } else if pick { t.textSelection(.enabled) } else { t }
+        } else { Lines(rows: rows).linkMenu(links, all: text, always: pick) } // In pieces, the phone's own way would copy only one of them.
+    }
+}
+/// Words with a list or a quote in them. A long line goes on under its first word, and there is a little air between two points.
+private struct Lines: View {
+    var rows: [Looks.Line]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                if row.quote {
+                    Text(row.words).lineSpacing(3).padding(.leading, 13)
+                        .overlay(alignment: .leading) { Capsule().fill(Theme.word.opacity(0.4)).frame(width: 3) }
+                } else if let sign = row.sign {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(row.wide).fixedSize().hidden().overlay(alignment: .leading) { Text(sign).fixedSize() } // The longest sign makes the room.
+                        Text(row.words).lineSpacing(3)
+                    }
+                    .padding(.top, row.next ? 5 : 0)
+                    .accessibilityElement(children: row.words.links.isEmpty ? .combine : .contain)
+                } else {
+                    Text(row.words).lineSpacing(3)
+                }
+            }
+        }
+        .fontDesign(nil).fixedSize(horizontal: false, vertical: true).contentShape(.rect)
     }
 }
 extension AttributedString {
@@ -177,14 +205,16 @@ extension AttributedString {
 }
 extension View {
     /// Hold your finger on words with a link: the phone's own way copies all the words, so here you get the link alone, too.
-    func linkMenu(_ links: [URL], all: AttributedString) -> some View { modifier(LinkMenu(links: links, all: all)) }
+    /// `always`: the menu is there without a link, too, so all the words can be copied at once.
+    func linkMenu(_ links: [URL], all: AttributedString, always: Bool = false) -> some View { modifier(LinkMenu(links: links, all: all, always: always)) }
 }
 private struct LinkMenu: ViewModifier {
     @Environment(\.openURL) private var openURL
     var links: [URL]
     var all: AttributedString
+    var always: Bool
     func body(content: Content) -> some View {
-        if links.isEmpty { content } else {
+        if links.isEmpty && !always { content } else {
             content.contextMenu {
                 if links.count == 1 { buttons(links[0]) } else {
                     ForEach(links, id: \.self) { link in Menu(Self.name(link)) { buttons(link) } }
@@ -197,6 +227,7 @@ private struct LinkMenu: ViewModifier {
     private var small: some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(links.prefix(3), id: \.self) { link in Label(Self.name(link), systemImage: "link").lineLimit(1) }
+            if links.isEmpty { Text(String(all.characters.prefix(120))).lineLimit(3) }
         }
         .font(.system(.body, design: .rounded, weight: .semibold)).foregroundStyle(Theme.word).padding(18).background(Theme.card)
     }
@@ -226,14 +257,45 @@ private struct LinkMenu: ViewModifier {
         var flat = false
     }
     private struct Key: Hashable { var text: String, how: How }
-    private static var known: [Key: AttributedString] = [:], names: [String: String] = [:]
+    /// One row, ready to draw.
+    struct Line {
+        var sign: AttributedString?, wide = AttributedString()
+        var next = false, quote = false
+        var words: AttributedString
+    }
+    private static var known: [Key: AttributedString] = [:], drawn: [Key: [Line]] = [:], names: [String: String] = [:]
 
     static func text(_ s: String, _ how: How = How()) -> Text { Text(words(s, how)) }
     static func words(_ s: String, _ how: How = How()) -> AttributedString {
         let key = Key(text: s, how: how)
         if let a = known[key] { return a }
+        if known.count > 400 { known = [:] }
+        let all = paint(read(s, how), how)
+        known[key] = all
+        return all
+    }
+    /// Row by row, if there is a list or a quote. Empty: all of it is one piece of plain words.
+    static func lines(_ s: String, _ how: How = How()) -> [Line] {
+        let key = Key(text: s, how: how)
+        if let l = drawn[key] { return l }
+        if drawn.count > 400 { drawn = [:] }
+        let rows = how.exact ? [] : Marks.rows(read(s, how))
+        var lines: [Line] = []
+        if !rows.allSatisfy(\.plain) {
+            for row in rows {
+                var wide = row.sign
+                wide.words = row.wide
+                let words = row.marks.isEmpty ? [Mark(words: " ")] : row.marks // An empty line stays as high as the others.
+                lines.append(Line(sign: row.sign.words.isEmpty ? nil : paint([row.sign], how), wide: paint([wide], how), next: row.next, quote: row.quote, words: paint(words, how)))
+            }
+        }
+        drawn[key] = lines
+        return lines
+    }
+    private static func read(_ s: String, _ how: How) -> [Mark] { Marks.read(s, heads: how.heads, cut: how.cut, exact: how.exact) }
+    private static func paint(_ marks: [Mark], _ how: How) -> AttributedString {
         var all = AttributedString()
-        for m in Marks.read(s, heads: how.heads, cut: how.cut, exact: how.exact) {
+        for m in marks {
             var a = AttributedString(m.words), look: InlinePresentationIntent = []
             if m.bold { look.insert(.stronglyEmphasized) }
             if m.slanted { look.insert(.emphasized) } // For VoiceOver and copying.
@@ -248,8 +310,6 @@ private struct LinkMenu: ViewModifier {
             if let url = m.url, !how.flat { a.link = url; a.underlineStyle = .single }
             all += a
         }
-        if known.count > 400 { known = [:] }
-        known[key] = all
         return all
     }
     /// Only the words, for a title on one row.
@@ -269,16 +329,20 @@ struct Fold: View {
     @State private var open = false
     var body: some View {
         if let short = text.short(260, lines: 5) {
-            let more = Text(open ? "\nShow less" : "\nShow more").font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(Theme.word)
-            // One text instead of a text and a button: that draws much faster in long lists.
-            let words = Looks.words(open ? text : short, .init(cut: !open, size: size))
-            Text("\(Text(words))\(more)").fontDesign(nil).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
-                .linkMenu(words.links, all: Looks.words(text, .init(size: size))).contentShape(.rect).onTapGesture { open.toggle() }
-                .accessibilityAction(named: open ? "Show less" : "Show more") { open.toggle() }
+            let how = Looks.How(cut: !open, size: size), words = Looks.words(open ? text : short, how), rows = Looks.lines(open ? text : short, how)
+            Group {
+                // One text instead of a text and a button: that draws much faster in long lists.
+                if rows.isEmpty { Text("\(Text(words))\(more(open ? "\nShow less" : "\nShow more"))").fontDesign(nil).lineSpacing(4).fixedSize(horizontal: false, vertical: true) } else {
+                    VStack(alignment: .leading, spacing: 4) { Lines(rows: rows); more(open ? "Show less" : "Show more") }
+                }
+            }
+            .linkMenu(words.links, all: Looks.words(text, .init(size: size))).contentShape(.rect).onTapGesture { open.toggle() }
+            .accessibilityAction(named: open ? "Show less" : "Show more") { open.toggle() }
         } else {
             Linked(text, size: size)
         }
     }
+    private func more(_ words: LocalizedStringKey) -> Text { Text(words).font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(Theme.word) }
 }
 extension String {
     /// The first part of a long text, or nil when it's short enough already.
