@@ -2,7 +2,7 @@
 import { bowl, face, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
-import { bare, marks } from './marks.js';
+import { bare, marks, rows as inRows } from './marks.js';
 import { around, filled, FULL, has, hint, KINDS, kindNames, noName, PRIORITIES, saysSend, short, STATUSES, shown as label, voices, when } from './sheet.js';
 import { choices, days, language, preference, say, useLanguage } from './words.js';
 
@@ -12,6 +12,8 @@ const rooms = () => [['bros', say('The bros'), 'bros'], ['book', say('Book'), 'b
 const SYMBOL = { In: 'ask', Out: 'answer', Draft: 'mail', Task: 'check' };
 /** How a piece of Markdown looks on the page. */
 const LOOKS = [['code', 'code'], ['gone', 's'], ['slanted', 'em'], ['bold', 'strong']];
+/** How much room the sign of a list needs, as a class: “• ” is the normal one, and “10. ”, “✅ ” or a list inside a list need more. */
+const roomFor = (sign) => { const [, deep, dot] = /^(\u2003*)(\S+)/.exec(sign); return `${deep && ` deep${Math.min(deep.length, 4)}`}${/\d/.test(dot) ? ` n${dot.length - 1}` : dot === '•' ? '' : ' box'}`; };
 /** “Mochi, Tofu, Everyone” is for everyone, too. Then the names say nothing new. */
 const forAll = (to) => to.split(/[,，、\n]/).some((x) => x.trim() === 'Everyone');
 /** On a computer the menu stays on the left. In a wide window the list and the one you read sit side by side. A phone on its side stays a phone. “em” counts letters, so with big letters the simpler page comes sooner. */
@@ -102,12 +104,22 @@ export function start(store, root) {
   const color = (name) => { const i = store.data?.bros.findIndex((b) => b.name === name) ?? 0; return Math.max(i, 0) % 7; };
 
   /** Words from the sheet, the way they're meant: **bold**, lists, and web links you can tap. With `heads`, a short line that ends with “:” is a small heading. */
-  const linked = (text, heads = false, { flat, ...how } = {}) => marks(text, { heads, ...how }).map(({ words, url, soft, big, ...look }) => {
-    let kid = words;
-    for (const [name, as] of LOOKS) if (look[name]) kid = h(as, name === 'bold' && big ? { class: 'head' } : {}, kid);
-    if (url && !flat) return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, kid); // A card on Home is one big button, so there a link is only words.
-    return soft ? h('span', { class: 'soft' }, kid) : kid;
-  });
+  const linked = (text, heads = false, { flat, ...how } = {}) => {
+    const look = ({ words, url, soft, big, ...more }) => {
+      let kid = words;
+      for (const [name, as] of LOOKS) if (more[name]) kid = h(as, name === 'bold' && big ? { class: 'head' } : {}, kid);
+      if (url && !flat) return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, kid); // A card on Home is one big button, so there a link is only words.
+      return soft ? h('span', { class: 'soft' }, kid) : kid;
+    };
+    const bits = marks(text, { heads, ...how }), all = flat || how.exact ? [] : inRows(bits);
+    if (!all.some((row) => row.sign || row.quote)) return bits.map(look);
+    return all.map(({ sign, wide, next, quote, marks: some }) => {
+      const words = some.map(look);
+      if (quote) return h('span', { class: 'quote', dir: 'auto' }, words);
+      if (sign) return h('span', { class: `point${next ? ' next' : ''}${roomFor(wide)}`, dir: 'auto' }, h('span', { class: 'sign', 'aria-hidden': sign.words.includes('•') ? 'true' : null }, look(sign)), words);
+      return /(?:^|\n)$/.test(some.at(-1)?.words ?? '') ? [words, '\n'] : words; // The page leaves out an empty line at the very end. So it gets one more.
+    });
+  };
   /** A title on one row. Who gets your draft is shown just as it stands there. */
   const named = (x, tab = x.tab) => (tab === 'Draft' ? x.title : bare(x.title));
   /** Long words start short, so a page stays easy to look over. */
