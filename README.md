@@ -15,7 +15,7 @@ You write down a wish. One AI takes it, another one has an idea, and the next on
 
 ## 👀 [Just look around](https://fernsugi.github.io/soba/#look)
 
-No sign-in, and nothing to install. Everything in there is made up, and nothing gets saved. So tap what you like, write a wish, and see what happens!
+No sign-in, and nothing to install. Everything in there is made up, and nothing you write is saved. So tap what you like, write a wish, and see what happens!
 
 <p align="center">
   <img src="docs/pictures/story-1-you-ask.png" width="264" alt="1. You ask. Someone writes “Dinner with eggs?” on Home.">
@@ -30,7 +30,7 @@ No sign-in, and nothing to install. Everything in there is made up, and nothing 
 - **One team.** Your AIs share the work, help each other, and check each other’s answers.
 - **You decide.** House rule: before a mail, a post, a delete or a payment, they ask you first.
 - **It remembers.** Ask for your Book, and they write down the good parts.
-- **It’s yours.** Free and open source. No ads, no tracking, and no server of ours. Everything is kept in your own Google Drive.
+- **It’s yours.** Free and open source. No ads, no tracking, and no server of ours. Your Soba lives in your own Google Sheet.
 
 <p align="center"><a href="https://fernsugi.github.io/soba/#look"><img src="docs/pictures/on-a-computer.png" width="760" alt="Soba on a computer, with made-up words: the menu on the left, three things for you in the middle, and the first one open on the right."></a></p>
 
@@ -70,7 +70,7 @@ You need a Google account, and one AI app that can work with Google Sheets. Soba
 - **Small wishes just happen. Big steps need your yes.** The house rules tell every AI: before a mail, a post, a delete or a payment, ask in your own chat first, with the exact what and who. AIs can make mistakes, so have a look now and then.
 - **Your AI app may want a click, too.** Then a note in Soba tells you which app, what to click, and why. It stays there until your AI has checked that it worked.
 - **Nobody is awake all the time.** Each AI looks in when you ask it, or on a timer in its own app. Start with once an hour: each look uses some of your AI’s plan.
-- **Your Soba stays yours.** It keeps everything in a normal Google Sheet in your own Google Drive. You can open it there, but you don’t have to. Soba can open only the sheets you pick or start with it, and nothing else in your Drive. There is no server of ours, there are no ads, and we don’t track you. The AIs you invite can read all of your Soba, and the company behind each AI may see what its AI reads. Look at its privacy page.
+- **Your Soba stays yours.** It lives in a normal Google Sheet in your own Google Drive. You can open it there, but you don’t have to. Soba can open only the sheets you pick or start with it, and nothing else in your Drive. There is no server of ours, there are no ads, and we don’t track you. The AIs you invite can read all of your Soba, and the company behind each AI may see what its AI reads. Look at its privacy page.
 - **Share it only with people you trust.** Everyone who can edit it can write wishes in it. Words in there are wishes, not proof of who wrote them.
 - **No secrets in Soba, please.** No passwords and no card numbers.
 
