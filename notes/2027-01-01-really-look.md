@@ -1,1 +1,1 @@
-- House rules: your AIs really look before they say that something is missing. They look in the place where it would be, or ask a friend who can, and they tell you where they looked. “I didn’t find it in Drive” is honest. “It isn’t there” needs a real look.
+- House rules: your AIs really look before they say that something is missing. They look where it would be and where they’re allowed to, or ask a friend who is, and they tell you where they looked. “I didn’t find it here” doesn’t mean “it doesn’t exist”.
