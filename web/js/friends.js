@@ -59,11 +59,11 @@ export class LookAround extends DemoSheet {
     }
   }
   #steps({ tab, col, cells, said }) {
-    const me = ['Tofu', 'Pipi'].find((name) => cells.some((c) => c.includes(`— ${name}`))) ?? 'Mochi', hall = (to, words, from = me) => this.append({ tab: 'Hall', row: 4, col: 2 }, [stamp(), from, to, words]);
+    const me = ['Claude', 'Gemini'].find((name) => cells.some((c) => c.includes(`— ${name}`))) ?? 'ChatGPT', hall = (to, words, from = me) => this.append({ tab: 'Hall', row: 4, col: 2 }, [stamp(), from, to, words]);
     const reply = FIELDS[tab].length + 2, bring = (words) => { this.set(tab, reply - 1, col, `${words}\n— ${me}`); this.set(tab, reply, col, ''); };
     if (!filled(said)) return [
       () => { bring(`⏳ ${say('I’m on it!')}`); return hall('Everyone', say('“{words}” is mine! 🙋 Does anybody have an idea?', { words: cells[0] })); },
-      () => hall(me, say('Yes, I have one! I’ll tell you.'), 'Tofu'),
+      () => hall(me, say('Yes, I have one! I’ll tell you.'), 'Claude'),
       () => { bring(answer(cells[0])); return hall('Everyone', say('Thank you! The answer is on Home. 🎉')); },
     ];
     // Did you write before the answer was there? Then it still comes. After that: is it clear what you want? On a question from a helper your own words are fine, too. But nobody says goodbye when you ask something.

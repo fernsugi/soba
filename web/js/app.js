@@ -383,7 +383,7 @@ export function start(store, root) {
     if (name === 'invite') return { name: say('Invite an AI'), content: inviting };
     if (name === 'book') return book();
     if (name === 'bros') return { name: say('The bros'), content: () => (!store.data.bros.length ? firstBro() : [rows(store.data.bros.map((b) => h('article', { class: 'bro', key: b.name }, face(color(b.name), !filled(b.now)),
-      h('h2', {}, b.name), h('p', { class: filled(b.now) ? 'busy' : 'soft' }, filled(b.now) ? linked(b.now) : say('Free right now')), filled(b.role) && fold(`bro-${b.name}`, b.role)))), link(say('Invite an AI'), 'open', () => open({ room: 'invite' }), { class: 'plain wide' })]) };
+      h('h2', {}, b.name), h('p', { class: filled(b.now) ? 'busy' : 'soft' }, filled(b.now) ? linked(b.now) : say('Free right now')), filled(b.role) && fold(`bro-${b.name}`, b.role)))), store.isDemo && quiet(say('They’re only made up here. Soba works with the real ones, but it isn’t made by OpenAI, Anthropic or Google.')), link(say('Invite an AI'), 'open', () => open({ room: 'invite' }), { class: 'plain wide' })]) };
     if (name === 'help') return { name: say('How Soba works'), content: () => [rows(helpText().map(([title, text]) => h('article', { class: 'help', key: title }, h('h2', {}, title), h('p', {}, text)))),
       h('a', { class: 'plain wide', key: 'faq', href: 'https://github.com/fernsugi/soba/blob/main/docs/faq.md', target: '_blank', rel: 'noopener noreferrer' }, icon('open'), say('More questions?'))] };
     if (name === 'custom') return { name: say('Custom'), content: () => (store.data.custom.length ? [ // Your wishes on top of Soba, in the same order as in the sheet, each on a card of its own. You only look: a helper writes them down.
@@ -506,7 +506,7 @@ export function start(store, root) {
   /** Always exactly one line, whatever happens. */
   function status() {
     const time = store.updated?.toLocaleTimeString(language === 'en' ? [] : language, { hour: 'numeric', minute: '2-digit' }) ?? '', off = !!store.problem;
-    const words = store.isDemo ? say('Made-up data') : !store.data ? (off ? say('Not open now') : say('Opening the sheet')) : store.paused ? say('Paused, from {time}', { time }) : store.saving ? say('Saving…') : off ? say('Offline, from {time}', { time }) : say('Up to date, {time}', { time });
+    const words = store.isDemo ? say('Made-up helpers and data') : !store.data ? (off ? say('Not open now') : say('Opening the sheet')) : store.paused ? say('Paused, from {time}', { time }) : store.saving ? say('Saving…') : off ? say('Offline, from {time}', { time }) : say('Up to date, {time}', { time });
     return h('p', { class: off || store.saving ? 'status gold' : 'status' }, words);
   }
   const loading = () => h('div', { class: 'loading', key: 'loading' }, bowl(store.problem ? 'asleep' : 'happy'), h('p', { class: 'soft' }, store.problem || say('Warming up the broth…')),
