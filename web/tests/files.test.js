@@ -73,12 +73,21 @@ test('not saved? Then your words and your files both stay, and the next try make
   await tell('trouble', null); await p.wait(300); await send(p); await count(p, 0); await p.sees('Sent to the team');
   assert.equal((await files()).length, 1); assert.equal((await sheet()).Out[2].length, before + 1);
 });
-test('you go to another page while a file is saved: nothing is lost, and nothing goes out by itself', { skip }, async () => {
+test('you go to another page while a file is saved: it still goes out, one time, like words without a file', { skip }, async () => {
   const p = await signedIn(FILES), before = (await sheet()).Out[2].length;
   await drop(p, 'slow.txt'); await count(p, 1); await p.tap('What do you need?'); await p.type('Later');
-  await tell('trouble', { kind: 'slow', ms: 500 }); await send(p); await p.wait(100); await p.tap('Hall', '.tabs');
-  await p.wait(2600); await tell('trouble', null); await p.tap('Home', '.tabs'); await p.wait(400);
-  assert.match(await typed(p), /^Later\n📎 slow\.txt\nhttps:\/\/drive\.google\.com\/file\/d\//); assert.equal((await sheet()).Out[2].length, before);
+  await tell('trouble', { kind: 'slow', ms: 500 }); await send(p); await p.sees('Saving slow.txt'); await p.tap('Hall', '.tabs');
+  await p.sees('Sent to the team'); await tell('trouble', null); await p.wait(300);
+  const wishes = (await sheet()).Out[2]; assert.equal(wishes.length, before + 1); assert.match(wishes.at(-1), /^Later\n📎 slow\.txt\nhttps:\/\/drive\.google\.com\/file\/d\/[^\n]+$/);
+  await p.tap('Home', '.tabs'); await p.wait(400); assert.equal(await typed(p), ''); await count(p, 0); assert.equal((await files()).length, 1); assert.deepEqual(p.errors, []);
+});
+test('you write something else while a file is saved: then it all waits in the box, and “Saving…” ends', { skip }, async () => {
+  const p = await signedIn(FILES), before = (await sheet()).Out[2].length;
+  await drop(p, 'slow.txt'); await count(p, 1); await p.tap('What do you need?'); await p.type('Later');
+  await tell('trouble', { kind: 'slow', ms: 500 }); await send(p); await p.sees('Saving slow.txt'); await p.tap('Hall', '.tabs'); await p.wait(200); await p.tap('Home', '.tabs');
+  await p.tap('What do you need?'); await p.type(' today'); await p.until(() => !document.querySelector('.talk .send').disabled); await tell('trouble', null); await p.wait(300);
+  assert.equal(await typed(p), 'Later today'); await count(p, 1); assert.equal((await sheet()).Out[2].length, before); assert.equal(await p.run(() => document.body.innerText.includes('Saving slow.txt')), false);
+  await send(p); await p.sees('Sent to the team'); assert.match((await sheet()).Out[2].at(-1), /^Later today\n📎 slow\.txt\n/); assert.equal((await files()).length, 1);
 });
 
 /** Pastes like an app does it: a list of kinds with their words, and the names of files. */
@@ -105,13 +114,14 @@ test('two clicks on the same x take out one file, not two', { skip }, async () =
   await p.run(() => { const x = document.querySelector('.file .off'); x.click(); x.click(); }); await p.wait(200);
   assert.deepEqual(await p.run(() => [...document.querySelectorAll('.filename')].map((e) => e.innerText)), ['b.txt', 'c.txt']);
 });
-test('back on Home while a file is still being saved: you see it waiting, and then its link', { skip }, async () => {
+test('back on Home while a file is still being saved: you see it waiting, and then it goes out', { skip }, async () => {
   const p = await signedIn(FILES), before = (await sheet()).Out[2].length;
   await drop(p, 'slow.txt'); await count(p, 1); await tell('trouble', { kind: 'slow', ms: 500 }); await send(p); await p.wait(100);
   await p.tap('Hall', '.tabs'); await p.wait(300); await p.tap('Home', '.tabs'); await count(p, 1);
   assert.deepEqual(await p.run(() => [document.querySelector('.plus input').disabled, document.querySelector('.talk .send').disabled]), [true, true]);
-  await count(p, 0); await p.until(() => document.querySelector('.talk textarea').value.startsWith('📎 slow.txt')); await tell('trouble', null);
-  assert.equal(await p.run(() => document.querySelector('.plus input').disabled), false); assert.equal((await sheet()).Out[2].length, before); assert.equal((await files()).length, 1);
+  await count(p, 0); await p.sees('Sent to the team'); await tell('trouble', null);
+  assert.equal(await p.run(() => document.querySelector('.plus input').disabled), false); assert.equal(await typed(p), ''); assert.equal((await files()).length, 1);
+  const wishes = (await sheet()).Out[2]; assert.equal(wishes.length, before + 1); assert.match(wishes.at(-1), /^📎 slow\.txt\nhttps:/);
 });
 test('a file without a size, or one that is too big, stays out', { skip }, async () => {
   const p = await demo(FILES);

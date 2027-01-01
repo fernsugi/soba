@@ -224,23 +224,24 @@ export function start(store, root) {
     // On a computer Enter sends, and Shift + Enter starts a new line. While you pick Japanese letters, Enter only picks them.
     box.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.metaKey || e.ctrlKey || MOUSE.matches)) { e.preventDefault(); go.click(); } };
     go.onmousedown = (e) => e.preventDefault(); // The first tap sends. It doesn't only close the keyboard.
+    const heard = () => { if (box.value !== (draft ?? now.start ?? '')) box.oninput(); }; // Some typing helpers change your words without telling the page.
     go.onclick = async () => {
       if (!ready()) return;
+      heard();
+      const { key } = now;
+      let words = box.value, away = false;
       if (more?.some) { // The files first. Is one not saved? Then your words wait here, too.
-        const { key } = now, saved = await more.save((files) => store.saveFiles(files));
+        const saved = await more.save((files) => store.saveFiles(files));
         if (!saved || now.key !== key) return;
-        if (!box.isConnected) { // You went to another page. Your words and the links wait in the box for you.
-          if (store.phase === 'open') { store.setWord(key, more.take(store.word(key) ?? '')); update(); }
-          return;
-        }
-        if (!ready()) return;
+        // You went to another page? You tapped Send, so it still goes out, like words without a file. Only if you wrote something else meanwhile, it all waits in the box for you.
+        away = !box.isConnected;
+        if (away ? (store.word(key) ?? '') !== words : !ready()) return;
+        if (!away) { heard(); words = box.value; }
       }
-      if (box.value !== (draft ?? now.start ?? '')) box.oninput(); // Some typing helpers change your words without telling the page.
-      const { key } = now, words = box.value;
       // Two tabs may show the same words. Each new request gets its own free column, so only one tab may take them, also when both send in the same second.
       // A reply has its own box, and that one is checked right before saving anyway.
       const take = () => {
-        if (box.isConnected && now.key === key && box.value === words && ready()) submit();
+        if ((away || box.isConnected) && now.key === key && box.value === words && ready()) submit();
       };
       if (key === 'ask' && !store.isDemo && navigator.locks) navigator.locks.request('soba.words', take);
       else take();
@@ -254,7 +255,7 @@ export function start(store, root) {
       sent = true;
       grow();
       if (matchMedia('(pointer: coarse)').matches) box.blur(); // The keyboard goes, so you see what happens.
-      store.typing(false); // An empty box has nothing to protect, so news comes in again.
+      if (box.isConnected) store.typing(false); // An empty box has nothing to protect, so news comes in again.
       const saved = await send(words);
       sent = false;
       if (saved === false && filled(store.word(key) ?? '')) store.keep(words); // You're typing the next words already, so these get a note.

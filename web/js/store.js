@@ -570,14 +570,16 @@ export class Store {
   async saveFiles(files) {
     const soba = this.#soba, visit = this.#visit, gone = () => visit !== this.#visit || this.#over || this.leaving;
     if (!soba || gone()) return false;
+    let note;
     try {
       for (const file of files) {
         if (file.link !== undefined) continue; // Saved on the try before.
-        if (!this.isDemo) this.say(say('Saving {name}…', { name: file.name }), 130);
+        if (!this.isDemo) { this.say(say('Saving {name}…', { name: file.name }), 130); note = this.toast; }
         const link = await soba.backend.saveFile(file);
         if (gone()) return false;
         file.link = link;
       }
+      if (note && this.toast === note) { this.toast = null; this.changed(); } // All there, so “Saving…” is over.
       return true;
     } catch (e) {
       if (gone()) return false;
