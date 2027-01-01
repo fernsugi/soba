@@ -151,6 +151,13 @@ test('the page lets in only Google’s code for signing in, and never a Google p
   const list = (name) => rules.find(([n]) => n === name).slice(1);
   assert.deepEqual([list('default-src'), list('script-src'), list('frame-src')], [["'none'"], ["'self'", 'https://accounts.google.com/gsi/client'], ['https://accounts.google.com/gsi/']]);
 });
+test('when you share the link, its picture is really there, in the size we say', async () => {
+  const page = await readFile(new URL('../index.html', import.meta.url), 'utf8'), says = (name) => new RegExp(`(?:property|name)="${name}" content="([^"]+)"`).exec(page)?.[1];
+  const home = says('og:url'), picture = says('og:image'); assert.ok(picture.startsWith(`${home}icons/`), picture);
+  const file = await readFile(new URL(`../${picture.slice(home.length)}`, import.meta.url)); // A PNG says its size in the first few bytes.
+  assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20)], [Number(says('og:image:width')), Number(says('og:image:height'))]);
+  assert.equal(says('og:description'), says('description')); assert.equal(JSON.parse(await readFile(new URL('../soba.webmanifest', import.meta.url), 'utf8')).description, says('description'));
+});
 test('Google isn’t used until it’s set up, and asks for one light kind of access', async () => {
   assert.equal(new Google({}).ready, false);
   const own = { clientID: '1.apps.googleusercontent.com' };
