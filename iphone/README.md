@@ -30,7 +30,7 @@ While it’s in “Testing”, Google asks you to sign in again every 7 days. Is
 - **Photos and files you add** go straight from your iPhone to your own Google Drive, in the folder “Soba files”. A big one is on its way the moment you pick it, but it becomes a file there only after you tap Send. Only its name and its link go in your sheet. To show you a photo again later, the app gets it from your Drive, and it keeps no copy in its files. Soba never changes who can open it: Google Drive decides that. And Soba never asks for all your photos. It only gets the ones you pick.
 - It talks only to Google. No ads, no tracking, no server of ours.
 - Your sign-in stays in your iPhone’s Keychain. “Sign out” forgets it on this phone.
-- The app keeps no copy of your sheet in its files. Only your own words that may not be saved yet wait on your phone, until you’ve seen the note about them. It also remembers a short code for each card, and when it first saw it. So it rings only once, and the newest cards come first. Nobody can read your words from such a code, and “Sign out” clears them.
+- The app keeps no copy of your sheet in its files. Only your own words that may not be saved yet wait on your phone, until you’ve seen the note about them. That note can have the names and links of photos and files you tried to send, but never the files themselves. It also remembers a short code for each card, and when it first saw it. So it rings only once, and the newest cards come first. Nobody can read your words from such a code, and “Sign out” clears them.
 - A note on your phone says only a number, like “2 things for you”. It never shows words from your sheet.
 
 ## Good to know 💡

@@ -123,6 +123,28 @@ import XCTest
         try await google.save([f]); XCTAssertEqual(PretendDrive.files["file-1"]?.data, bytes(600_000)); XCTAssertEqual(PretendDrive.asked.last, "POST multipart")
     }
 
+    /// The net breaks right when your photo becomes a file. Then you take it out, and Soba says honestly where it may be.
+    func testWhatMayBeInYourDrive() async throws {
+        for size in [1000, 600_000, Drive.big + 1] {
+            for (trouble, hint) in [("lost", "may be in “Soba files” in your Drive already."), ("500", "may be in “Soba files” in your Drive already."), ("no net", ""), ("full", ""), ("", "is still in “Soba files” in your Drive.")] {
+                startOver(); var said: [String] = []
+                let shelf = Shelf(bring: { _ in true }, tell: { said.append($0) }), f = file("Photo.jpg", size)
+                shelf.add([f], for: ""); await until { shelf.there }
+                try await google.bring(f)
+                let ways = ["PUT", "POST multipart", "POST resumable"]
+                switch trouble {
+                case "lost": PretendDrive.lost = size == 1000 ? "POST multipart" : "PUT"
+                case "500": for w in ways { PretendDrive.no[w] = [(500, "{}")] }
+                case "no net": for w in ways { PretendDrive.no[w] = [(0, "")] }
+                case "full": for w in ways { PretendDrive.no[w] = [(403, #"{"error": {"errors": [{"reason": "storageQuotaExceeded"}]}}"#)] }
+                default: break
+                }
+                let why = await words { try await self.google.save([f]) }; XCTAssertEqual(why.isEmpty, trouble.isEmpty, "\(size) \(trouble)")
+                XCTAssertEqual(said, []); shelf.remove(f); XCTAssertEqual(said, hint.isEmpty ? [] : ["Photo.jpg " + hint], "\(size) \(trouble)")
+            }
+        }
+    }
+
     // MARK: the shelf
 
     func testFiveAtATimeAndNoneTooBig() async {
@@ -367,7 +389,8 @@ private final class PretendDrive: URLProtocol {
                 return (200, #"{"id": "\#(id)"}"#, [:])
             }
         }
-        if code == 0 || Self.lost == key { Self.lost = nil; client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost)); return }
+        if code == 0 { return client!.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)) }
+        if Self.lost == key { Self.lost = nil; client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost)); return }
         answer(code, said, more, said == "whole" ? Self.whole : nil)
     }
     nonisolated(unsafe) private static var whole = Data()

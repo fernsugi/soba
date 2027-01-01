@@ -35,21 +35,29 @@ import Foundation
         let all = file.data.count
         if let way = file.way {
             // No net right now? Then the way stays good, and next time only this last piece has to go.
-            do { file.saved = try await put(way, file, file.got..<all).said.id != nil } catch let e as SobaError where e.code != nil {}
+            do { file.saved = try await last(file) { try await put(way, file, file.got..<all) }.said.id != nil } catch let e as SobaError where e.code != nil {}
             if file.saved { return }
             file.way = nil // Google said no to it, so the whole file goes up.
         }
         do {
-            if all > Self.big, let way = try await start(file) { file.saved = try await put(way, file, 0..<all).said.id != nil }
+            if all > Self.big, let way = try await start(file) { file.saved = try await last(file) { try await put(way, file, 0..<all) }.said.id != nil }
             if !file.saved {
                 let cut = "soba-\(UUID().uuidString)"
                 _ = try await inFolder(file) { about in
                     let body = Data("--\(cut)\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n".utf8) + about + Data("\r\n--\(cut)\r\nContent-Type: \(file.type)\r\n\r\n".utf8) + file.data + Data("\r\n--\(cut)--".utf8)
-                    return try await self.ask("POST", "/upload/drive/v3/files?uploadType=multipart&fields=id", body, ["Content-Type": "multipart/related; boundary=\(cut)"], wait: 60)
+                    return try await self.last(file) { try await self.ask("POST", "/upload/drive/v3/files?uploadType=multipart&fields=id", body, ["Content-Type": "multipart/related; boundary=\(cut)"], wait: 60) }
                 }
             }
         } catch let e as SobaError where e.code == 409 {} // It's there already, and only the answer got lost.
         file.saved = true
+    }
+
+    /// This one makes it a file in your Drive. The net breaks right then? Then it may be there, and nobody knows yet.
+    private func last(_ file: Attached, _ work: () async throws -> Answer) async throws -> Answer {
+        do { return try await work() } catch {
+            if (error as? URLError)?.nothingSent == false || (error as? SobaError)?.code ?? 0 >= 500 { file.maybe = true }
+            throw error
+        }
     }
 
     /// A photo that Soba saved, to look at. Nil for everything else: Google shows Soba only its own files and the ones you picked, and a very big one would take too long.

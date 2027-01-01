@@ -27,6 +27,7 @@ import UniformTypeIdentifiers
     @ObservationIgnored var way: URL?
     @ObservationIgnored var got = 0
     @ObservationIgnored var saved = false
+    @ObservationIgnored var maybe = false
     /// Made-up data has none.
     var link: String? { mark.map { "https://drive.google.com/file/d/\($0)/view" } }
 
@@ -95,7 +96,9 @@ import UniformTypeIdentifiers
     }
     func remove(_ f: Attached) {
         out(f)
-        if f.saved { tell(say("\(f.name) is still in “Soba files” in your Drive.")) } // You tapped Send for it, and only your words didn't get through. Without that it never became a file there.
+        // You tapped Send for it, and something didn't get through. Without that it never became a file in your Drive.
+        if f.saved { tell(say("\(f.name) is still in “Soba files” in your Drive.")) }
+        else if f.maybe { tell(say("\(f.name) may be in “Soba files” in your Drive already.")) }
     }
     /// Waits for all files. The ones that didn't work try again. You take one out meanwhile? Then nobody waits any more.
     func wait() async {
