@@ -735,7 +735,7 @@ export function start(store, root) {
     if (busy && document.activeElement === document.body) focusPage('.reading h1'); // What you just used is gone. The keyboard goes on with the next one.
     root.querySelectorAll('.quick').forEach(fit);
     if (!document.activeElement?.matches('.app textarea, .app input')) store.typing(false); // A box that went away can't say so itself.
-    const here = store.data && store.boxes;
+    const here = shelves.size > 0 && store.data && store.boxes;
     if (here) for (const [key, shelf] of shelves) if (key !== 'ask' && !here.has(key)) { shelves.delete(key); if (shelf.files.length) giveBack('', shelf); } // A card went away, and no page of it was open.
     document.title = store.phase === 'open' && store.data?.needs ? `(${store.data.needs}) Soba` : 'Soba';
   }
