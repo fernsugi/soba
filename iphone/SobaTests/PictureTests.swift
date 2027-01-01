@@ -38,7 +38,7 @@ import XCTest
 
     private func take(_ name: String, _ store: Store, @ViewBuilder _ view: () -> some View) async throws {
         let window = UIWindow(windowScene: UIApplication.shared.connectedScenes.first as! UIWindowScene)
-        window.rootViewController = UIHostingController(rootView: NavigationStack { view() }.environment(store).fontDesign(.rounded).tint(Theme.green))
+        window.rootViewController = UIHostingController(rootView: NavigationStack { view() }.environment(store).fontDesign(.rounded).tint(Theme.word))
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         try await Task.sleep(for: .milliseconds(900))
