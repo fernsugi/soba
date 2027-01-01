@@ -42,7 +42,8 @@ export function fileShelf(area, kept, { changed, tell, bring }) {
     const i = kept.files.indexOf(f);
     if (i < 0) return;
     kept.files.splice(i, 1); f.off = true;
-    f.stop.abort(); kept.halt(); show(); // It never became a file in your Drive, so there's nothing to take out there.
+    f.stop.abort(); kept.halt(); show();
+    if (f.save.saved) tell(say('{name} is still in “Soba files” in your Drive.', { name: f.file.name })); // You tapped Send for it, and only your words didn't get through. Without that it never became a file there.
   }
   /** A small copy on a canvas, so the page never has to open a picture by its address. */
   async function painter(file) {

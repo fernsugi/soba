@@ -178,6 +178,7 @@
   "Uploading…": "アップロード中…",
   "Try {name} again": "{name}をもう一度試す",
   "Remove {name}": "{name}を外す",
+  "{name} is still in “Soba files” in your Drive.": "{name}は、まだGoogleドライブの「Soba files」に残っています。",
   "Five at a time, please.": "一度に5つまでです。",
   "{name} is too big. 10 MB is the most.": "{name}は大きすぎます。10メガバイトまでです。",
   "Add photos or files": "写真やファイルを追加",

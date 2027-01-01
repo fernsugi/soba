@@ -178,6 +178,7 @@
   "Uploading…": "업로드 중…",
   "Try {name} again": "{name} 다시 시도하기",
   "Remove {name}": "{name} 빼기",
+  "{name} is still in “Soba files” in your Drive.": "{name} 파일이 아직 Google 드라이브의 “Soba files”에 있어요.",
   "Five at a time, please.": "한 번에 5개까지예요.",
   "{name} is too big. 10 MB is the most.": "{name} 파일이 너무 커요. 10메가바이트까지예요.",
   "Add photos or files": "사진이나 파일 추가",

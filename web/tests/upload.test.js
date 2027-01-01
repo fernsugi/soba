@@ -105,6 +105,11 @@ test('you tap Send and switch to another app, and the net goes away: a note has 
   await fine(); await p.run(() => store.cameBack()); await p.tap('OK', 'dialog'); await state(p, 'there'); assert.equal(await typed(p), ''); assert.deepEqual(await drive(), []);
   await send(p); await p.sees('Sent to the team'); assert.match((await sheet()).Out[2].at(-1), link('big park')); assert.deepEqual(await drive(), ['big park.txt']);
 });
+test('your file got there, but your words didn’t? You take the file out of the box, and Soba says that it’s still in your Drive', { skip }, async () => {
+  const p = await signedIn(FILES), say = '“Soba files” in your Drive.', on = (name) => p.run((n) => { const save = store.ask; store.ask = async (words, more) => { for (const f of more.files) if (f.name === n) f.saved = true; store.ask = save; return false; }; }, name);
+  await drop(p, 'bowl.txt', 'cup.txt'); await state(p, 'there', 2); await on('bowl.txt'); await send(p); await state(p, 'there', 2);
+  await off(p, 1); await count(p, 1); assert.ok(!(await p.words()).includes(say), 'the cup never got there'); await off(p); await count(p, 0); await p.sees(`bowl.txt is still in ${say}`); assert.deepEqual(p.errors, []);
+});
 test('you sign out, or open another sheet, while a file is on its way: nothing of it is left here', { skip }, async () => {
   const p = await signedIn(FILES);
   await slow(300); await drop(p, 'big park.txt'); await state(p, 'going'); await p.run(() => store.leave()); await p.sees('Just look around'); await p.wait(1000); await fine(); assert.deepEqual(await drive(), []);
