@@ -311,22 +311,25 @@ enum Opening {
     static func read(_ url: URL, _ type: UTType?) async throws -> Attached.Opened {
         let name = url.lastPathComponent, mine = url.startAccessingSecurityScopedResource()
         defer { if mine { url.stopAccessingSecurityScopedResource() } }
-        // No size at all? It could be far too big, so it doesn't come in, either.
-        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else { throw Attached.closed(name) }
-        let photo = type?.conforms(to: .image) == true
-        guard size <= Shelf.biggest || (photo && size <= 10 * Shelf.biggest) else { throw Attached.tooBig(name) }
-        guard let data = await bring(url) else { throw Attached.closed(name) }
+        let photo = type?.conforms(to: .image) == true, data = try await bring(url, name, most: photo ? 10 * Shelf.biggest : Shelf.biggest)
         return photo ? try await picture(data, type, name) : .init(data: data, type: type?.preferredMIMEType ?? "application/octet-stream")
     }
+    /// How big a file is. Nil when the phone doesn't know, maybe because it's still in iCloud.
+    private static func size(_ url: URL) -> Int? { var url = url; url.removeAllCachedResourceValues(); return try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize }
     /// Everything in a file. Is it only in iCloud? Then the phone fetches it first. You take it out meanwhile? Then the phone stops.
-    private static func bring(_ url: URL) async -> Data? {
+    private static func bring(_ url: URL, _ name: String, most: Int) async throws -> Data {
+        if let size = size(url), size > most { throw Attached.tooBig(name) } // So a film never comes from iCloud only for a “no”.
         nonisolated(unsafe) let phone = NSFileCoordinator()
-        return await withTaskCancellationHandler {
-            await withCheckedContinuation { done in
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { done in
                 DispatchQueue.global(qos: .userInitiated).async { // It waits here, so nothing else has to.
-                    var data: Data?
-                    phone.coordinate(readingItemAt: url, error: nil) { data = try? Data(contentsOf: $0) }
-                    done.resume(returning: data)
+                    var got = Result<Data, Error>.failure(Attached.closed(name))
+                    phone.coordinate(readingItemAt: url, error: nil) { here in
+                        // Still no size? It could be far too big, so it doesn't come in, either.
+                        guard let size = size(here) else { return }
+                        if size > most { got = .failure(Attached.tooBig(name)) } else if let data = try? Data(contentsOf: here) { got = .success(data) }
+                    }
+                    done.resume(with: got)
                 }
             }
         } onCancel: { phone.cancel() }

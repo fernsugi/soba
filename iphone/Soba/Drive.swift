@@ -6,6 +6,9 @@ import Foundation
     private let auth: GoogleAuth, mine: SignIn
     /// The folder's ID. Two files at the same time look for it together, so there's only one folder.
     private var home: Task<String, Error>?
+    /// When it looked for the folder, and how many seconds that's good for.
+    private var looked = Date.distantPast
+    static var calm: TimeInterval = 60
     nonisolated init(auth: GoogleAuth, mine: SignIn) { self.auth = auth; self.mine = mine }
 
     private static let google = "https://www.googleapis.com"
@@ -79,9 +82,11 @@ import Foundation
         return way.hasPrefix(Self.google + "/upload/") ? URL(string: way) : nil
     }
     /// Does something with a file in the folder “Soba files”. Someone deleted the folder? Then the next try makes a new one.
+    /// After a minute it looks again. Did you put the folder in the trash meanwhile? A new photo in there would be gone with it after 30 days.
     private func inFolder(_ file: Attached, _ work: (Data) async throws -> Answer) async throws -> Answer {
         struct About: Encodable { var id: String, name: String, parents: [String] }
-        let look = home ?? Task { try await folder() }
+        let before = home, look: Task<String, Error>
+        if let before, abs(looked.timeIntervalSinceNow) <= Self.calm { look = before } else { look = Task { try await folder(before) }; looked = .now }
         home = look
         var id: String?
         do {
@@ -93,7 +98,11 @@ import Foundation
         }
     }
     /// Finds the folder, or makes it. Its hidden mark is only for Soba, so you can give it any name you like.
-    private func folder() async throws -> String {
+    private func folder(_ before: Task<String, Error>?) async throws -> String {
+        // The one from a while ago is still good when Google says for sure that it isn't in the trash.
+        if let known = try? await before?.value {
+            do { if try await ask("GET", "/drive/v3/files/\(known)?fields=trashed").said.trashed == false { return known } } catch let e as SobaError where e.code == 404 {}
+        }
         struct New: Encodable { var name = "Soba files", mimeType = Drive.kind, appProperties = ["soba": "files"] }
         let q = "mimeType='\(Self.kind)' and trashed=false and 'me' in owners and appProperties has { key='soba' and value='files' }"
         if let id = try await ask("GET", "/drive/v3/files?q=\(GoogleSheets.escape(q))&fields=\(GoogleSheets.escape("files(id)"))&pageSize=1").said.files?.first?.id { return id }

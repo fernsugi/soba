@@ -100,6 +100,29 @@ import XCTest
         XCTAssertEqual(said, "Your file isn’t saved yet. Please try again.")
         try await google.save([d]); XCTAssertEqual(PretendDrive.files["file-4"]?.home, "folder-2")
     }
+    /// A photo in the trash would be gone after 30 days.
+    func testTheFolderIsInTheTrash() async throws {
+        defer { Drive.calm = 60 }
+        func next(_ name: String, _ size: Int = 10) async throws -> [String] { let f = try await sent(name, size), before = PretendDrive.asked.count; try await google.save([f]); return Array(PretendDrive.asked.dropFirst(before)) }
+        _ = try await next("1.jpg")
+        let soon = try await next("2.jpg"); XCTAssertEqual(soon, ["POST multipart"], "a moment ago it was fine, so nobody asks again")
+        Drive.calm = -1
+        let fine = try await next("3.jpg"); XCTAssertEqual(fine, ["GET /drive/v3/files/folder-1", "POST multipart"])
+        PretendDrive.trash()
+        let new = try await next("4.jpg"); XCTAssertEqual(new, ["GET /drive/v3/files/folder-1", "GET folder", "POST folder", "POST multipart"])
+        XCTAssertEqual(PretendDrive.files["file-3"]?.home, "folder-1"); XCTAssertEqual(PretendDrive.files["file-4"]?.home, "folder-2", "you notice nothing")
+        PretendDrive.noFolder(); _ = try await next("5.jpg"); XCTAssertEqual(PretendDrive.files["file-5"]?.home, "folder-3", "deleted forever, and no “no” this time")
+        // No net while it looks? Then nothing goes up, and the next try finds the same folder again.
+        let f = try await sent("6.jpg", 10); PretendDrive.no["GET /drive/v3/files/folder-3"] = [(0, "")]
+        let said = await words { try await self.google.save([f]) }; XCTAssertEqual(said, "No connection right now. Please try again."); XCTAssertFalse(f.maybe)
+        try await google.save([f]); XCTAssertEqual(PretendDrive.files["file-6"]?.home, "folder-3")
+        // Five at the same time look only once.
+        Drive.calm = 0.5; var five: [Attached] = []; for n in 7...11 { five.append(try await sent("\(n).jpg", n)) }
+        try await Task.sleep(for: .milliseconds(600)); PretendDrive.trash(); let before = PretendDrive.asked.count; try await google.save(five)
+        let asked = PretendDrive.asked.dropFirst(before)
+        XCTAssertEqual(["GET /drive/v3/files/folder-3", "GET folder", "POST folder", "POST multipart"].map { one in asked.filter { $0 == one }.count }, [1, 1, 1, 5])
+        XCTAssertEqual(Set(five.map { PretendDrive.files[$0.mark ?? ""]?.home }), ["folder-4"])
+    }
     func testGooglesOwnNo() async throws {
         let f = try await sent("Photo.jpg", 1000)
         for (code, why, said) in [(403, "storageQuotaExceeded", "Your Google Drive is full."), (403, "insufficientPermissions", "need a new sign-in"), (403, "forbidden", "isn’t saved yet"), (500, "", "isn’t saved yet")] {
@@ -335,8 +358,11 @@ private final class PretendDrive: URLProtocol {
     /// It does this one thing, and then the answer gets lost.
     nonisolated(unsafe) static var lost: String?
     nonisolated(unsafe) static var elsewhere = false, keyOnTheWay = false
-    static func reset() { lock.withLock { log = []; all = [:]; ways = [:]; numbers = 0; folders = 0; folder = nil }; no = [:]; lost = nil; elsewhere = false; keyOnTheWay = false }
+    static func reset() { lock.withLock { log = []; all = [:]; ways = [:]; numbers = 0; folders = 0; folder = nil; trashed = nil }; no = [:]; lost = nil; elsewhere = false; keyOnTheWay = false }
     static func noFolder() { lock.withLock { folder = nil } }
+    /// Google still takes files for a folder in the trash.
+    static func trash() { lock.withLock { trashed = folder; folder = nil } }
+    nonisolated(unsafe) private static var trashed: String?
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host()?.hasSuffix("googleapis.com") == true || request.url?.host() == "elsewhere.example" }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
@@ -362,6 +388,7 @@ private final class PretendDrive: URLProtocol {
             switch what {
             case "GET ids": Self.numbers += 1; return (200, #"{"ids": ["file-\#(Self.numbers)"]}"#, [:])
             case _ where method == "GET" && url.path().hasPrefix("/drive/v3/files/"):
+                if url.lastPathComponent == Self.folder || url.lastPathComponent == Self.trashed { return (200, #"{"trashed": \#(url.lastPathComponent == Self.trashed)}"#, [:]) }
                 guard let one = Self.all[url.lastPathComponent] else { return (404, "{}", [:]) }
                 if query == "alt=media" { Self.whole = one.data; return (200, "whole", [:]) }
                 return (200, #"{"mimeType": "\#(one.type)", "size": "\#(one.data.count)"}"#, [:])
@@ -377,7 +404,7 @@ private final class PretendDrive: URLProtocol {
                     type = String(decoding: sent.subdata(in: second.upperBound..<start.lowerBound), as: UTF8.self).components(separatedBy: "Content-Type: ").last!
                 }
                 let a = try! JSONDecoder().decode(About.self, from: about), id = a.id!, home = a.parents![0]
-                if home != Self.folder { return (404, #"{"error": {"errors": [{"reason": "notFound"}]}}"#, [:]) }
+                if home != Self.folder && home != Self.trashed { return (404, #"{"error": {"errors": [{"reason": "notFound"}]}}"#, [:]) }
                 if Self.all[id] != nil { return (409, "{}", [:]) }
                 let one = One(name: a.name, type: type, data: data, home: home)
                 if what == "POST multipart" { Self.all[id] = one; return (200, #"{"id": "\#(id)"}"#, [:]) }
