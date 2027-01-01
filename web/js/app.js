@@ -471,10 +471,10 @@ export function start(store, root) {
   function onefile({ file: old }) {
     const f = files().find((x) => x.id === old.id) ?? old;
     fetchPhoto(f);
-    const door = (href, words, look = '') => h('a', { class: `button ${look}`, href, target: '_blank', rel: 'noopener noreferrer' }, words);
+    const door = (href, picture, words) => h('a', { class: 'act', href, target: '_blank', rel: 'noopener noreferrer' }, icon(picture), words);
     return { content: () => [h('div', { class: 'onefile', key: f.id }, h('h1', { class: 'name', tabindex: -1 }, fileName(f)), look(f), h('p', { class: 'soft' }, aboutFile(f))),
-      f.url ? h('div', { class: 'buttons', key: 'do' }, door(f.url, say('Open'), 'gold'), h('div', { class: f.get ? 'pair' : '' }, f.get && door(f.get, say('Download')), button(say('Share'), () => shareFile(f))),
-        quiet(say('Soba shares only the link. Only people who may see the file can open it.'))) : quiet(say('This is made-up data, so the file isn’t saved.'))] };
+      h('div', { class: 'filedo', key: 'do' }, f.url ? [h('div', { class: 'acts' }, door(f.url, 'open', say('Open')), f.get && door(f.get, 'down', say('Download')), h('button', { type: 'button', class: 'act', onclick: () => shareFile(f) }, icon('share'), say('Share'))),
+        quiet(say('Soba shares only the link. Only people who may see the file can open it.'))] : quiet(say('This is made-up data, so the file isn’t saved.')))] };
   }
   function room(name) {
     if (name.startsWith('file-')) return onefile(place.pages.findLast((p) => p.room === name));
