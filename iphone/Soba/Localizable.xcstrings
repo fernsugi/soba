@@ -865,12 +865,12 @@
         }
       }
     },
-    "**The tiny place behind the station.**\n\n## 🕛 When to go\n- **Before noon:** it fills up fast." : {
+    "**The tiny place behind the station.**\n\n## 🕛 When to go\n- **Before noon** is best.\n- It fills up fast." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "**역 뒤에 있는 작은 가게예요.**\n\n## 🕛 언제 갈까요\n- **12시 전**이 좋아요. 금방 자리가 차요."
+            "value" : "**역 뒤에 있는 작은 가게예요.**\n\n## 🕛 언제 갈까요\n- **12시 전**이 좋아요.\n- 금방 자리가 차요."
           }
         },
         "ja" : {

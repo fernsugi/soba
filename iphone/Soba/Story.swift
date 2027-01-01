@@ -54,7 +54,7 @@ enum Story {
         all["Book"] = top("Book", 1) + [
             [say("Party"), say("The noodle party"), say("**You picked Friday!** 🎉\n\n## 🏠 The room\n- It’s free **all evening**.\n\n## 🍲 The pot\n- The **big pot** is here.\n- It fits **six people**.")],
             [say("Party"), say("Who brings what"), say("**Everybody brings a little.** 🙌\n\n## 🍜 You\n- **Noodles** for six\n- The **big pot**\n\n## 🥤 Your friends\n- The **drinks**\n- A good mood")],
-            [say("Good to know"), say("Best soba near the station"), say("**The tiny place behind the station.**\n\n## 🕛 When to go\n- **Before noon:** it fills up fast.")],
+            [say("Good to know"), say("Best soba near the station"), say("**The tiny place behind the station.**\n\n## 🕛 When to go\n- **Before noon** is best.\n- It fills up fast.")],
         ]
         all["Custom"] = top("Custom", 1) + [[ago(216.2), say("Call me Captain ⚓️")], [ago(168.1), say("Short answers, please")]]
         return all
