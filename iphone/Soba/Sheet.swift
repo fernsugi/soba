@@ -64,11 +64,14 @@ protocol Backend: Sendable {
     /// Brings a photo or a file on its way to your Drive while you still write. It becomes a file there only with `save`.
     func bring(_ file: Attached) async throws
     func save(_ files: [Attached]) async throws
+    /// A photo that Soba saved, to look at.
+    func photo(_ mark: String) async throws -> Data?
 }
 extension Backend {
     /// In the made-up data nothing leaves the phone.
     func bring(_ file: Attached) async throws {}
     func save(_ files: [Attached]) async throws {}
+    func photo(_ mark: String) async throws -> Data? { nil }
 }
 
 /// Hall and Bin only grow. We read just their newest rows, so a very long one stays quick and small.

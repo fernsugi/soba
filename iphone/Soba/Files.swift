@@ -116,7 +116,71 @@ import UniformTypeIdentifiers
     }
 }
 
+/// A file you sent before, as your sheet has it: “📎 name”, and its link on the next line.
+struct SentFile: Identifiable, Hashable {
+    var name: String
+    /// Nil in the made-up data.
+    var link: URL?
+    /// Its number in Google Drive.
+    var mark: String?
+    var id: String { mark ?? name }
+}
+extension String {
+    /// Your words and your files, each for itself. So no long link stands in the middle of your words.
+    var apart: (words: String, files: [SentFile]) {
+        guard contains("📎") else { return (self, []) }
+        let lines = components(separatedBy: "\n")
+        var words: [String] = [], files: [SentFile] = [], skip = false
+        for (i, line) in lines.enumerated() {
+            if skip { skip = false; continue }
+            guard let name = line.trimmed.wholeMatch(of: #/📎\s*(.+)/#)?.output.1 else { words.append(line); continue }
+            let next = i + 1 < lines.count ? lines[i + 1].trimmed : ""
+            if let mark = next.wholeMatch(of: #/https://drive\.google\.com/file/d/([A-Za-z0-9_-]+)(?:/\S*)?/#)?.output.1 { files.append(SentFile(name: String(name), link: URL(string: next), mark: String(mark))); skip = true }
+            else if next.hasPrefix("http") { words.append(line) } // Another kind of link: it stays as it is.
+            else { files.append(SentFile(name: String(name))) }
+        }
+        return (words.joined(separator: "\n").trimmed, files.reduce(into: []) { all, f in if !all.contains(where: { $0.id == f.id }) { all.append(f) } })
+    }
+    /// The same, but only with the names of the files. For a title, and for a row in a list.
+    var withoutLinks: String { let (words, files) = apart; return ([words] + files.map { "📎 " + $0.name }).filter(\.filled).joined(separator: "\n") }
+}
+
 // MARK: what you see
+
+/// Your own words, and below them your files, each on a small card.
+struct Mine: View {
+    var text: String
+    /// A short request is big, like a title.
+    var big = false
+    var body: some View {
+        let (words, files) = text.apart
+        if words.filled { if big { Asked(text: words) } else { Linked(words, pick: true) } }
+        if !files.isEmpty { VStack(alignment: .leading, spacing: 8) { ForEach(files) { FileCard(file: $0) } }.padding(.top, words.filled ? 6 : 2).padding(.bottom, 4) }
+    }
+}
+/// Tap it, and Google Drive opens it.
+struct FileCard: View {
+    @Environment(Store.self) private var store
+    @Environment(\.openURL) private var openURL
+    var file: SentFile
+    @State private var small: UIImage?
+    var body: some View {
+        Button { if let link = file.link { openURL(link) } } label: {
+            HStack(spacing: 12) {
+                Group {
+                    if let small { Image(uiImage: small).resizable().scaledToFill() } else { Theme.tint.overlay { Image(systemName: Self.sign(file.name)).font(.title3).foregroundStyle(Theme.word) } }
+                }
+                .frame(width: 52, height: 52).clipShape(.rect(cornerRadius: 12)).accessibilityHidden(true)
+                Text(file.name).fontWeight(.semibold).lineLimit(2).truncationMode(.middle).multilineTextAlignment(.leading)
+                if file.link != nil { Image(systemName: "arrow.up.forward").font(.footnote.bold()).foregroundStyle(Theme.soft).accessibilityHidden(true) }
+            }
+            .padding(10).padding(.trailing, 6).background(Theme.card, in: .rect(cornerRadius: 18)).contentShape(.rect)
+        }
+        .buttonStyle(.plain).disabled(file.link == nil).accessibilityHint(file.link == nil ? "" : say("Open link"))
+        .task(id: file.id) { if Self.sign(file.name) == "photo" { small = await store.picture(file) } }
+    }
+    private static func sign(_ name: String) -> String { UTType(filenameExtension: (name as NSString).pathExtension)?.conforms(to: .image) == true ? "photo" : "doc" }
+}
 
 /// The small pictures above the box.
 struct ShelfRow: View {
@@ -246,13 +310,14 @@ enum Opening {
     }
     /// A very big photo gets a bit smaller. That's better than a “no”.
     static func picture(_ data: Data, _ type: UTType?, _ name: String) async throws -> Attached.Opened {
-        let small = smaller(data, 432)
+        let small = await copy(data)
         if data.count > Shelf.biggest {
             guard let less = smaller(data, 4096)?.jpegData(compressionQuality: 0.85) else { throw Attached.tooBig(name) }
             return .init(data: less, type: "image/jpeg", name: (name as NSString).deletingPathExtension + ".jpg", small: small)
         }
         return .init(data: data, type: type?.preferredMIMEType ?? "image/jpeg", name: name, small: small)
     }
+    static func copy(_ data: Data) async -> UIImage? { smaller(data, 432) }
     /// A smaller copy, at most this long. The phone never has to unpack the whole photo for it, so five big ones are no problem.
     static func smaller(_ data: Data, _ most: Int) -> UIImage? {
         let how = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: most] as [CFString: Any]

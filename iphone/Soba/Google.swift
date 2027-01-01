@@ -51,6 +51,7 @@ struct GoogleSheets: Backend {
         }
         if let no { throw no }
     }
+    func photo(_ mark: String) async throws -> Data? { try await drive.photo(mark) }
 
     static func escape(_ s: String) -> String {
         s.addingPercentEncoding(withAllowedCharacters: .alphanumerics.intersection(CharacterSet(charactersIn: "\u{0}"..."\u{7f}"))) ?? s

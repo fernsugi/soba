@@ -51,6 +51,16 @@ import Foundation
         file.saved = true
     }
 
+    /// A photo that Soba saved, to look at. Nil for everything else: Google shows Soba only its own files and the ones you picked, and a very big one would take too long.
+    func photo(_ mark: String) async throws -> Data? {
+        let one = "/drive/v3/files/\(mark)"
+        do {
+            let about = try await ask("GET", one + "?fields=mimeType,size,trashed").said
+            guard about.trashed != true, about.mimeType?.hasPrefix("image/") == true, about.mimeType?.hasPrefix("image/svg") == false, let size = about.size.flatMap({ Int($0) }), size <= Shelf.biggest else { return nil }
+            return try await ask("GET", one + "?alt=media", wait: 60).data
+        } catch let e as SobaError where e.code == 403 || e.code == 404 { return nil } // Not Soba's file, or gone. Any other “no” may be over in a moment.
+    }
+
     /// Tells Google about a file, and gets a way that is only for this one. Nil when Google's answer is odd.
     private func start(_ file: Attached) async throws -> URL? {
         let way = try await inFolder(file) { about in
@@ -86,8 +96,8 @@ import Foundation
     // MARK: Google's answers
 
     private struct Answer {
-        struct Said: Decodable { struct One: Decodable { var id: String? }; var id: String?, ids: [String]?, files: [One]? }
-        var said: Said, response: HTTPURLResponse
+        struct Said: Decodable { struct One: Decodable { var id: String? }; var id: String?, ids: [String]?, files: [One]?, mimeType: String?, size: String?, trashed: Bool? }
+        var said: Said, data: Data, response: HTTPURLResponse
         func header(_ name: String) -> String { response.value(forHTTPHeaderField: name) ?? "" }
     }
     /// Brings a part of a file. This way is only for that one file, so it needs no key. Google's answer 308 means: I have this part, go on.
@@ -114,7 +124,7 @@ import Foundation
         let (data, response) = try await URLSession.shared.data(for: r, delegate: ear)
         try auth.check(mine) // You signed out meanwhile? Then nothing goes on.
         guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) || response.statusCode == 308 else { throw Self.no((response as? HTTPURLResponse)?.statusCode ?? 0, data) }
-        return Answer(said: (try? JSONDecoder().decode(Answer.Said.self, from: data)) ?? .init(), response: response)
+        return Answer(said: (try? JSONDecoder().decode(Answer.Said.self, from: data)) ?? .init(), data: data, response: response)
     }
 
     /// Google Drive has its own kinds of “no”, and none of them is about your sheet. So nothing closes here.

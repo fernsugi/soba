@@ -24,6 +24,8 @@ import SwiftUI
     @ObservationIgnored var versions: [String: String] = [:]
     /// The photos and files next to those words.
     @ObservationIgnored private var shelves: [String: Shelf] = [:]
+    /// Small copies of the photos you sent or looked at. Only while the sheet is open, and never in the phone's files.
+    @ObservationIgnored private var pictures: [String: UIImage] = [:]
     /// You tapped Send for these words, and a file is still going up.
     @ObservationIgnored private var uploading: [String: String] = [:]
     /// Someone is typing or talking into a box. New data waits until they're done.
@@ -340,7 +342,7 @@ import SwiftUI
         lostOnes = []; sent = []; doubts = []; words = [:]; realWords = [:]; versions = [:]; clearShelves()
         remember()
     }
-    private func clearShelves() { for s in shelves.values { s.clear() }; shelves = [:]; uploading = [:] }
+    private func clearShelves() { for s in shelves.values { s.clear() }; shelves = [:]; uploading = [:]; pictures = [:] }
     /// Only says that something is missing, never what.
     private func tellMissing() {
         guard phase == .welcome else { show(missing, for: 8); return }
@@ -476,6 +478,14 @@ import SwiftUI
         if !same { show(say("You changed something. Tap the send button once more."), for: 5) }
         return nil
     }
+    /// A small copy of a photo that Soba saved. You just sent it? Then it's here already. Else it comes from your Drive.
+    func picture(_ file: SentFile) async -> UIImage? {
+        if let small = pictures[file.id] { return small }
+        let now = visit
+        guard let soba, let mark = file.mark, let data = try? await soba.backend.photo(mark), let small = await Opening.copy(data), now == visit else { return nil }
+        pictures[file.id] = small
+        return small
+    }
     /// Asks the phone for a little more time, so this goes on when you leave the app in the middle of it.
     private static func awake<T>(_ work: () async throws -> T) async rethrows -> T {
         var id = UIBackgroundTaskIdentifier.invalid
@@ -493,6 +503,7 @@ import SwiftUI
                                  _ work: @escaping (Soba) async throws -> Void) async -> Bool {
         guard var c = make(text, done, show, files.isEmpty ? work : { try await $0.backend.save(files); try await work($0) }) else { return false }
         c.files = files
+        for f in files { pictures[f.mark ?? f.name] = f.small } // So you see your photo right away.
         Self.hideKeyboard()
         commit()
         changes.append(c); remember(); draw()

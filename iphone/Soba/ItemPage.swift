@@ -20,7 +20,7 @@ extension Item {
     }
     var title: String {
         let t = tab == .draft ? (cells[1].filled ? say("To \(cells[1])") : cells[2]) : cells[0]
-        return t.filled ? t.trimmed : say("(no words yet)")
+        return t.filled ? t.withoutLinks.trimmed : say("(no words yet)")
     }
     /// The title on one row. Who gets your draft is shown just as it stands there.
     @MainActor var named: String { tab == .draft ? title : Looks.bare(title) }
@@ -308,7 +308,7 @@ struct ItemPage: View {
                     VStack(alignment: .leading, spacing: 12) {
                         StateTag(item: item)
                         YouBox {
-                            Asked(text: item.title)
+                            Mine(text: item.cells[0].filled ? item.cells[0].trimmed : item.title, big: true)
                             if !item.answered, live != nil, edit == nil { small(say("Edit"), "pencil") { edit = .request } }
                         }
                     }
@@ -357,7 +357,7 @@ struct ItemPage: View {
 
     private var reply: some View {
         YouBox {
-            Linked(item.said, pick: true)
+            Mine(text: item.said)
             if live != nil, !item.sending { small(say("Edit"), "pencil") { edit = .reply }.disabled(edit != nil) }
         }
     }

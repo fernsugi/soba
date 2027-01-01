@@ -127,6 +127,30 @@ import XCTest
         a.saved = true; XCTAssertEqual(Shelf.together("", [a], sent: false), "📎 my photo 1.jpg\nhttps://drive.google.com/file/d/file-1/view")
     }
 
+    /// What stands in your sheet, and what you see.
+    func testNoLongLinkInYourWords() {
+        let a = "📎 my photo.jpg\nhttps://drive.google.com/file/d/Ab-1_c/view", b = "📎 plan.pdf\nhttps://drive.google.com/file/d/x2/view?usp=sharing"
+        let both = "Which one?\n\(a)\n\(b)".apart
+        XCTAssertEqual(both.words, "Which one?"); XCTAssertEqual(both.files.map(\.name), ["my photo.jpg", "plan.pdf"]); XCTAssertEqual(both.files.map(\.mark), ["Ab-1_c", "x2"])
+        XCTAssertEqual(both.files[0].link?.absoluteString, "https://drive.google.com/file/d/Ab-1_c/view")
+        XCTAssertEqual("Which one?\n\(a)\n\(b)".withoutLinks, "Which one?\n📎 my photo.jpg\n📎 plan.pdf"); XCTAssertEqual(a.withoutLinks, "📎 my photo.jpg"); XCTAssertEqual(a.apart.words, "")
+        XCTAssertEqual("Look\n📎 made-up.jpg".apart.files.map(\.name), ["made-up.jpg"]); XCTAssertNil("📎 made-up.jpg".apart.files[0].link)
+        // Words after a file stay, the same file twice is one card, and other links stay where they are.
+        XCTAssertEqual("One\n\(a)\nTwo\n\(a)".apart.words, "One\nTwo"); XCTAssertEqual("One\n\(a)\nTwo\n\(a)".apart.files.count, 1)
+        for same in ["Just words", "Look: https://drive.google.com/file/d/x2/view", "📎 a page\nhttps://example.com/a", "A 📎 in the middle"] { XCTAssertEqual(same.apart.words, same); XCTAssertEqual(same.withoutLinks, same); XCTAssertTrue(same.apart.files.isEmpty) }
+    }
+    func testLookingAtAPhoto() async throws {
+        let f = try await sent("Photo.jpg", 1000); try await google.save([f])
+        let seen = try await google.photo("file-1"); XCTAssertEqual(seen, bytes(1000))
+        for (about, why) in [(#"{"mimeType": "image/jpeg", "size": "10", "trashed": true}"#, "in the trash"), (#"{"mimeType": "application/pdf", "size": "10"}"#, "no photo"), (#"{"mimeType": "image/svg+xml", "size": "10"}"#, "a drawing in code"), (#"{"mimeType": "image/jpeg", "size": "99999999"}"#, "far too big"), (#"{"mimeType": "image/jpeg"}"#, "nobody knows how big")] {
+            PretendDrive.no["GET /drive/v3/files/file-1"] = [(200, about)]
+            let none = try await google.photo("file-1"); XCTAssertNil(none, why)
+        }
+        for code in [403, 404] { PretendDrive.no["GET /drive/v3/files/file-1"] = [(code, "{}")]; let none = try await google.photo("file-1"); XCTAssertNil(none, "\(code)") }
+        PretendDrive.no["GET /drive/v3/files/file-1"] = [(500, "{}")]
+        let said = await words { _ = try await self.google.photo("file-1") }; XCTAssertEqual(said, "Your file isn’t saved yet. Please try again.")
+    }
+
     // MARK: your words wait for their files
 
     /// A sheet in memory. Its files wait as long as the test wants.
@@ -275,6 +299,10 @@ private final class PretendDrive: URLProtocol {
             if var next = Self.no[key], !next.isEmpty { let (code, words) = next.removeFirst(); Self.no[key] = next; return (code, words, [:]) }
             switch what {
             case "GET ids": Self.numbers += 1; return (200, #"{"ids": ["file-\#(Self.numbers)"]}"#, [:])
+            case _ where method == "GET" && url.path().hasPrefix("/drive/v3/files/"):
+                guard let one = Self.all[url.lastPathComponent] else { return (404, "{}", [:]) }
+                if query == "alt=media" { Self.whole = one.data; return (200, "whole", [:]) }
+                return (200, #"{"mimeType": "\#(one.type)", "size": "\#(one.data.count)"}"#, [:])
             case "GET folder": return (200, Self.folder.map { #"{"files": [{"id": "\#($0)"}]}"# } ?? #"{"files": []}"#, [:])
             case "POST folder": Self.folders += 1; Self.folder = "folder-\(Self.folders)"; return (200, #"{"id": "\#(Self.folder!)"}"#, [:])
             case "POST resumable", "POST multipart":
@@ -303,11 +331,12 @@ private final class PretendDrive: URLProtocol {
             }
         }
         if Self.lost == key { Self.lost = nil; client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost)); return }
-        answer(code, said, more)
+        answer(code, said, more, said == "whole" ? Self.whole : nil)
     }
-    private func answer(_ code: Int, _ said: String, _ headers: [String: String] = [:]) {
+    nonisolated(unsafe) private static var whole = Data()
+    private func answer(_ code: Int, _ said: String, _ headers: [String: String] = [:], _ data: Data? = nil) {
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: "HTTP/1.1", headerFields: headers)!, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(said.utf8))
+        client?.urlProtocol(self, didLoad: data ?? Data(said.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 }
