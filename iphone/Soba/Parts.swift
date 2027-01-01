@@ -275,9 +275,7 @@ private struct LinkMenu: ViewModifier {
         return all
     }
     /// Row by row, if there is a list or a quote. Empty: all of it is one piece of plain words.
-    static var plain = false
     static func lines(_ s: String, _ how: How = How()) -> [Line] {
-        if plain { return [] }
         let key = Key(text: s, how: how)
         if let l = drawn[key] { return l }
         if drawn.count > 400 { drawn = [:] }

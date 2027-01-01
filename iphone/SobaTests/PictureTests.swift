@@ -4,44 +4,33 @@ import XCTest
 
 /// Only to take pictures on the pretend iPhone at GitHub, with made-up words. Never to merge.
 @MainActor final class PictureTests: XCTestCase {
-    private let page = Leaf(row: 4, chapter: "Friends", title: "The noodle party", text: """
-        **Our noodle party is on Friday.** (You, Dec 27)
-
-        ## 🍜 To bring
-        - **Noodles** for six people, and a few more for friends who come late.
-        - **Eggs:** two for each of us. Ask first who doesn’t eat them.
-        - **Drinks,** and a big bag of ice.
-
-        ## 🏠 The place
-        1. Book the room by Wednesday, and say that we need it all evening.
-        2. Bring the big pot. The one in the room is too small for six.
-
-        ## 💛 Still open
-        - [x] Ask the neighbors if a little music is okay.
-        - [ ] Find somebody who takes the big table home after the party.
-
-        > Let’s keep it simple, eat together, and go home with a warm belly.
-        """, from: "Hall, Dec 27, 16:32")
+    /// A sheet that doesn't open.
+    private struct Shut: Backend {
+        let why: Error
+        func read(_ areas: [Area]) async throws -> [Grid] { throw why }
+        func write(_ area: Area, _ values: Grid) async throws { throw why }
+        func clear(_ area: Area) async throws { throw why }
+        func append(under area: Area, _ row: [String]) async throws -> Area { throw why }
+        func rows(of tab: String) async throws -> Int { throw why }
+    }
+    override func tearDown() { Language.shared.picked = nil }
 
     func testPictures() async throws {
-        let sheet = DemoSheet()
-        await sheet.set("Hall", 67, 2, "2026-12-27 18:30 JST"); await sheet.set("Hall", 67, 3, "Mochi"); await sheet.set("Hall", 67, 4, "Everyone")
-        await sheet.set("Hall", 67, 5, "🍜 Three small things for Friday:\n- **Noodles:** I take the long ones, and a few without eggs for our friends.\n- **Bowls:** six big ones are here. Can somebody bring two more, please?\n- **Music:** something quiet, so we can talk.\n\nWho takes the eggs? 🥚")
-        let store = Store(info: [:], memory: UserDefaults(suiteName: "pictures-\(UUID().uuidString)")!)
-        await store.open(sheet)
-        for (name, plain) in [("before", true), ("after", false)] {
-            Looks.plain = plain
-            try await take("book-\(name)", store) { LeafPage(page: page) }
-            try await take("hall-\(name)", store) { HallPage() }
+        let tab = Data(#"{"error": {"message": "Unable to parse range: 'In'"}}"#.utf8)
+        for (name, language, dark, big, offline, data) in [("pick-en", "en", false, false, false, nil), ("pick-ja", "ja", false, false, false, nil), ("pick-ko-dark", "ko", true, false, false, nil), ("pick-big", "en", false, true, false, nil),
+                                                           ("pick-ja-big", "ja", false, true, false, nil), ("wrong-en", "en", false, false, false, tab), ("offline-en", "en", false, false, true, nil)] as [(String, String, Bool, Bool, Bool, Data?)] {
+            Language.shared.picked = language
+            let store = Store(info: [:], memory: UserDefaults(suiteName: "pictures-\(UUID().uuidString)")!)
+            await store.open(Shut(why: offline ? URLError(.notConnectedToInternet) : GoogleSheets.no(data == nil ? 404 : 400, data ?? Data(), reading: true)))
+            XCTAssertEqual(store.wrongSheet, !offline); XCTAssertNil(store.data)
+            try await take(name, store, dark: dark, big: big)
         }
-        try await take("book-dark", store, dark: true) { LeafPage(page: page) }
-        try await take("book-big", store) { LeafPage(page: page).dynamicTypeSize(.accessibility2) }
-        try await take("hall-dark", store, dark: true) { HallPage() }
     }
 
-    private func take(_ name: String, _ store: Store, dark: Bool = false, @ViewBuilder _ view: () -> some View) async throws {
+    private func take(_ name: String, _ store: Store, dark: Bool, big: Bool) async throws {
         let window = UIWindow(windowScene: UIApplication.shared.connectedScenes.first as! UIWindowScene)
-        window.rootViewController = UIHostingController(rootView: NavigationStack { view() }.environment(store).fontDesign(.rounded).tint(Theme.word))
+        window.rootViewController = UIHostingController(rootView: MainView().environment(store).transformEnvironment(\.locale) { if let picked = Language.shared.locale { $0 = picked } }
+            .transformEnvironment(\.dynamicTypeSize) { if big { $0 = .accessibility2 } }.fontDesign(.rounded))
         if dark { window.overrideUserInterfaceStyle = .dark }
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
@@ -50,6 +39,6 @@ import XCTest
         let image = UIGraphicsImageRenderer(bounds: window.bounds, format: how).image { _ in XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true), name) }
         let folder = URL(fileURLWithPath: "/tmp/soba-pictures")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try XCTUnwrap(image.jpegData(compressionQuality: 0.9)).write(to: folder.appendingPathComponent("\(name).jpg"))
+        try XCTUnwrap(image.jpegData(compressionQuality: 0.85)).write(to: folder.appendingPathComponent("\(name).jpg"))
     }
 }
