@@ -4,9 +4,13 @@ import XCTest
 
 /// Scrolls the real pages with long messages and times every step. Prints numbers, so changes can be compared.
 @MainActor final class ScrollTests: XCTestCase {
-    func testHallScrolls() async throws { try await run("hall") { HallPage() } }
+    func testHallScrolls() async throws {
+        var said: [String] = []
+        for plain in [true, false, true, false, true, false] { Looks.plain = plain; said.append(try await run(plain ? "one text" : "rows") { HallPage() }) }
+        XCTFail(said.joined(separator: " | "))
+    }
 
-    private func run(_ name: String, @ViewBuilder _ page: () -> some View) async throws {
+    private func run(_ name: String, @ViewBuilder _ page: () -> some View) async throws -> String {
         let sheet = DemoSheet()
         for row in 4..<67 {
             await sheet.set("Hall", row, 5, "Message \(row). " + String(repeating: "A longer message, so there is something to scroll! 🍜\n• See https://example.com/\(row)\n", count: 7))
@@ -28,9 +32,9 @@ import XCTest
             try await Task.sleep(for: .milliseconds(4))
         }
         steps.sort()
-        print(String(format: "SCROLL %@: middle %.1f ms, slow 5%% %.1f ms, worst %.1f ms, over 8 ms: %d of %d, went %.0f points",
+        defer { window.isHidden = true }
+        return (String(format: "SCROLL %@: middle %.1f ms, slow 5%% %.1f ms, worst %.1f ms, over 8 ms: %d of %d, went %.0f points",
                      name, steps[120], steps[228], steps[239], steps.filter { $0 > 8 }.count, steps.count, scroll.contentOffset.y))
-        window.isHidden = true
     }
     private func find(_ v: UIView) -> UIScrollView? {
         if let s = v as? UIScrollView, !(v is UITextView), s.bounds.height > 300 { return s }
