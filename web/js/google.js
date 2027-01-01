@@ -45,6 +45,17 @@ export class GoogleSheets {
     catch (e) { if (e.code === 404) this.#folder = ''; if (e.code !== 409) throw e; } // 404: someone deleted the folder, so the next try makes a new one. 409: it's there already, from the try before.
     return `https://drive.google.com/file/d/${file.mark}/view`;
   }
+  /** A photo that Soba saved, to look at. Null for everything else: Google shows Soba only its own files, and a very big one would take too long. */
+  async photo(id) {
+    const ask = (more) => this.#net(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?${more}`, { method: 'GET', headers: { Authorization: `Bearer ${this.#key()}` }, signal: AbortSignal.timeout(60000), cache: 'no-store', referrerPolicy: 'no-referrer' });
+    const about = await ask('fields=mimeType,size,trashed');
+    const no = (x) => { if (![403, 404].includes(x.status)) throw notSaved(x.status); return null; }; // Not Soba's file, or gone. Any other “no” may be over in a moment.
+    if (!about.ok) return no(about);
+    const { mimeType = '', size, trashed } = await about.json();
+    if (trashed || !/^image\/(?!svg)/.test(mimeType) || !(Number(size) <= 10 * 1024 * 1024)) return null;
+    const answer = await ask('alt=media');
+    return answer.ok ? answer.blob() : no(answer);
+  }
   #send(method, path, body) { return send(this.#net, method, this.#base + path, this.#key(), body); }
 }
 

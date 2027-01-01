@@ -44,6 +44,7 @@ export class DemoSheet {
     if (this.get(tab, row, col) === words) this.set(tab, row, col, '');
   }
   /** Nothing gets saved here, so there is no link. */
+  async photo() { return null; }
   async saveFile() { await this.trouble?.('saveFile'); return ''; }
   async clear({ tab, row, col, rows, cols }) {
     await this.trouble?.('clear');

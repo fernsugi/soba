@@ -45,8 +45,22 @@ const TOPPINGS = [
 /** The same wish keeps its topping, and neighbors never look alike. Row 2 is the first wish in the sheet. */
 export const topping = (row) => h('svg', { class: 'topping', viewBox: '0 0 100 84', 'aria-hidden': 'true' }, TOPPINGS[Math.max(0, row - 2) % TOPPINGS.length]());
 
+/** A small sign for each kind of file. A photo, a sound and a film look like what they are, and the rest is a page in its own color. */
+const box = (x, y, width, height, fill, rx = 0) => h('rect', { x, y, width, height, rx, fill });
+const page = (color, lines = [34, 26, 32, 20, 28]) => [box(0, 0, 96, 96, color), box(24, 16, 48, 64, '#fff', 5), lines.map((w, i) => box(31, 28 + i * 10, w, 4, color, 2))];
+const SIGNS = {
+  photo: () => [box(0, 0, 96, 96, '#8fc7ee'), c(72, 24, 9, { fill: '#ffe08a' }), p('M0 68 30 30 52 58 66 42 96 72V96H0z', { fill: '#5b6f86' }), box(0, 72, 96, 24, '#74ae5b')],
+  paper: () => page('#c9543f'), words: () => page('#3a69b0', [34, 34, 22, 30, 16]), slides: () => [page('#c98a1f', []), box(31, 34, 34, 24, '#c98a1f', 3)],
+  table: () => [page('#3f7f57', []), [0, 1, 2].map((y) => [0, 1].map((x) => box(31 + x * 18, 28 + y * 14, 15, 10, '#3f7f57', 2)))],
+  sound: () => [box(0, 0, 96, 96, '#7a5ba6'), [[22, 24], [35, 44], [48, 60], [61, 36], [74, 20]].map(([x, tall]) => box(x - 4, 48 - tall / 2, 8, tall, '#fff', 4))],
+  film: () => [box(0, 0, 96, 96, '#4a5560'), p('M36 28 70 48 36 68z', { fill: '#fff' })],
+  box: () => page('#8a7350', []), other: () => page('#7b8794', [34, 26, 32]),
+};
+export const fileSign = (kind) => h('svg', { class: 'thumb', viewBox: '0 0 96 96', 'aria-hidden': 'true' }, SIGNS[kind]());
+
 /** Small pictures on a 24 × 24 board. “under” has the color of what's below the picture. */
 const PICTURES = {
+  file: () => [p('M6.5 2.5H14L19.5 8v11a2.5 2.5 0 0 1-2.5 2.5H6.5A2.5 2.5 0 0 1 4 19V5a2.5 2.5 0 0 1 2.5-2.5z'), p('M8 12.5h7.5M8 16.3h5', pen(1.5, { class: 'pen under' }))],
   home: () => [p('M3 11.2 12 3.8l9 7.4', pen(2.1)), p('M17 4.6h2v4h-2z'), p('M5.2 12.4 12 6.9l6.8 5.5v6.8a1.6 1.6 0 0 1-1.6 1.6h-2.9v-4.9a.9.9 0 0 0-.9-.9h-2.8a.9.9 0 0 0-.9.9v4.9H6.8a1.6 1.6 0 0 1-1.6-1.6z')],
   hall: () => [p('M4.4 3.2h7.8a3 3 0 0 1 3 3v.6H11a4.2 4.2 0 0 0-4.2 4.2v3.2l-2.4 2.3v-2.4A3 3 0 0 1 1.4 11V6.2a3 3 0 0 1 3-3z'), p('M11 8.2h8.6a3 3 0 0 1 3 3v4.6a3 3 0 0 1-3 3v2.7l-3-2.7H11a3 3 0 0 1-3-3v-4.6a3 3 0 0 1 3-3z')],
   tasks: () => [c(5.6, 7.2, 3.5), p('m4.1 7.3 1.1 1.2 1.9-2.5', pen(1.3, { class: 'pen under' })), c(5.6, 16.8, 2.8, pen(1.5)), p('M12 7.2h9.4M12 16.8h9.4', pen(1.7))],

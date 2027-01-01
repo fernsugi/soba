@@ -39,7 +39,7 @@ export function pretend() {
       if (url.pathname === '/pretend/trouble') { google.trouble = JSON.parse(text); return say(200, {}); }
       if (url.pathname === '/pretend/friend') { friend(google.sheets['my-soba'], JSON.parse(text)); return say(200, {}); }
       if (url.pathname === '/pretend/long') { grow(google.sheets['my-soba'], JSON.parse(text)); return say(200, {}); }
-      if (url.pathname === '/pretend/files') return say(200, google.files);
+      if (url.pathname === '/pretend/files') return say(200, google.files.map(({ data, ...f }) => f));
       if (url.pathname === '/pretend/sheet') return say(200, google.sheets[url.searchParams.get('id') ?? 'my-soba'].tabs);
       if (url.pathname === '/pretend/again') { google.sheets['my-soba'] = soba(); google.trouble = null; google.calls = []; google.files = []; return say(200, {}); }
 
@@ -59,7 +59,8 @@ export function pretend() {
         else if (kind === 'lost' && saving) { await act(); google.trouble = { kind: 'noNet' }; return ask.socket.destroy(); }
         else if (TROUBLES[kind]) { const x = TROUBLES[kind](); return say(x.code, x.body); }
       }
-      const { code, body: words } = await act();
+      const { code, body: words, raw, type } = await act();
+      if (raw) return answer.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }).end(raw);
       return say(code, words);
     },
   };
@@ -70,12 +71,15 @@ export function pretend() {
 function keep(files, ask, url, body) {
   const utf8 = (x) => Buffer.from(x, 'latin1').toString();
   if (url.pathname.endsWith('/generateIds')) return { code: 200, body: { ids: [`file-${randomUUID()}`] } };
+  const one = ask.method === 'GET' && /\/files\/([\w-]+)$/.exec(url.pathname)?.[1], it = one && files.find((f) => f.id === one);
+  if (one && !it) return TROUBLES.gone();
+  if (one) return url.searchParams.get('alt') === 'media' ? { code: 200, raw: Buffer.from(it.data, 'latin1'), type: it.type } : { code: 200, body: { mimeType: it.type, size: String(it.size), trashed: false } };
   if (ask.method === 'GET') return { code: 200, body: { files: files.filter((f) => f.appProperties?.soba === 'files' && url.searchParams.get('q').includes("appProperties has { key='soba' and value='files' }")).map(({ id }) => ({ id })) } };
   if (!url.pathname.startsWith('/pretend/upload/')) { const f = { id: 'the-folder', ...JSON.parse(utf8(body)) }; files.push(f); return { code: 200, body: { id: f.id } }; }
   const cut = `--${/boundary=(.+)$/.exec(ask.headers['content-type'])[1]}`, [, about, file] = body.split(cut), [, words] = about.split('\r\n\r\n'), f = JSON.parse(utf8(words)), start = file.indexOf('\r\n\r\n');
   if (files.some((x) => x.id === f.id)) return no(409, 'ALREADY_EXISTS', 'A file already exists with the provided ID.');
   if (!files.some((x) => x.id === f.parents[0])) return TROUBLES.gone();
-  files.push({ ...f, type: /Content-Type: (.+)/.exec(file)[1].trim(), size: file.length - start - 6 });
+  files.push({ ...f, type: /Content-Type: (.+)/.exec(file)[1].trim(), size: file.length - start - 6, data: file.slice(start + 4, -2) });
   return { code: 200, body: { id: f.id } };
 }
 
