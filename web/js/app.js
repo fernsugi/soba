@@ -10,7 +10,7 @@ import { choices, days, language, preference, say, useLanguage } from './words.j
 
 const tabsText = () => [['home', say('Home')], ['hall', say('Hall')], ['tasks', say('Tasks')], ['more', say('More')]];
 /** What's behind “More”: its place, its name and its picture. On a computer they're in the menu on the left. */
-const rooms = () => [['bros', say('The bros'), 'bros'], ['book', say('Book'), 'books'], FILES && ['files', say('Files'), 'file'], ['bin', say('Bin'), 'bin'], ['custom', say('Custom'), 'custom'], ['help', say('How Soba works'), 'book']].filter(Boolean);
+const rooms = () => [['bros', say('The bros'), 'bros'], ['book', say('Book'), 'books'], ['files', say('Files'), 'file'], ['bin', say('Bin'), 'bin'], ['custom', say('Custom'), 'custom'], ['help', say('How Soba works'), 'book']];
 const SYMBOL = { In: 'ask', Out: 'answer', Draft: 'mail', Task: 'check' };
 /** How a piece of Markdown looks on the page. */
 const LOOKS = [['code', 'code'], ['gone', 's'], ['slanted', 'em'], ['bold', 'strong']];
@@ -24,9 +24,6 @@ const DESK = matchMedia('(min-width: 45em) and (min-height: 31.25em)'), WIDE = m
 const LOW = matchMedia('not all and (min-height: 31.25em)');
 /** With a mouse there's a real keyboard, so Enter sends. */
 const MOUSE = matchMedia('(pointer: fine)');
-/** Photos and files are a try-out for now: the +, the small cards and “Files” in More show only at the address with #files at the end. Everybody else sees no change. */
-const FILES = location.hash === '#files';
-const wordsOnly = (text) => (FILES ? withoutFiles(text) : text);
 /** Soba in a few short lines. The house rules are for the AIs, so they stay in the sheet. */
 const helpText = () => [
   [say('A question for you?'), say('It shows on Home. Tap an answer, or write one.')],
@@ -129,7 +126,7 @@ export function start(store, root) {
     });
   };
   /** A title on one row. Who gets your draft is shown just as it stands there. */
-  const named = (x, tab = x.tab) => (tab === 'Draft' ? x.title : bare(tab === 'Out' ? wordsOnly(x.title) : x.title));
+  const named = (x, tab = x.tab) => (tab === 'Draft' ? x.title : bare(tab === 'Out' ? withoutFiles(x.title) : x.title));
   /** Long words start short, so a page stays easy to look over. */
   function fold(key, text, size = 260, lines = 5, heads = false, as = 'p') {
     const less = short(text, size, lines), tabindex = as === 'h1' ? -1 : null;
@@ -237,7 +234,7 @@ export function start(store, root) {
       top.append(name, stop);
       el.append(top);
     }
-    if (now.files) { more = fileShelf(el, shelfOf(now.key), { changed: () => grow(), tell: (words) => store.say(words, 5), bring: (file, how) => store.bringFile(file, how) }); more.label(); el.append(more.el); box.before(more.plus); }
+    more = fileShelf(el, shelfOf(now.key), { changed: () => grow(), tell: (words) => store.say(words, 5), bring: (file, how) => store.bringFile(file, how) }); more.label(); el.append(more.el); box.before(more.plus);
     el.append(news, line);
     draw(go, [], [icon(now.editing ? 'check' : 'up')]);
     box.oninput = () => { typing(); store.setWord(now.key, box.value === (now.start ?? '') ? '' : box.value); draft = store.word(now.key); grow(); };
@@ -342,7 +339,7 @@ export function start(store, root) {
         next.length > 0 && [heading(say('Next')), rows(next.map(itemRow))],
         team.length > 0 && [heading(say('With the team')), rows(team.map(itemRow))],
       ]),
-      bar: store.data && talk({ key: 'ask', hint: say('What do you need?'), name: say('Send your request'), files: FILES, send: (words, _, all) => store.ask(words, { files: all }) }),
+      bar: store.data && talk({ key: 'ask', hint: say('What do you need?'), name: say('Send your request'), send: (words, _, all) => store.ask(words, { files: all }) }),
     };
   }
   /** It waits a moment first, so a double tap never answers the next question. */
@@ -351,7 +348,7 @@ export function start(store, root) {
   function focusCard(item) {
     const write = (words, symbol) => (symbol ? link(words, symbol, () => open({ item, typing: true }), { class: 'plain wide', key: 'write' }) : button(words, () => open({ item, typing: true }), 'gold', { key: 'write' }));
     const less = (text, size, lines) => { const start = short(text, size, lines); return linked(start ?? text.trim(), false, { flat: true, cut: start !== null, exact: item.tab === 'Draft' }); };
-    const w = item.signed(names()), title = less(item.tab === 'Out' ? wordsOnly(item.title) : item.title, 110, 3), words = (text) => filled(text) && h('span', { class: 'words' }, less(text, 240, 7));
+    const w = item.signed(names()), title = less(item.tab === 'Out' ? withoutFiles(item.title) : item.title, 110, 3), words = (text) => filled(text) && h('span', { class: 'words' }, less(text, 240, 7));
     // Too long for the card? Then the first helper's words, and the page has them all.
     const said = item.tab === 'Out' ? voices(item.how, names()).slice(0, item.readFirst ? 1 : undefined) : [];
     return h('article', { class: 'card focus', key: `card-${item.id}-${item.look}`, born: calm, leave: slideOut },
@@ -449,7 +446,7 @@ export function start(store, root) {
     try { await navigator.clipboard.writeText(f.url); store.say(say('The link is copied.')); } catch { store.say(say('Copying didn’t work.')); }
   }
   /** The files that a text talks about, each on a small card. */
-  const fileCards = (text, how) => { const all = (FILES ? filesIn(text, how) : []).filter((f) => f.id !== store.sheetID); return all.length > 0 && h('div', { class: 'filecards', key: `cards-${all[0].id}` }, all.map(fileCard)); };
+  const fileCards = (text, how) => { const all = filesIn(text, how).filter((f) => f.id !== store.sheetID); return all.length > 0 && h('div', { class: 'filecards', key: `cards-${all[0].id}` }, all.map(fileCard)); };
   const fileCard = (f) => { const all = files().find((x) => x.id === f.id) ?? f; return h('button', { type: 'button', key: `file-${f.id}`, class: 'card filecard', onclick: () => openFile(all) }, look(all), h('span', { class: 'title' }, fileName(all)), icon('go', 'end')); };
   function onefile({ file: old }) {
     const f = files().find((x) => x.id === old.id) ?? old;
@@ -553,14 +550,14 @@ export function start(store, root) {
       h('select', { value, onchange: (e) => { if (e.target.value !== value) store.setTask(it, { [change]: e.target.value }); } }, [...new Set([...list, value])].map((v) => h('option', { key: v, value: v }, filled(v) ? label(v) : say('Not set')))));
     const content = () => h('article', { class: 'read', key: it.look, born: calm },
       h('div', { class: 'top' }, (it.tab !== 'Task' || !live) && tag(it.state, it.needsYou),
-        it.tab === 'Out' ? you(asked(`ask-${it.id}`, wordsOnly(it.title)), fileCards(c[0], { own: store.isDemo }), !it.answered && live && !edit && small('request')) : [it.tab !== 'Task' && by(w.name), big(it.tab === 'In' && w.name ? c[0].trim() : it.title, how)]),
+        it.tab === 'Out' ? you(asked(`ask-${it.id}`, withoutFiles(it.title)), fileCards(c[0], { own: store.isDemo }), !it.answered && live && !edit && small('request')) : [it.tab !== 'Task' && by(w.name), big(it.tab === 'In' && w.name ? c[0].trim() : it.title, how)]),
       it.tab === 'In' && [part(say('Why'), c[1]), part(say('How'), !w.name && live ? it.how : c[2])],
       it.tab === 'Out' && [answers(live ? it.how : c[1]), fileCards(c[1])],
       it.tab === 'In' && fileCards(c.slice(0, 3).join('\n')),
       it.tab === 'Draft' && [part(say('Where'), c[0], how), filled(c[2]) && h('p', { class: 'card letter words' }, linked(c[2], true, how)), part(say('Why'), c[3])],
       it.tab === 'Task' && [live && h('div', { class: 'card picks' }, pick(say('Status'), c[2], STATUSES, 'status'), pick(say('Priority'), c[1], [...PRIORITIES, ''], 'priority')), part(say('Until'), c[3]),
         filled(c[4]) && h('div', { class: 'part voice' }, by(w.name), long(`note-${it.id}`, c[4]))],
-      it.tab !== 'Task' && filled(it.said) && you(h('p', { class: 'words' }, linked(wordsOnly(it.said), true)), fileCards(it.said, { own: store.isDemo }), live && !it.sending && !edit && small('reply')),
+      it.tab !== 'Task' && filled(it.said) && you(h('p', { class: 'words' }, linked(withoutFiles(it.said), true)), fileCards(it.said, { own: store.isDemo }), live && !it.sending && !edit && small('reply')),
       live && h('div', { class: 'buttons' }, openApp(it), it.quick.length > 0 && quick(it, next),
         // The answer asks you something? Then its answers are the buttons. “Move to Bin” stays in the menu.
         it.tab === 'Out' && it.needsYou && !it.quick.length && button(say('All done'), bin, 'gold'),
@@ -572,8 +569,8 @@ export function start(store, root) {
     let bar = null;
     if (!store.data) bar = null; // The page says why.
     else if (!live) bar = h('p', { class: 'late' }, say('This one was changed or moved to Bin.'));
-    else if (edit === 'reply') bar = talk({ key: it.box('edit-reply-'), place: it.box('edit-reply-', 1), look: it.look, hint: say('Your reply'), name: say('Save your reply'), start: it.said, editing: say('Change your reply'), cancel: stop, files: FILES, send: (words, away, all) => reply(it, words, away ? null : () => { edit = null; }, all) });
-    else if (edit === 'request') bar = talk({ key: it.box('edit-request-'), hint: say('Your request'), name: say('Save your request'), start: c[0], editing: say('Change your request'), cancel: stop, files: FILES, send: async (words, away, all) => {
+    else if (edit === 'reply') bar = talk({ key: it.box('edit-reply-'), place: it.box('edit-reply-', 1), look: it.look, hint: say('Your reply'), name: say('Save your reply'), start: it.said, editing: say('Change your reply'), cancel: stop, send: (words, away, all) => reply(it, words, away ? null : () => { edit = null; }, all) });
+    else if (edit === 'request') bar = talk({ key: it.box('edit-request-'), hint: say('Your request'), name: say('Save your request'), start: c[0], editing: say('Change your request'), cancel: stop, send: async (words, away, all) => {
       if (!away) edit = null; // You're on another page by now? Then that one stays as it is.
       const saving = store.rewrite(it, words, all);
       page.item = Object.assign(Object.create(Object.getPrototypeOf(it)), { tab: it.tab, col: it.col, cells: [words.trim(), ...c.slice(1)] }); // Same page, new words.
@@ -582,7 +579,7 @@ export function start(store, root) {
       if (!ok) { page.item = it; update(); }
       return ok;
     } });
-    else if (it.tab !== 'Task' && !filled(it.said) && (it.tab !== 'Out' || it.answered)) bar = talk({ key: it.box(), place: it.box('', 1), look: it.look, hint: it.tab === 'Draft' ? say('Ask for a change') : say('Your reply'), name: it.tab === 'Draft' ? say('Send your change') : say('Send your reply'), focus: page.typing, files: FILES, send: (words, away, all) => reply(it, words, away ? null : next, all) });
+    else if (it.tab !== 'Task' && !filled(it.said) && (it.tab !== 'Out' || it.answered)) bar = talk({ key: it.box(), place: it.box('', 1), look: it.look, hint: it.tab === 'Draft' ? say('Ask for a change') : say('Your reply'), name: it.tab === 'Draft' ? say('Send your change') : say('Send your reply'), focus: page.typing, send: (words, away, all) => reply(it, words, away ? null : next, all) });
     return { content, bar, menu: live && [[say('Move to Bin'), 'bin', bin]] };
   }
 

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GoogleSheets } from '../js/google.js';
-import { address, count, demo, drop, FILES, files, send, sheet, signedIn, skip, tell, typed } from './kitchen.mjs';
+import { address, count, demo, drop, files, send, sheet, signedIn, skip, tell, typed } from './kitchen.mjs';
 
 /** Google's answers, one after the other, and a list of what Soba asked. */
 function made(...answers) {
@@ -70,17 +70,14 @@ test('every “no” from Drive is about the file, and never closes your sheet',
   assert.ok((await asked[4][2].body.text()).includes('"parents":["f2"]'), 'the folder was gone, so it looks for it again');
 });
 
-test('a try-out for now: only the address with #files shows the +, and nothing else changes', { skip }, async () => {
+test('every box for words has the +, and the address from the try-out still works', { skip }, async () => {
   const look = (p) => p.run(() => [document.querySelectorAll('.plus, .shelf').length, document.querySelectorAll('.talk textarea, .talk .send').length]);
-  for (const open of [demo, signedIn]) for (const end of ['', '#file', '#look-files']) {
-    const p = await open({ end }); assert.deepEqual(await look(p), [0, 2], `${open.name} ${end}`);
-    await drop(p, 'park.txt'); assert.equal(await paste(p, {}, 'park.png'), true, 'the browser does what it always does'); await p.wait(200); await count(p, 0); await p.close();
-  }
-  const p = await demo({ real: true, ...FILES }); assert.deepEqual(await look(p), [2, 2], 'the real page, too');
+  for (const open of [demo, signedIn]) for (const end of ['', '#files']) { const p = await open({ end }); assert.deepEqual(await look(p), [2, 2], `${open.name} ${end}`); await p.close(); }
+  const p = await demo({ real: true }); assert.deepEqual(await look(p), [2, 2], 'the real page, too');
   await p.tap('Hall', '.tabs'); await p.wait(300); await p.tap('Home', '.tabs'); await p.wait(300); assert.deepEqual(await look(p), [2, 2], 'also after you looked around');
 });
 test('your words go out with the names and links of your files', { skip }, async () => {
-  const p = await signedIn(FILES);
+  const p = await signedIn();
   await drop(p, 'picnic 🍱.txt', 'noodles.txt'); await count(p, 2);
   await p.tap('What do you need?'); await p.type('Which one is nicer?'); await send(p);
   await p.sees('Sent to the team'); await count(p, 0);
@@ -90,7 +87,7 @@ test('your words go out with the names and links of your files', { skip }, async
   assert.deepEqual(p.errors, []);
 });
 test('not saved? Then your words and your files both stay, and the next try makes no copy', { skip }, async () => {
-  const p = await signedIn(FILES);
+  const p = await signedIn();
   await drop(p, 'lake.txt'); await p.until(() => document.querySelector('.file.there')); await send(p); await p.sees('Sent to the team'); await p.until(() => !store.saving); // Now the folder is there.
   const before = (await sheet()).Out[2].length, stays = async (state) => { await p.until((k) => document.querySelector(`.file.${k}`) && !document.querySelector('.talk .send').disabled, state); assert.equal(await typed(p), 'Look at this'); await count(p, 1); assert.equal((await sheet()).Out[2].length, before); };
   await p.tap('What do you need?'); await p.type('Look at this');
@@ -101,7 +98,7 @@ test('not saved? Then your words and your files both stay, and the next try make
   assert.equal((await files()).length, 2); assert.equal((await sheet()).Out[2].length, before + 1);
 });
 test('you tap Send and go to another page while a file is on its way: it still goes out, one time, like words without a file', { skip }, async () => {
-  const p = await signedIn(FILES), before = (await sheet()).Out[2].length;
+  const p = await signedIn(), before = (await sheet()).Out[2].length;
   await tell('trouble', { kind: 'slow', ms: 500 }); await drop(p, 'big.txt'); await count(p, 1); await p.tap('What do you need?'); await p.type('Later');
   await send(p); await p.sees(WAITS); await p.tap('Hall', '.tabs');
   await p.sees('Sent to the team'); await tell('trouble', null); await p.wait(300);
@@ -109,7 +106,7 @@ test('you tap Send and go to another page while a file is on its way: it still g
   await p.tap('Home', '.tabs'); await p.wait(400); assert.equal(await typed(p), ''); await count(p, 0); assert.equal((await files()).length, 1); assert.deepEqual(p.errors, []);
 });
 test('you tap Send, and then you write something else while a file is on its way: it all waits in the box, and the note about it ends', { skip }, async () => {
-  const p = await signedIn(FILES), before = (await sheet()).Out[2].length;
+  const p = await signedIn(), before = (await sheet()).Out[2].length;
   await tell('trouble', { kind: 'slow', ms: 500 }); await drop(p, 'big.txt'); await count(p, 1); await p.tap('What do you need?'); await p.type('Later');
   await send(p); await p.sees(WAITS); await p.tap('Hall', '.tabs'); await p.wait(200); await p.tap('Home', '.tabs');
   await p.tap('What do you need?'); await p.type(' today'); await p.until(() => !document.querySelector('.talk .send').disabled); await tell('trouble', null); await p.wait(300);
@@ -119,7 +116,7 @@ test('you tap Send, and then you write something else while a file is on its way
 test('you stay on Home and change your words while a file is on its way: nothing goes out until you tap Send again', { skip }, async () => {
   const all = (p) => p.run(() => document.querySelector('.talk textarea').select());
   for (const [first, change, last] of [['', (p) => p.type('New words'), 'New words'], ['Later', (p) => p.type(' today'), 'Later today'], ['Later', async (p) => { await all(p); await p.type('Something else'); }, 'Something else'], ['Later', async (p) => { await all(p); await p.type('Later'); }, '']]) {
-    const p = await signedIn(FILES), before = (await sheet()).Out[2].length, saved = (await files()).length;
+    const p = await signedIn(), before = (await sheet()).Out[2].length, saved = (await files()).length;
     await tell('trouble', { kind: 'slow', ms: 500 }); await drop(p, 'big.txt'); await count(p, 1); await p.tap('What do you need?'); if (first) await p.type(first);
     await send(p); await p.sees(WAITS); await change(p);
     if (last) { // Not the same words as in the moment you tapped Send.
@@ -135,14 +132,14 @@ test('you stay on Home and change your words while a file is on its way: nothing
 /** Pastes like an app does it: a list of kinds with their words, and the names of files. */
 const paste = (p, words, ...names) => p.run((all, list) => { const t = new DataTransfer(); for (const [kind, w] of Object.entries(all)) t.setData(kind, w); for (const n of list) t.items.add(new File(['made up'], n, { type: 'image/png' })); return document.querySelector('.talk textarea').dispatchEvent(new ClipboardEvent('paste', { clipboardData: t, bubbles: true, cancelable: true })); }, words, names);
 test('words with a picture of them, like from Excel, are pasted as words. A copied picture comes in as a picture', { skip }, async () => {
-  const p = await demo(FILES), html = '<table><tr><td>Eggs</td></tr></table>';
+  const p = await demo(), html = '<table><tr><td>Eggs</td></tr></table>';
   assert.equal(await paste(p, { 'text/plain': 'Eggs', 'text/html': html }, 'image.png'), true, 'the browser pastes the words by itself'); await count(p, 0);
   assert.equal(await paste(p, { 'text/plain': 'Eggs' }), true); await count(p, 0);
   assert.equal(await paste(p, { 'text/html': '<img src="noodles.png">' }, 'noodles.png'), false); await count(p, 1);
   assert.equal(await paste(p, { 'text/plain': 'park.png' }, 'park.png'), false, 'some computers add the name of the file'); await count(p, 2);
 });
 test('picked files wait for you when you go to Hall and back, and they’re gone after signing out', { skip }, async () => {
-  const p = await signedIn(FILES);
+  const p = await signedIn();
   await drop(p, 'park.txt', 'lake.txt'); await count(p, 2);
   await p.tap('Hall', '.tabs'); await p.wait(400); await p.tap('Home', '.tabs'); await count(p, 2);
   await p.run(() => document.querySelector('.file .off').click()); await count(p, 1); assert.ok(await p.run(() => document.querySelector('.file').innerText.includes('lake.txt')));
@@ -151,13 +148,13 @@ test('picked files wait for you when you go to Hall and back, and they’re gone
   await p.tap('Open my Soba'); await p.tap('Taro'); await p.tap('My Soba'); await p.sees('3 things for you'); await count(p, 0);
 });
 test('two clicks on the same x take out one file, not two', { skip }, async () => {
-  const p = await demo(FILES);
+  const p = await demo();
   await drop(p, 'a.txt', 'b.txt', 'c.txt'); await count(p, 3);
   await p.run(() => { const x = document.querySelector('.file .off'); x.click(); x.click(); }); await p.wait(200);
   assert.deepEqual(await p.run(() => [...document.querySelectorAll('.filename')].map((e) => e.innerText)), ['b.txt', 'c.txt']);
 });
 test('back on Home while a file is still on its way: you see it waiting, and then it goes out', { skip }, async () => {
-  const p = await signedIn(FILES), before = (await sheet()).Out[2].length;
+  const p = await signedIn(), before = (await sheet()).Out[2].length;
   await tell('trouble', { kind: 'slow', ms: 500 }); await drop(p, 'big.txt'); await count(p, 1); await send(p); await p.wait(100);
   await p.tap('Hall', '.tabs'); await p.wait(300); await p.tap('Home', '.tabs'); await count(p, 1);
   assert.deepEqual(await p.run(() => [document.querySelector('.plus input').disabled, document.querySelector('.talk .send').disabled]), [true, true]);
@@ -166,7 +163,7 @@ test('back on Home while a file is still on its way: you see it waiting, and the
   const wishes = (await sheet()).Out[2]; assert.equal(wishes.length, before + 1); assert.match(wishes.at(-1), /^📎 big\.txt\nhttps:/);
 });
 test('a file without a size, or one that is too big, stays out', { skip }, async () => {
-  const p = await demo(FILES);
+  const p = await demo();
   for (const size of [undefined, NaN, 10 * 1024 * 1024 + 1]) {
     await p.run((n) => { const f = new File(['x'], 'odd.txt'); Object.defineProperty(f, 'size', { value: n === null ? NaN : n }); const e = new ClipboardEvent('paste', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'clipboardData', { value: { files: [f], types: ['Files'], getData: () => '' } }); document.querySelector('.talk textarea').dispatchEvent(e); }, size);
     await p.sees('odd.txt is too big'); await count(p, 0);

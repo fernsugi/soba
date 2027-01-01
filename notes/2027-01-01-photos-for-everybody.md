@@ -1,0 +1,2 @@
+- Photos and files are there for everybody now. Tap the +, paste, or drop. They go to your own Google Drive, in the folder “Soba files”. Only their names and links go in your sheet.
+- “Files” in More shows all of them in one place, also the ones from your AIs.
