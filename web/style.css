@@ -44,6 +44,12 @@ a { color: var(--word); }
 h1.words, .words h1 { font-weight: 400; }
 .title, .big, .button, .plain { text-wrap: pretty; }
 .words { line-height: 1.4; }
+/* In a list, a long line goes on under its words and not under the dot, with a little air before the next one. A quote has a soft green line next to it. */
+.point { --deep: 0em; --dot: 1em; --room: calc(var(--deep) + var(--dot)); display: block; padding-inline-start: var(--room); &.next { margin-top: .3em; }
+  &.box { --dot: 1.75em; } &.n1 { --dot: 1.35em; } &.n2 { --dot: 1.95em; } &.n3 { --dot: 2.55em; }
+  &.deep1 { --deep: 1em; } &.deep2 { --deep: 2em; } &.deep3 { --deep: 3em; } &.deep4 { --deep: 4em; }
+  > .sign { display: inline-block; min-width: var(--room); margin-inline-start: calc(-1 * var(--room)); white-space: pre; } }
+.quote { position: relative; display: block; padding-inline-start: 13px; &::before { content: ''; position: absolute; inset-block: .15em; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--word); opacity: .4; } }
 /* **Bold**, `code` and links from the helpers. */
 code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, currentColor 9%, transparent); font: .9em ui-monospace, 'SF Mono', Menlo, monospace; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .head { font-size: 1.15em; }

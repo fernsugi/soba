@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { sample } from '../js/demo.js';
-import { bare, marks } from '../js/marks.js';
+import { bare, marks, rows } from '../js/marks.js';
 import { has, Item, voices } from '../js/sheet.js';
 import { address, signedIn, skip, tell, texts } from './kitchen.mjs';
 
@@ -27,10 +27,30 @@ test('a link always leads to the web, never into the page', () => {
     }
   }
 });
+/** A row, short: the sign, the words, and “>” for a quote. The iPhone app has the same examples, in MarksTests.swift. */
+const short = (text) => rows(marks(text, { heads: true })).map((r) => (r.quote ? '>' : r.sign?.words ?? '') + r.marks.map((m) => m.words).join(''));
+test('a list gets its own rows, and a quote, too', () => {
+  assert.deepEqual(short('**Friday!**\n\n## 🍜 Food\n- **Noodles** for six\n- Drinks\n\n## Next\n1. Cook\n2. Eat'), ['Friday!\n\n🍜 Food', '• Noodles for six', '• Drinks', '\nNext', '1. Cook', '2. Eat']);
+  assert.deepEqual(short('Hi\n> one\n> **two**\n>\n> three\nBye'), ['Hi', '>one\ntwo\n\nthree', 'Bye']);
+  assert.deepEqual(short('- a\n  - b\n- [x] c\n- [ ] d\n✅ e'), ['• a', '\u2003• b', '✅ c', '⬜ d', '✅ e']);
+  for (const text of ['Hi!\n\nSee you at 5:30', '## 1. Big\nwords', '```\n1. code\n```', '•', '2027 is here', '5.5 is a number', '']) assert.equal(short(text).length, 1, `${text}: plain words stay in one piece`);
+});
+test('all words of a list start at the same place', () => {
+  const all = rows(marks(`${Array.from({ length: 10 }, (_, i) => `${i + 1}. step`).join('\n')}\n\n1. new`));
+  assert.deepEqual(all.map((r) => r.wide), [...Array(10).fill('10. '), undefined, '1. ']);
+  assert.deepEqual(all.map((r) => !!r.next), [false, ...Array(9).fill(true), false, false]);
+  assert.deepEqual(rows(marks('1. a\n   - b\n2. c')).map((r) => r.wide), ['1. ', '\u2003• ', '1. ']);
+});
+test('the rows keep every word', () => {
+  for (const text of ['Hi\n\n- a **b** c\n- d\n\n\nEnd', '1. a\n\n2. b', '\n- a\n', '**- x**\n`1. y`', '| a | b |\n|---|---|\n| 1 | 2 |\n- z', '```\na\nb\n```\n- x']) {
+    const all = marks(text, { heads: true });
+    assert.equal(rows(all).map((r) => (r.sign?.words ?? '') + r.marks.map((m) => m.words).join('')).join('\n'), all.map((m) => m.words).join(''), text);
+  }
+});
 test('a very long text is quick, also when somebody makes it hard on purpose', () => {
   const N = 50000, sp = ' '.repeat(N), hard = ['[', '[a](', '![a](b "', '**a ', '*a **b _c ~~d ', '`a ``', '(´', '> ', '- ', '#', '# ', '\\', '|', '***a*b**', '[a](https://a.b) ', '**a\n', '```\na\n', '- a\n  ', '|a|b|\n|-|-|\n'].map((x) => x.repeat(N / x.length));
   hard.push(`https://a${'.'.repeat(N)}b`, `-${sp}`, `- [ ]${sp}`, `# a${sp}b`, `>${sp}>x`, `|${sp}a${sp}|b|\n|-|-|`, `1.${sp}`, `**https://a${'*.'.repeat(N / 2)}b`, `[a](${'b'.repeat(N)}…`, Array.from({ length: 300 }, (_, i) => '`'.repeat(i + 1)).join(' '));
-  for (const text of hard) for (const how of [{}, { cut: true }, { exact: true }]) { const from = performance.now(); marks(text, how); assert.ok(performance.now() - from < 1500, JSON.stringify(text.slice(0, 20))); }
+  for (const text of hard) for (const how of [{}, { cut: true }, { exact: true }]) { const from = performance.now(); rows(marks(text, how)); assert.ok(performance.now() - from < 1500, JSON.stringify(text.slice(0, 20))); }
 });
 test('stars never hide a name, a ⏳ or an app to open', () => {
   for (const sign of ['— Mochi', '— **Mochi**', '**— Mochi**', '*— Mochi*', '_— Mochi 🍜_']) assert.deepEqual(voices(`Hi!\n${sign}`, ['Mochi']), [{ name: 'Mochi', text: 'Hi!' }], sign);
@@ -71,6 +91,33 @@ test('Markdown on Home and on its page: bold, lists and links, and no signs', { 
   assert.equal(await p.run(() => document.querySelectorAll('.app :is(b, img, iframe, script)').length), 0, 'words never become a part of the page');
   assert.deepEqual([p.errors, p.asked.filter((u) => !u.startsWith(address))], [[], []], 'nothing comes from other places');
   await p.close();
+});
+test('a long line in a list goes on under its words, and a quote has its line all the way down', { skip }, async () => {
+  const long = 'and it goes on and on '.repeat(6), list = Array.from({ length: 10 }, (_, i) => `${i + 1}. Step ${long}`).join('\n');
+  const page = `**Hi!**\n\n- One ${long}\n  - In it ${long}\n- Two\n\n${list}\n\n> Said ${long}\n> and more\n\n- [ ] Box ${long}\n\n- שלום ${'לכולם '.repeat(20)}\n\nThe end`;
+  const p = await withWords([['Book', 2, 2, 'The long page'], ['Book', 2, 3, page], ['Book', 3, 2, 'The plain page'], ['Book', 3, 3, 'Only words.\n\nNo list.']]);
+  await p.tap('More', '.tabs'); await p.tap('Book'); await p.tap('The long page'); await p.sees('The end');
+  const seen = await p.run(() => {
+    /** Each line of words, without the sign: where it starts and ends. */
+    const words = (e) => {
+      const r = document.createRange(), lines = {}; r.selectNodeContents(e); if (e.firstElementChild?.className === 'sign') r.setStartAfter(e.firstElementChild);
+      for (const { top, left, right } of r.getClientRects()) { const l = lines[Math.round(top)] ??= { left, right }; l.left = Math.min(l.left, left); l.right = Math.max(l.right, right); }
+      return Object.values(lines);
+    };
+    const same = (e, side) => { const all = words(e).map((x) => Math.round(x[side])); return [all.length > 1, Math.max(...all) - Math.min(...all) < 2]; };
+    const all = [...document.querySelectorAll('.read .point')], start = (e) => Math.round(words(e)[0].left), whole = document.querySelector('.read .words'), quote = document.querySelector('.read .quote');
+    getSelection().selectAllChildren(whole);
+    return {
+      long: all.filter((e) => words(e).length > 1).map((e) => same(e, e.matches(':dir(rtl)') ? 'right' : 'left')), steps: new Set(all.slice(3, 13).map(start)).size, deep: start(all[1]) > start(all[0]), back: start(all[2]) === start(all[0]),
+      signs: all.every((e) => { const s = e.firstElementChild.getBoundingClientRect(), w = words(e)[0]; return e.matches(':dir(rtl)') ? s.left >= w.right - 1 : s.right <= w.left + 1; }),
+      quote: [...same(quote, 'left'), getComputedStyle(quote, '::before').width, parseFloat(getComputedStyle(quote, '::before').height) > quote.offsetHeight * 0.8], copied: String(getSelection()), fits: whole.scrollWidth <= whole.clientWidth,
+    };
+  });
+  assert.deepEqual({ ...seen, copied: '' }, { long: Array(14).fill([true, true]), steps: 1, deep: true, back: true, signs: true, quote: [true, true, '3px', true], copied: '', fits: true });
+  assert.equal(seen.copied.replace(/ +$/gm, ''), marks(page).map((m) => m.words).join('').replaceAll('▎ ', '').replace(/ +$/gm, ''), 'copied words are the same words');
+  await p.tap('Back'); await p.tap('The plain page'); await p.sees('No list.');
+  assert.equal(await p.run(() => document.querySelector('.read .words').childElementCount), 0, 'plain words stay as they are');
+  assert.deepEqual(p.errors, []); await p.close();
 });
 test('a message you send keeps every sign: you see what the other person gets', { skip }, async () => {
   const letter = 'Hi **you**, look: [here](https://bad.example/x)\n- one', p = await withWords([['Draft', 5, 3, letter], ['Draft', 4, 3, 'Ann *B*'], ['Draft', 6, 3, 'You **asked** for it.']]);
