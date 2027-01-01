@@ -229,14 +229,15 @@ export function start(store, root) {
       if (!ready()) return;
       heard();
       const { key } = now;
-      let words = box.value, away = false;
+      const words = box.value; let away = false;
       if (more?.some) { // The files first. Is one not saved? Then your words wait here, too.
         const saved = await more.save((files) => store.saveFiles(files));
         if (!saved || now.key !== key) return;
-        // You went to another page? You tapped Send, so it still goes out, like words without a file. Only if you wrote something else meanwhile, it all waits in the box for you.
+        // You tapped Send for exactly these words, so they go out, also when you're on another page by now. You wrote something else meanwhile? Then it all waits in the box until you tap Send again.
         away = !box.isConnected;
-        if (away ? (store.word(key) ?? '') !== words : !ready()) return;
-        if (!away) { heard(); words = box.value; }
+        if (!away) heard();
+        if ((away ? store.word(key) ?? '' : box.value) !== words) { store.say(say('You changed your words. Tap the send button once more.'), 5); return; }
+        if (!away && !ready()) return;
       }
       // Two tabs may show the same words. Each new request gets its own free column, so only one tab may take them, also when both send in the same second.
       // A reply has its own box, and that one is checked right before saving anyway.

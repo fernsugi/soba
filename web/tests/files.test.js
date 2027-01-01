@@ -89,6 +89,21 @@ test('you write something else while a file is saved: then it all waits in the b
   assert.equal(await typed(p), 'Later today'); await count(p, 1); assert.equal((await sheet()).Out[2].length, before); assert.equal(await p.run(() => document.body.innerText.includes('Saving slow.txt')), false);
   await send(p); await p.sees('Sent to the team'); assert.match((await sheet()).Out[2].at(-1), /^Later today\n📎 slow\.txt\n/); assert.equal((await files()).length, 1);
 });
+test('you stay on Home and change your words while a file is saved: nothing goes out until you tap Send again', { skip }, async () => {
+  const all = (p) => p.run(() => document.querySelector('.talk textarea').select());
+  for (const [first, change, last] of [['', (p) => p.type('New words'), 'New words'], ['Later', (p) => p.type(' today'), 'Later today'], ['Later', async (p) => { await all(p); await p.type('Something else'); }, 'Something else'], ['Later', async (p) => { await all(p); await p.type('Later'); }, '']]) {
+    const p = await signedIn(FILES), before = (await sheet()).Out[2].length, saved = (await files()).length;
+    await drop(p, 'slow.txt'); await count(p, 1); await p.tap('What do you need?'); if (first) await p.type(first);
+    await tell('trouble', { kind: 'slow', ms: 500 }); await send(p); await p.sees('Saving slow.txt'); await change(p);
+    if (last) { // Not the same words as in the moment you tapped Send.
+      await p.sees('You changed your words. Tap the send button once more.'); await tell('trouble', null); await p.wait(300);
+      assert.equal(await typed(p), last); await count(p, 1); assert.equal((await sheet()).Out[2].length, before, last); await send(p);
+    }
+    await p.sees('Sent to the team'); await count(p, 0); await tell('trouble', null);
+    const wishes = (await sheet()).Out[2]; assert.equal(wishes.length, before + 1); assert.equal(wishes.at(-1).split('\n')[0], last || first); assert.equal((await files()).length, saved + 1, 'saved one time');
+    assert.equal(await typed(p), ''); assert.deepEqual(p.errors, []); await p.close();
+  }
+});
 
 /** Pastes like an app does it: a list of kinds with their words, and the names of files. */
 const paste = (p, words, ...names) => p.run((all, list) => { const t = new DataTransfer(); for (const [kind, w] of Object.entries(all)) t.setData(kind, w); for (const n of list) t.items.add(new File(['made up'], n, { type: 'image/png' })); return document.querySelector('.talk textarea').dispatchEvent(new ClipboardEvent('paste', { clipboardData: t, bubbles: true, cancelable: true })); }, words, names);
