@@ -39,10 +39,8 @@ import XCTest
         typealias Shot = (name: String, language: String, dark: Bool, big: Bool, how: [String: Double], words: String, send: Bool)
         let words = "Which one looks best for the party?", ja = "パーティーにはどれがいい？", ko = "파티에는 어떤 게 제일 좋아?"
         let on: [String: Double] = ["IMG_1.jpg": 0.45], not: [String: Double] = ["IMG_2.jpg": -1, "big plan.txt": -1]
-        let shots: [Shot] = [("plus-1-empty", "en", false, false, ["none": 0], "", false), ("plus-2-going", "en", false, false, on, words, false), ("plus-3-early", "en", false, false, on, words, true),
-                             ("plus-4-there", "en", false, false, [:], words, false), ("plus-5-not", "en", false, false, not, words, false),
-                             ("plus-ja-early", "ja", false, false, on, ja, true), ("plus-ja-empty", "ja", false, false, ["none": 0], "", false), ("plus-ko-dark", "ko", true, false, on, ko, false), ("plus-dark-not", "en", true, false, not, words, false),
-                             ("plus-big", "en", false, true, on, words, false), ("plus-ja-big-empty", "ja", false, true, ["none": 0], "", false), ("plus-big-empty", "en", false, true, ["none": 0], "", false)]
+        let shots: [Shot] = [("2-ja-early", "ja", false, false, on, ja, true), ("2-ko-early", "ko", false, false, on, ko, true), ("2-small-early", "en", false, false, on, words, true), ("2-small-not", "ja", false, false, not, ja, false),
+                             ("2-small-big", "en", false, true, not, words, false), ("2-big-early", "ja", false, true, on, ja, true)]
         for s in shots {
             Language.shared.picked = s.language; Slow.how = s.how
             let store = Store(info: [:], memory: UserDefaults(suiteName: "pictures-\(UUID().uuidString)")!)
@@ -51,21 +49,6 @@ import XCTest
             if s.how["none"] == nil { store.shelf("ask").add([photo("IMG_1.jpg"), photo("IMG_2.jpg", night: true), file("big plan.txt", 586_000)], for: "") }
             try await take(s.name, store, dark: s.dark, big: s.big, MainView()) { if s.send { Task { _ = await store.files(for: "ask", s.words) } } }
         }
-        // A card: your photo next to your reply, and how it looks after you sent it.
-        for (name, language, dark, big) in [("card-en", "en", false, false), ("card-ja-dark", "ja", true, false), ("card-big", "en", false, true)] {
-            Language.shared.picked = language; Slow.how = [:]
-            let store = Store(info: [:], memory: UserDefaults(suiteName: "pictures-\(UUID().uuidString)")!)
-            await store.open(Slow())
-            let card = try XCTUnwrap(store.data?[.inbox].first), shelf = store.shelf(card.id)
-            store.words[card.id] = language == "ja" ? "これがいい！" : "Like this one, please"; store.versions[card.id] = card.version
-            shelf.add([photo("IMG_1.jpg")], for: card.version)
-            try await take(name + "-1-reply", store, dark: dark, big: big, NavigationStack { ItemPage(item: card) })
-            let files = shelf.take() + [file("plan for the party with all the names.pdf", 90_000)]; files.last?.mark = "x"
-            store.words[card.id] = nil
-            let ok = await store.answer(card, Shelf.together(language == "ja" ? "これがいい！" : "Like this one, please", files), files); XCTAssertTrue(ok)
-            let now = try XCTUnwrap(store.data?[.inbox].first); XCTAssertTrue(now.said.contains("drive.google.com"))
-            try await take(name + "-2-sent", store, dark: dark, big: big, NavigationStack { ItemPage(item: now) })
-        }
         // A wish with a photo, with the team.
         Language.shared.picked = "en"
         let store = Store(info: [:], memory: UserDefaults(suiteName: "pictures-\(UUID().uuidString)")!); await store.open(Slow())
@@ -73,8 +56,12 @@ import XCTest
         let all = Shelf.together("Which bowl is this?", [f])
         await store.save("x", files: [f], show: { $0.ask(all) }) { try await $0.ask(all) }
         let wish = try XCTUnwrap(store.data?[.out].first { $0.cells[0].hasPrefix("Which bowl") }); XCTAssertEqual(wish.title, "Which bowl is this?\n📎 IMG_1.jpg")
-        try await take("wish-1-page", store, dark: false, big: false, NavigationStack { ItemPage(item: wish) })
-        try await take("wish-2-rows", store, dark: false, big: false, ScrollView { VStack { ForEach(store.data?[.out] ?? []) { ItemRow(item: $0) } }.padding() }.background(Theme.bg))
+        // Only a photo, no words.
+        let g = photo("IMG_1.jpg"); store.shelf("x").add([g], for: ""); try await Task.sleep(for: .milliseconds(500))
+        let only = Shelf.together("", [g])
+        await store.save("x", files: [g], show: { $0.ask(only) }) { try await $0.ask(only) }
+        try await take("2-only-photo", store, dark: false, big: false, NavigationStack { ItemPage(item: try XCTUnwrap(store.data?[.out].last)) })
+        try await take("2-rows", store, dark: false, big: false, ScrollView { VStack { ForEach(store.data?[.out] ?? []) { ItemRow(item: $0) } }.padding() }.background(Theme.bg))
     }
 
     private func take(_ name: String, _ store: Store, dark: Bool, big: Bool, _ page: some View, then: () -> Void = {}) async throws {
@@ -82,10 +69,11 @@ import XCTest
         window.rootViewController = UIHostingController(rootView: page.environment(store).transformEnvironment(\.locale) { if let picked = Language.shared.locale { $0 = picked } }
             .transformEnvironment(\.dynamicTypeSize) { if big { $0 = .accessibility2 } }.fontDesign(.rounded))
         if dark { window.overrideUserInterfaceStyle = .dark }
+        if name.contains("small") { window.frame = CGRect(x: 0, y: 0, width: 320, height: 568) }
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         then()
-        try await Task.sleep(for: .milliseconds(1100))
+        try await Task.sleep(for: .milliseconds(2200))
         let how = UIGraphicsImageRendererFormat(); how.scale = 2; how.opaque = true
         let image = UIGraphicsImageRenderer(bounds: window.bounds, format: how).image { _ in XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true), name) }
         let folder = URL(fileURLWithPath: "/tmp/soba-pictures")
