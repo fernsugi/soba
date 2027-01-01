@@ -53,6 +53,8 @@ test('days and dates in Korean and Japanese', async () => {
   for (const [code, ...right] of [['ko', '3일', '21:10', '12월 6일 21:10', '2025년 12월 26일'], ['ja', '3日', '21:10', '12月6日 21:10', '2025年12月26日']]) {
     await speak([code], [code], async () => LISTS[code]);
     assert.deepEqual([days(3), ...['2026-12-27 21:10 JST', '2026-12-06 21:10 JST', '2025-12-26'].map((t) => when(t, '2026-12-27'))], right);
+    const zone = process.env.TZ;
+    try { for (const tz of ['America/Los_Angeles', 'Asia/Tokyo', 'Pacific/Kiritimati', 'Pacific/Pago_Pago']) { process.env.TZ = tz; assert.deepEqual([when('2026-12-06 21:10 JST', '2026-12-27'), when('2025-12-26', '2026-12-27')], right.slice(2), `${code}: you travel to ${tz}, and the page stays open`); } } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
   }
   await speak([], []);
 });
