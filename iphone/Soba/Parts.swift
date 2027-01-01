@@ -393,8 +393,8 @@ private struct StatusLine: View {
         let off = store.data != nil && !store.problem.isEmpty
         HStack(spacing: 6) {
             Circle().fill(off || store.saving ? Theme.gold : Theme.word).frame(width: 7, height: 7).accessibilityHidden(true)
-            Text(store.isDemo ? "Made-up data" : store.data == nil ? "Opening the sheet" : store.saving ? "Saving…" : off ? "Offline, from \(time)" : "Up to date, \(time)")
-                .lineLimit(1)
+            Text(store.isDemo ? "Made-up helpers and data" : store.data == nil ? "Opening the sheet" : store.saving ? "Saving…" : off ? "Offline, from \(time)" : "Up to date, \(time)")
+                .lineLimit(1).minimumScaleFactor(0.45)
         }
         .font(.footnote).foregroundStyle(Theme.soft)
     }
