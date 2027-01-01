@@ -17,7 +17,7 @@ export const STATUSES = ['To do', 'In progress', 'Waiting', 'Stuck', 'Done'];
 const SHOWN = { High: () => say('High'), Medium: () => say('Medium'), Low: () => say('Low'), 'To do': () => say('To do'), 'In progress': () => say('In progress'), Waiting: () => say('Waiting'), Stuck: () => say('Stuck'), Done: () => say('Done') };
 export const shown = (word) => (Object.hasOwn(SHOWN, word) ? SHOWN[word]() : word);
 /** What “Make my Book” writes in Out for you. Your AIs know these words, so they stay in English. The end may change one day, so only the start counts. */
-export const BOOK_WISH = 'Please make my Book 📖 Write the good parts of Hall and Bin in it.';
+export const BOOK_WISH = 'Please make my Book 📖 Write the good parts of Hall and Bin in it. Make it easy to read, with Markdown: one bold line first, then small headlines and short lists.';
 const BOOK_START = 'Please make my Book 📖';
 /** Hall and Bin get longer every day. With more than FULL rows Soba offers to make your Book. Your AIs move the old rows then. Soba itself never moves or deletes a row. */
 export const FULL = 1000;

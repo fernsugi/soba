@@ -47,7 +47,7 @@ const RULES = [task(3, 'C$5="Done"', '#eff3f6', '#576c7e', false), task(6, 'C$5<
 const LISTS = [
   { name: 'Bin', tab: '#59687e', fill: '#42546c', rows: 1000, columns: [['🕒  When', 210], ['📦  What', 810]], hello: ['Day 1 🌱', 'Welcome to your Bin! 🧹 Finished things rest here, with all their words.'] },
   { name: 'Book', tab: '#446bb2', fill: '#33518c', rows: 300, columns: [['🔖  Chapter', 190], ['📄  Page', 270], ['📖  In short', 600], ['🕒  From', 210]],
-    hello: ['🌱 Hello', 'Your Book', 'Your AIs write the good parts of Hall and Bin here, in plain words. Want some now? Write “Please make my Book” in Out.', 'Soba'] },
+    hello: ['🌱 Hello', 'Your Book', '**Your AIs write the good parts of Hall and Bin here, in plain words.**\n\n## 🍜 Want some now?\n- Write “Please make my Book” in Out.', 'Soba'] },
   { name: 'Custom', tab: '#bc4477', fill: '#993360', rows: 300, columns: [['🕒  When', 210], ['🎨  Wish', 640]] },
   { name: 'Freezer', tab: '#8cbfd8', fill: '#3f6b84', rows: 300, columns: [['🕒  When', 210], ['📦  What', 700], ['🧊  Frozen', 210], ['📍  Old place', 210], ['👋  From', 165], ['💌  To', 165]], hidden: true },
 ];

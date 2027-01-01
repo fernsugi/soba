@@ -487,7 +487,7 @@ struct Soba {
     static func choices(_ list: [String], _ now: String) -> [String] { list.contains(now) ? list : list + [now] }
     static let firstCol = 3
     /// What “Make my Book” writes in Out for you. Nobody clears Bin for it.
-    static let bookWish = "Please make my Book 📖 Write the good parts of Hall and Bin in it."
+    static let bookWish = "Please make my Book 📖 Write the good parts of Hall and Bin in it. Make it easy to read, with Markdown: one bold line first, then small headlines and short lists."
     /// Older versions of the app asked with other words after this.
     static let bookStart = "Please make my Book 📖"
     let backend: Backend
