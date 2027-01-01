@@ -77,6 +77,8 @@ export class Store {
   #visit = 0;
   /** The files you just sent, until they're in your Drive. So you see your photo right away. */
   #fresh = new Map();
+  /** What you sent, but its files still go up. So it isn't in `#changes` yet. */
+  #queued = [];
   #changes = [];
   /** The change you can still undo. */
   #undoable = null;
@@ -458,6 +460,7 @@ export class Store {
   /** The tap you could still undo never goes to the sheet, and you get a note. */
   #stop() {
     clearTimeout(this.#waiting);
+    for (const c of this.#queued.splice(0)) this.#lose(c);
     const c = this.#undoable;
     if (!c) return;
     this.#undoable = null; this.toast = null; c.stopped = true; this.#drop(c); this.#lose(c);
@@ -525,7 +528,13 @@ export class Store {
   /** Something is in line to be saved, besides the one you can still undo. */
   get #busy() { return this.#changes.some((c) => c.visit === this.#visit && c !== this.#undoable); }
   /** Something isn't in the sheet yet, so the page shouldn't close now. */
-  get unsaved() { return this.#changes.some((c) => !c.demo); }
+  get unsaved() { return this.#queued.length > 0 || this.#changes.some((c) => !c.demo); }
+  /** You tapped Send, and your files still go up. Does the page close before that? Then this note says so next time, and a computer asks first. It's over when you call what you get. `failed`: it didn't go out. You're in another app and can't see that? Then the note stays. */
+  hold(note) {
+    const c = { id: newID(), demo: this.isDemo, who: this.#me, sheet: this.sheetID, note };
+    if (!c.demo) { this.#queued.push(c); this.#remember(); }
+    return (failed) => { const i = this.#queued.indexOf(c); if (i < 0) return; this.#queued.splice(i, 1); if (failed && this.#away) this.#lose(c); this.#remember(); };
+  }
   /** Leaving the page ends the Undo time and saves right away, so a tap never gets lost. A tab that only goes behind another one on a computer isn't `closing`: you can come back and still undo. */
   async wentAway({ closing = true } = {}) { this.#away = true; if (closing) this.#commit(); await this.#line; }
   async cameBack() { this.#away = false; await this.elsewhere(); if (this.phase === 'open') await this.quietRefresh(); }
@@ -536,7 +545,7 @@ export class Store {
   #remember() {
     if (this.#over || this.leaving) return; // Signed out means gone.
     this.sync();
-    const mine = [...this.#lostOnes, ...this.#changes.filter((c) => !c.demo)].map(({ id, who, sheet, note }) => ({ id, who, sheet, note })), now = new Set(mine.map((x) => x.id));
+    const mine = [...this.#lostOnes, ...this.#queued, ...this.#changes.filter((c) => !c.demo)].map(({ id, who, sheet, note }) => ({ id, who, sheet, note })), now = new Set(mine.map((x) => x.id));
     const others = this.#stored(UNSENT, []).filter((x) => !this.#notes.has(x.id) && !now.has(x.id)); // From another tab.
     const list = [...others, ...mine];
     if (this.#store(UNSENT, list.length ? JSON.stringify(list) : '')) this.#notes = now;

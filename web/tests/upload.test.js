@@ -105,6 +105,14 @@ test('you tap Send and switch to another app, and the net goes away: a note has 
   await fine(); await p.run(() => store.cameBack()); await p.tap('OK', 'dialog'); await state(p, 'there'); assert.equal(await typed(p), ''); assert.deepEqual(await drive(), []);
   await send(p); await p.sees('Sent to the team'); assert.match((await sheet()).Out[2].at(-1), link('big park')); assert.deepEqual(await drive(), ['big park.txt']);
 });
+test('you tap Send, and the page closes while your photo still goes up: next time a note has its name, and your words are in the box', { skip }, async () => {
+  const p = await signedIn(FILES), asks = () => p.run(() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; }), kept = () => p.run(() => localStorage.getItem('soba.unsent'));
+  await p.tap('What do you need?'); await p.type('Which one?'); await drop(p, 'lake.txt'); await state(p, 'there'); assert.equal(await asks(), false, 'you didn’t tap Send yet');
+  await slow(400); await drop(p, 'big park.txt'); await send(p); await p.sees(WAITS); assert.ok((await kept()).includes('big park.txt')); await p.sees('Sent to the team'); await fine(); await p.until(() => !store.saving); assert.deepEqual([await kept(), await asks()], [null, false], 'it went out, so there’s no note');
+  await slow(900); await p.type('And this?'); await drop(p, 'big cup.txt'); await send(p); await p.sees(WAITS); assert.equal(await asks(), true, 'a computer asks before the page closes'); const back = async () => { await p.run(() => location.reload()); await p.wait(400); await fine(); await p.tap('Open my Soba'); await p.tap('Miso'); };
+  await back(); await p.sees('📎 big cup.txt', 'dialog'); await p.tap('OK', 'dialog'); await p.gone('big cup.txt'); assert.equal(await typed(p), 'And this?'); await count(p, 0); assert.equal(await kept(), null);
+  await slow(900); await drop(p, 'map.txt'); await send(p); await p.sees(WAITS); await back(); await p.sees('📎 map.txt', 'dialog'); assert.deepEqual(await drive(), ['big park.txt', 'lake.txt'], 'a small one is stopped earlier, and it leaves its note, too'); assert.deepEqual(p.errors, []);
+});
 test('your file got there, but your words didn’t? You take the file out of the box, and Soba says that it’s still in your Drive', { skip }, async () => {
   const p = await signedIn(FILES), say = '“Soba files” in your Drive.', on = (name) => p.run((n) => { const save = store.ask; store.ask = async (words, more) => { for (const f of more.files) if (f.name === n) f.saved = true; store.ask = save; return false; }; }, name);
   await drop(p, 'bowl.txt', 'cup.txt'); await state(p, 'there', 2); await on('bowl.txt'); await send(p); await state(p, 'there', 2);

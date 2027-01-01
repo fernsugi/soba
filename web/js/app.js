@@ -251,25 +251,28 @@ export function start(store, root) {
       if (!ready()) return;
       heard();
       const { key } = now;
-      const words = box.value; let away = false;
+      const words = box.value; let away = false, over = () => {};
       if (more?.some) { // The files first. Is one not there yet? Then your words wait here with it.
-        const shelf = shelves.get(key), all = more.files.length, note = more.there ? null : store.say(say('Uploading… Then it goes out by itself.'), 600), there = await more.ready();
+        const shelf = shelves.get(key), all = more.files.length, note = more.there ? null : store.say(say('Uploading… Then it goes out by itself.'), 600);
+        if (note) over = store.hold(together('', more.files, false)); // The page may close before they're up.
+        const there = await more.ready(), out = more.files.length < all;
         store.hush(note);
-        if (now.key !== key || shelves.get(key) !== shelf) return; // The card went away, or you signed out? Then it came back as a note, or it's forgotten.
-        if (!there) { if (more.files.length < all && ready()) store.say(CHANGED(), 5); return; }
+        if (now.key !== key || shelves.get(key) !== shelf) return over(); // The card went away, or you signed out? Then it came back as a note, or it's forgotten.
+        if (!there) { if (out && ready()) store.say(CHANGED(), 5); return over(!out); }
         // You tapped Send for exactly these words, so they go out, also when you're on another page by now. You wrote something else meanwhile? Then it all waits in the box until you tap Send again.
         away = !box.isConnected;
         if (!away) heard();
-        if ((away ? store.word(key) || (now.start ?? '') : box.value) !== words) { store.say(CHANGED(), 5); return; }
-        if (!away && !ready()) return;
+        if ((away ? store.word(key) || (now.start ?? '') : box.value) !== words) { store.say(CHANGED(), 5); return over(); }
+        if (!away && !ready()) return over();
       }
       // Two tabs may show the same words. Each new request gets its own free column, so only one tab may take them, also when both send in the same second.
       // A reply has its own box, and that one is checked right before saving anyway.
       const take = () => {
         if ((away || box.isConnected) && now.key === key && box.value === words && ready()) submit(away);
       };
-      if (key === 'ask' && !store.isDemo && navigator.locks) navigator.locks.request('soba.words', take);
+      if (key === 'ask' && !store.isDemo && navigator.locks) await navigator.locks.request('soba.words', take);
       else take();
+      over(); // Only now: a page that closes stops the upload first, and then it still lives for a blink.
     };
     const submit = async (away) => {
       const { key, send, start = '', editing } = now, typed = box.value, look = seen(), files = more?.files ?? [], mine = shelves;
