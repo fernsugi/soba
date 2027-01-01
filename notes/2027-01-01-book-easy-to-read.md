@@ -1,0 +1,2 @@
+- Your Book is easier to read: every new page starts with one bold line, then come small headlines, short lists and a lot of air. “Make my Book” asks your AIs for it, and the house rules show them how, with a little page to copy from. You can see it in “Just look around”, too: open More, then Book.
+- House rules: a decision in your Book gets its date, like “(You, Dec 27)”. And is a page too long? Then it may become two.

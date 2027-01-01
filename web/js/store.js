@@ -1,4 +1,5 @@
 // Everything the page knows and does. It shows each change at once, and saves in order behind the scenes.
+import { fileLines, fileNote } from './filelist.js';
 import { BOOK_WISH, filled, number, shown, Soba, SobaError, stamp } from './sheet.js';
 import { say } from './words.js';
 
@@ -19,6 +20,8 @@ const lost = (text) => say('This may not be saved:\n\n“{words}”\n\nPlease ch
 const tapStopped = () => say('You signed out, so your last tap stopped. Its card is back on Home next time.');
 const notSure = () => say('You signed out before everything was saved. Next time, please look if it’s all there.');
 const kept = (typed) => (typed.length ? `\n\n${say('The words you typed are still here.')}` : '');
+/** The words for a note, with the truth about each file. It's all still `going` out? Then the page may close at any moment, and nobody knows what got there. */
+const noteOf = ({ note, files = [] }, going = false) => files.reduce((words, f) => words.replace(fileLines(f), () => fileNote({ ...f, maybe: going || f.maybe })), note);
 const newID = () => Math.random().toString(36).slice(2);
 /** A short code for the words of a card. Nobody can read the words in it. */
 const code = (item) => {
@@ -75,6 +78,10 @@ export class Store {
   #times = {};
   /** Goes up with every sheet you open or close, so an old save never touches a new visit. */
   #visit = 0;
+  /** The files you just sent, until they're in your Drive. So you see your photo right away. */
+  #fresh = new Map();
+  /** What you sent, but its files still go up. So it isn't in `#changes` yet. */
+  #queued = [];
   #changes = [];
   /** The change you can still undo. */
   #undoable = null;
@@ -189,10 +196,12 @@ export class Store {
     this.setWord(key, '');
     return true;
   }
+  /** Every box that you can type in right now, on all cards. */
+  get boxes() { return new Set([this.#real, this.data].filter(Boolean).flatMap((s) => Object.values(s.items).flat()).flatMap((i) => i.boxes)); }
   /** Half-typed words whose item changed or went away, with no page open to take them along. They come back as a note. */
   #strays() {
     if (this.isDemo || !this.#real) return;
-    const here = new Set([this.#real, this.data].flatMap((s) => Object.values(s.items).flat()).flatMap((i) => i.boxes));
+    const here = this.boxes;
     for (const [key, words] of Object.entries(this.#box)) if (/^(?:edit-\w+-)?(?:In|Out|Draft)-\d/.test(key) && !here.has(key)) { this.setWord(key, ''); this.keep(words); }
   }
   /** Words you typed but didn't send, for this sheet and for others. An old reply you only opened doesn't count. */
@@ -311,7 +320,7 @@ export class Store {
   /** Nothing of the sheet is on the screen any more, and what still waits is never sent. You get a note instead. */
   #hide() { this.#stop(); this.#visit += 1; this.#blank(); }
   #blank() {
-    this.#turn += 1; this.#refused = []; this.#real = null; this.#held = null; this.#typing = false;
+    this.#turn += 1; this.#refused = []; this.#fresh.clear(); this.#real = null; this.#held = null; this.#typing = false;
     Object.assign(this, { data: null, saving: false, toast: null, paused: false });
   }
 
@@ -419,9 +428,12 @@ export class Store {
   // MARK: saving
 
   /** Shows the change at once and saves it. True when the sheet has it, false when your words should go back in their box, and null when a note has them. */
-  async save(text, { done, typed = false, show = () => {} }, work) {
-    const c = this.#make({ text, note: text, done, typed, show, work });
+  /** `files` go first. So a link in your sheet always leads to a file that's there. */
+  async save(text, { done, typed = false, show = () => {}, files = [] }, work) {
+    const first = async (soba) => { const no = (await Promise.allSettled(files.map((f) => soba.backend.saveFile(f)))).find((x) => x.reason); if (no) throw no.reason; return work(soba); };
+    const c = this.#make({ text, note: text, done, typed, show, files, work: files.length ? first : work });
     if (!c) return false;
+    for (const f of files) if (f.mark) this.#fresh.set(f.mark, f);
     this.#commit();
     this.#changes.push(c); this.#remember(); this.#show();
     return this.#enqueue(c);
@@ -451,6 +463,7 @@ export class Store {
   /** The tap you could still undo never goes to the sheet, and you get a note. */
   #stop() {
     clearTimeout(this.#waiting);
+    for (const c of this.#queued.splice(0)) this.#lose(c);
     const c = this.#undoable;
     if (!c) return;
     this.#undoable = null; this.toast = null; c.stopped = true; this.#drop(c); this.#lose(c);
@@ -483,6 +496,7 @@ export class Store {
       });
     } catch (e) { trouble = e; }
     this.#drop(c);
+    for (const f of c.files ?? []) this.#fresh.delete(f.mark);
     if (!trouble && this.#over) { // Another tab signed out while this was on its way. The sheet has it now, so its note goes, too.
       const rest = this.#stored(UNSENT, []).filter((x) => x.id !== c.id);
       this.#store(UNSENT, rest.length ? JSON.stringify(rest) : ''); this.#lostOnes = this.#lostOnes.filter((x) => x.id !== c.id);
@@ -517,7 +531,13 @@ export class Store {
   /** Something is in line to be saved, besides the one you can still undo. */
   get #busy() { return this.#changes.some((c) => c.visit === this.#visit && c !== this.#undoable); }
   /** Something isn't in the sheet yet, so the page shouldn't close now. */
-  get unsaved() { return this.#changes.some((c) => !c.demo); }
+  get unsaved() { return this.#queued.length > 0 || this.#changes.some((c) => !c.demo); }
+  /** You tapped Send, and your files still go up. Does the page close before that? Then this note says so next time, and a computer asks first. It's over when you call what you get. `failed`: it didn't go out. You're in another app and can't see that? Then the note stays. */
+  hold(note) {
+    const c = { id: newID(), demo: this.isDemo, who: this.#me, sheet: this.sheetID, note };
+    if (!c.demo) { this.#queued.push(c); this.#remember(); }
+    return (failed) => { const i = this.#queued.indexOf(c); if (i < 0) return; this.#queued.splice(i, 1); if (failed && this.#away) this.#lose(c); this.#remember(); };
+  }
   /** Leaving the page ends the Undo time and saves right away, so a tap never gets lost. A tab that only goes behind another one on a computer isn't `closing`: you can come back and still undo. */
   async wentAway({ closing = true } = {}) { this.#away = true; if (closing) this.#commit(); await this.#line; }
   async cameBack() { this.#away = false; await this.elsewhere(); if (this.phase === 'open') await this.quietRefresh(); }
@@ -528,7 +548,7 @@ export class Store {
   #remember() {
     if (this.#over || this.leaving) return; // Signed out means gone.
     this.sync();
-    const mine = [...this.#lostOnes, ...this.#changes.filter((c) => !c.demo)].map(({ id, who, sheet, note }) => ({ id, who, sheet, note })), now = new Set(mine.map((x) => x.id));
+    const mine = [...this.#lostOnes, ...this.#queued, ...this.#changes.filter((c) => !c.demo).map((c) => ({ ...c, note: noteOf(c, true) }))].map(({ id, who, sheet, note }) => ({ id, who, sheet, note })), now = new Set(mine.map((x) => x.id));
     const others = this.#stored(UNSENT, []).filter((x) => !this.#notes.has(x.id) && !now.has(x.id)); // From another tab.
     const list = [...others, ...mine];
     if (this.#store(UNSENT, list.length ? JSON.stringify(list) : '')) this.#notes = now;
@@ -537,7 +557,7 @@ export class Store {
   keep(words) { this.#lose({ demo: this.isDemo, who: this.#me, note: words }); this.#remember(); this.changed(); }
   #lose(c) {
     if (c.demo) return;
-    c.noted = true; c.id ??= newID(); c.sheet ??= this.sheetID;
+    c.note = noteOf(c); c.noted = true; c.id ??= newID(); c.sheet ??= this.sheetID;
     this.#lostOnes = [...this.#lostOnes.filter((x) => x.id !== c.id), c];
     this.#tell();
   }
@@ -558,27 +578,50 @@ export class Store {
     clearTimeout(this.#hiding);
     this.#hiding = setTimeout(() => { this.toast = null; this.changed(); }, seconds * 1000);
     this.changed();
+    return this.toast;
   }
+  /** Takes this note away again, unless a newer one is there. */
+  hush(note) { if (note && this.toast === note) { clearTimeout(this.#hiding); this.toast = null; this.changed(); } }
 
   // MARK: everything you can do with an item
 
-  makeBook() { return this.ask(BOOK_WISH, say('Sent to the team 📖')); }
-  ask(words, done = say('Sent to the team 📮')) {
-    return this.save(say('Your request: {words}', { words }), { done, typed: true, show: (s) => s.ask(words.trim()) }, async (soba) => this.#sentNow(soba, await soba.ask(words)));
+  makeBook() { return this.ask(BOOK_WISH, { done: say('Sent to the team 📖') }); }
+  ask(words, { done = say('Sent to the team 📮'), files } = {}) {
+    return this.save(say('Your request: {words}', { words }), { done, files, typed: true, show: (s) => s.ask(words.trim()) }, async (soba) => this.#sentNow(soba, await soba.ask(words)));
+  }
+  /** Brings a file on its way, while you still write. True when it's ready to go out with your words. If not, a short note says why, and the file stays next to your words. */
+  async bringFile(file, how = {}) {
+    const soba = this.#soba, visit = this.#visit, gone = () => visit !== this.#visit || this.#over || this.leaving || how.stop?.aborted;
+    if (!soba || gone()) return false;
+    try { await soba.backend.bringFile(file, how); return !gone(); } catch (e) {
+      if (gone()) return false;
+      if (e.keyEnded) this.#pause();
+      this.say(e.keyEnded ? say('Google lets us in for one hour at a time. Tap “Go on”, then do it again.') : kind(e), 8);
+      return false;
+    }
+  }
+  /** A photo that Soba saved, or null when there's none for Soba. Undefined means: not now, like without a net. Then the page may ask again. */
+  async photo(id) {
+    const soba = this.#soba, visit = this.#visit;
+    if (!soba || this.#over || this.leaving) return undefined;
+    const mine = this.#fresh.get(id);
+    if (mine) return /^image\/(?!svg)/.test(mine.type) ? mine.data : null;
+    if (this.paused) return undefined;
+    try { const blob = await soba.backend.photo(id); return visit === this.#visit && !this.#over && !this.leaving ? blob : null; } catch { return undefined; }
   }
   finish(item) { this.soon(item.tab === 'Out' && item.needsYou ? say('Done! Moving to Bin…') : say('Moving to Bin…'), { show: (s) => s.remove(item) }, (soba) => soba.moveToBin(item)); }
   sendDraft(item, who) {
-    this.soon(say('Telling the team to send it to {name}', { name: who }), { note: say('Telling the team to send a draft'), done: say('Your team knows 📨'), show: (s) => s.said(item, 'send') }, (soba) => this.#reply(soba, item, 'send'));
+    this.soon(say('Telling the team to send it to {name}…', { name: who }).replace('……', '…'), { note: say('Telling the team to send a draft'), done: say('Your team knows 📨'), show: (s) => s.said(item, 'send') }, (soba) => this.#reply(soba, item, 'send'));
   }
   /** One tap, with time to undo. */
   quick(item, words) { this.soon(say('You said “{words}”', { words }), { show: (s) => s.said(item, words) }, (soba) => this.#reply(soba, item, words)); }
-  answer(item, words) {
+  answer(item, words, files) {
     const done = filled(item.said) ? say('Reply changed 💛') : item.tab === 'Draft' ? say('Changes requested ✍️') : say('Reply saved 💛');
-    return this.save(say('Reply: {words}', { words }), { done, typed: true, show: (s) => s.said(item, words.trim()) }, (soba) => this.#reply(soba, item, words));
+    return this.save(say('Reply: {words}', { words }), { done, files, typed: true, show: (s) => s.said(item, words.trim()) }, (soba) => this.#reply(soba, item, words));
   }
-  rewrite(item, words) {
+  rewrite(item, words, files) {
     this.#sent = this.#sent.filter((x) => x.words !== item.cells[0]);
-    return this.save(say('Your request: {words}', { words }), { done: say('Request changed 📮'), typed: true, show: (s) => s.change(item, (i) => { i.cells[0] = words.trim(); }) }, (soba) => soba.rewrite(item, words));
+    return this.save(say('Your request: {words}', { words }), { done: say('Request changed 📮'), files, typed: true, show: (s) => s.change(item, (i) => { i.cells[0] = words.trim(); }) }, (soba) => soba.rewrite(item, words));
   }
   setTask(item, change) {
     const [row, label, value] = change.status !== undefined ? [2, say('Status'), change.status] : [1, say('Priority'), change.priority];

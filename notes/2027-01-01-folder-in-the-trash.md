@@ -1,0 +1,1 @@
+- You put the folder “Soba files” in the trash, and Soba is still open? Then your next photo gets a new folder, and doesn’t land in the trash, too.

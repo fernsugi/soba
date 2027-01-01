@@ -1,0 +1,1 @@
+- Browser: a long Hall and a long Bin open a bit faster, most of all on a phone.

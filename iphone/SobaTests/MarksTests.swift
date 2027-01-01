@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Soba
 
@@ -18,6 +19,31 @@ final class MarksTests: XCTestCase {
         let all = try JSONDecoder().decode([Example].self, from: data)
         XCTAssertGreaterThan(all.count, 40)
         for e in all { XCTAssertEqual(pieces(Marks.read(e.text, heads: e.heads ?? false, cut: e.cut ?? false, exact: e.exact ?? false)), e.shows, e.what) }
+    }
+    /// A row, short: the sign, the words, and “>” for a quote.
+    private func rows(_ text: String) -> [String] {
+        Marks.rows(Marks.read(text, heads: true)).map { ($0.quote ? ">" : $0.sign.words) + $0.marks.map(\.words).joined() }
+    }
+    func testAListGetsItsOwnRows() {
+        XCTAssertEqual(rows("**Friday!**\n\n## 🍜 Food\n- **Noodles** for six\n- Drinks\n\n## Next\n1. Cook\n2. Eat"),
+                       ["Friday!\n\n🍜 Food", "• Noodles for six", "• Drinks", "\nNext", "1. Cook", "2. Eat"])
+        XCTAssertEqual(rows("Hi\n> one\n> **two**\n>\n> three\nBye"), ["Hi", ">one\ntwo\n\nthree", "Bye"])
+        XCTAssertEqual(rows("- a\n  - b\n- [x] c\n- [ ] d\n✅ e"), ["• a", "\u{2003}• b", "✅ c", "⬜ d", "✅ e"])
+        // Plain words stay in one piece, like before.
+        for text in ["Hi!\n\nSee you at 5:30", "## 1. Big\nwords", "```\n1. code\n```", "•", "2027 is here", "5.5 is a number", ""] { XCTAssertEqual(rows(text).count, 1, text) }
+    }
+    func testAllWordsOfAListStartAtTheSamePlace() {
+        let all = Marks.rows(Marks.read((1...10).map { "\($0). step" }.joined(separator: "\n") + "\n\n1. new"))
+        XCTAssertEqual(all.map(\.wide), Array(repeating: "10. ", count: 10) + ["", "1. "])
+        XCTAssertEqual(all.map(\.next), [false] + Array(repeating: true, count: 9) + [false, false])
+        XCTAssertEqual(Marks.rows(Marks.read("1. a\n   - b\n2. c")).map(\.wide), ["1. ", "\u{2003}• ", "1. "])
+    }
+    /// Nothing gets lost on the way: all rows together are the same words again.
+    func testTheRowsKeepEveryWord() {
+        for text in ["Hi\n\n- a **b** c\n- d\n\n\nEnd", "1. a\n\n2. b", "\n- a\n", "**- x**\n`1. y`", "| a | b |\n|---|---|\n| 1 | 2 |\n- z"] {
+            let marks = Marks.read(text, heads: true)
+            XCTAssertEqual(Marks.rows(marks).map { $0.sign.words + $0.marks.map(\.words).joined() }.joined(separator: "\n"), marks.map(\.words).joined(), text)
+        }
     }
     func testOnlyTheWords() {
         XCTAssertEqual(Marks.bare("Build the **demo** app, see [the plan](https://soba.example/x)"), "Build the demo app, see the plan")
@@ -73,7 +99,21 @@ final class MarksTests: XCTestCase {
         XCTAssertEqual(links(.init()).map(\.absoluteString), ["https://soba.example/x"])
         XCTAssertEqual(links(.init(flat: true)), [])
         XCTAssertEqual(String(Looks.words(text, .init(exact: true)).characters), text)
+        // A list comes in rows, each with its sign. Plain words and a message you send stay in one piece.
+        let list = Looks.lines("Food\n- **Noodles**\n- [plan](https://soba.example/x)\n> Yum")
+        XCTAssertEqual(list.map { String($0.words.characters) }, ["Food", "Noodles", "plan (soba.example)", "Yum"])
+        XCTAssertEqual(list.map { $0.sign.map { String($0.characters) } }, [nil, "• ", "• ", nil])
+        XCTAssertEqual(list.flatMap(\.words.links).map(\.absoluteString), ["https://soba.example/x"])
+        XCTAssertTrue(Looks.lines("Hi\n\nSee you").isEmpty); XCTAssertTrue(Looks.lines("- a\n- b", .init(exact: true)).isEmpty)
         XCTAssertEqual(Item(tab: .draft, col: 3, cells: ["Mail", "**Ann**", "Hi", "", ""]).named, "To **Ann**")
         XCTAssertEqual(Item(tab: .task, col: 3, cells: ["**Ann**", "", "", "", ""]).named, "Ann")
+    }
+    /// A list and a quote take the room they need, and not more.
+    @MainActor func testAListFitsOnThePage() {
+        func size(_ text: String) -> CGSize { UIHostingController(rootView: Linked(text, pick: true)).sizeThatFits(in: CGSize(width: 320, height: 20_000)) }
+        let words = String(repeating: "noodle ", count: 30), plain = size(words), list = size("- \(words)\n- \(words)"), quote = size("> \(words)")
+        for s in [plain, list, quote] { XCTAssertLessThanOrEqual(s.width, 320) }
+        XCTAssertGreaterThan(list.height, plain.height * 2); XCTAssertLessThan(list.height, plain.height * 3)
+        XCTAssertLessThan(quote.height, plain.height * 1.6)
     }
 }
