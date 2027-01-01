@@ -44,6 +44,11 @@ test('only a photo of a normal size is loaded, and only with your own key', asyn
     assert.ok(asked.every(([url, more]) => url.startsWith('https://www.googleapis.com/drive/v3/files/a%2F1?') && more.method === 'GET' && more.headers.Authorization === 'Bearer made-up'));
   }
 });
+test('a big photo has enough time, also on a very slow net', async (t) => {
+  const times = []; t.mock.method(AbortSignal, 'timeout', (ms) => { times.push(Math.round(ms / 1000)); return new AbortController().signal; });
+  for (const size of ['40000', '2400000', '10000000']) await new GoogleSheets('one', () => 'made-up', async () => ({ ok: true, status: 200, json: async () => ({ mimeType: 'image/jpeg', size }), blob: async () => 'a photo' })).photo('a1');
+  assert.deepEqual(times, [60, 62, 60, 180, 60, 560], 'the first one only asks about the photo');
+});
 
 const count = (p, n) => p.until((k) => document.querySelectorAll('.file').length === k, n);
 const send = (p) => p.run(() => document.querySelector('.talk .send').click());
@@ -97,6 +102,17 @@ test('five photos on one card open one after the other, and a file that isn’t 
   await p.run(() => store.refresh()); await p.tap('Which one?'); await p.until(() => document.querySelectorAll('.filecard canvas').length === 5);
   assert.deepEqual(await faces(p), ['0 0 0', '0 0 0', '0 0 0', '0 0 0', '0 0 0', 'sign', 'sign']); assert.deepEqual(await p.run(() => window.big), { open: 0, most: 1 });
   await p.run(() => store.refresh()); await p.wait(200); assert.deepEqual(await p.run(() => window.asks.sort()), ['notmine', 'p1', 'p2', 'p3', 'p4', 'p5'], 'a PDF never comes'); assert.deepEqual(p.errors, []);
+});
+test('photos on one card come one after the other, so a slow net is never asked for all of them at once, and one that doesn’t open never stops the next one', { skip }, async () => {
+  const p = await signedIn(), row = (await sheet()).Out, col = 1 + row[2].findIndex((x, i) => i > 1 && x), at = (r, value) => tell('friend', { tab: 'Out', row: r, col, value });
+  await p.run(() => {
+    const real = window.createImageBitmap; let n = 0; window.net = { now: 0, most: 0, asks: [] };
+    window.createImageBitmap = async (...x) => { const pic = await real(...x); n += 1; if (n === 2) pic.close(); return pic; }; // Like a phone without any memory left: this one can't be drawn.
+    store.photo = async (id) => { window.net.asks.push(id); window.net.now += 1; window.net.most = Math.max(window.net.most, window.net.now); await new Promise((ok) => { setTimeout(ok, 30); }); window.net.now -= 1; const c = Object.assign(document.createElement('canvas'), { width: 60, height: 60 }); c.getContext('2d').fillRect(0, 0, 60, 60); return new Promise((ok) => { c.toBlob(ok); }); };
+  });
+  await at(3, 'Which one?'); await at(4, `${[1, 2, 3, 4].map((n) => `📎 ${n}.jpg\n${D}p${n}/view`).join('\n')}\n— Pipi`); await at(5, '');
+  await p.run(() => store.refresh()); await p.tap('Which one?'); await p.until(() => document.querySelectorAll('.filecard canvas').length === 3);
+  assert.deepEqual(await faces(p), ['0 0 0', 'sign', '0 0 0', '0 0 0']); assert.deepEqual(await p.run(() => window.net), { now: 0, most: 1, asks: ['p1', 'p2', 'p3', 'p4'] }); assert.deepEqual(p.errors, []);
 });
 test('no net while you look at your card? The sign stays, and the photo comes by itself later', { skip }, async () => {
   const p = await signedIn();

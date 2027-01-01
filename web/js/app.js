@@ -435,21 +435,25 @@ export function start(store, root) {
     const photos = (known.photos ??= new Map());
     if (!f.drive || photos.has(f.id) || !['photo', 'other'].includes(f.kind)) return;
     photos.set(f.id, null); // On its way.
-    const blob = await store.photo(f.id);
-    if (blob === undefined) { photos.delete(f.id); return; } // No net? Then the page asks again next time.
-    const small = blob && await (oneByOne = oneByOne.then(() => smallCopy(blob, photos)));
-    if (!small || known.photos !== photos) return; // You signed out while it came: then nothing of it stays.
+    const small = await (oneByOne = oneByOne.then(() => smallCopy(f.id, photos)).catch(() => null)); // One that doesn't open never stops the next one.
+    if (known.photos !== photos) return; // You signed out while it came: then nothing of it stays.
+    if (small === undefined) photos.delete(f.id); // No net? Then the page asks again next time.
+    if (!small) return;
     photos.set(f.id, (canvas) => { canvas.width = small.width; canvas.height = small.height; canvas.getContext('2d').drawImage(small, 0, 0); });
     update();
   }
-  /** Only what you see stays. A big photo needs about 100 MB while it opens, so five on one card open one after the other. */
+  /** One after the other, so a slow net has only one thing to do, and five big photos never need 500 MB at once. */
   let oneByOne = Promise.resolve();
-  async function smallCopy(blob, photos) {
-    const pic = known.photos === photos ? await createImageBitmap(blob).catch(() => null) : null;
-    if (!pic) return null;
-    const k = Math.min(1, 1200 / Math.max(pic.width, pic.height)), small = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(pic.width * k)), height: Math.max(1, Math.round(pic.height * k)) });
-    small.getContext('2d').drawImage(pic, 0, 0, small.width, small.height); pic.close();
-    return small;
+  /** Only what you see stays. A big photo needs about 100 MB while it opens. */
+  async function smallCopy(id, photos) {
+    const blob = known.photos === photos ? await store.photo(id) : null;
+    if (!blob || known.photos !== photos) return blob && null;
+    const pic = await createImageBitmap(blob);
+    try {
+      const k = Math.min(1, 1200 / Math.max(pic.width, pic.height)), small = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(pic.width * k)), height: Math.max(1, Math.round(pic.height * k)) });
+      small.getContext('2d').drawImage(pic, 0, 0, small.width, small.height);
+      return small;
+    } finally { pic.close(); }
   }
   async function shareFile(f) {
     if (navigator.share) { try { await navigator.share({ title: fileName(f), url: f.url }); } catch { /* You closed the window. */ } return; }
