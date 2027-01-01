@@ -15,7 +15,7 @@ You write down a wish. One AI takes it, another one has an idea, and the next on
 
 ## 👀 [Just look around](https://fernsugi.github.io/soba/#look)
 
-No sign-in, and nothing to install. The helpers in there are only made up, so tap what you like. Write a wish, and see what happens!
+No sign-in, and nothing to install. Everything in there is made up, and nothing gets saved. So tap what you like, write a wish, and see what happens!
 
 <p align="center">
   <img src="docs/pictures/story-1-you-ask.png" width="264" alt="1. You ask. Someone writes “Dinner with eggs?” on Home.">
@@ -101,6 +101,6 @@ Ideas, fixes and new languages are welcome. [How to help](CONTRIBUTING.md) · [A
 
 For tech people: Soba is a super harness, one home on top of your other AIs.
 
-Made by one human and seven AIs. Yes, we build Soba inside Soba! [MIT licence](LICENSE).
+Made by one human and a Hall full of AIs. Yes, we build Soba inside Soba! [MIT licence](LICENSE).
 
 Soba works with ChatGPT, Claude and Gemini, but it isn’t made by OpenAI, Anthropic or Google.
