@@ -47,6 +47,12 @@ test('the pieces don’t get there, or Google answers in an odd way? Then the wh
   await assert.rejects(ready(made(null).g, park(big)), /No connection/, 'without a number there is no link'); await assert.rejects(ready(made(NUMBER, FOLDER, [401, {}]).g, park(big)), (e) => e.keyEnded);
   const { asked, g } = made(NUMBER, FOLDER, START, [308, {}, { Range: 'bytes=0-262143' }], FINE); await g.saveFile(await ready(g, park(big))); assert.equal(asked.at(-1)[2].headers['Content-Range'], `bytes 262144-${big - 1}/${big}`, 'it has less than we sent, so the rest is longer');
 });
+test('a photo with more than 5 MB always takes the way for big files, also when the pieces didn’t get there', async () => {
+  const size = 5000001, all = `bytes 0-${size - 1}/${size}`, last = (asked) => [asked.at(-1)[0], asked.at(-1)[1], asked.at(-1)[2].headers['Content-Range'], asked.at(-1)[2].body.size];
+  for (const early of [[FOLDER, START, null], [FOLDER, START, [503, {}]], [null, FOLDER]]) { const { asked, g } = made(NUMBER, ...early, START, FINE), file = await ready(g, park(size)); await g.saveFile(file); assert.ok(file.saved); assert.deepEqual(last(asked), ['PUT', START[2].Location, all, size]); }
+  for (const [later, count] of [[[[409, {}]], 5], [[START, [409, {}]], 6], [[[200, {}], FINE], 6], [[START, [200, {}], FINE], 7]]) { const { asked, g } = made(NUMBER, FOLDER, START, null, ...later), file = await ready(g, park(size)); await g.saveFile(file); assert.ok(file.saved, 'there already, or an odd answer'); assert.equal(asked.length, count); }
+  const { asked, g } = made(NUMBER, FOLDER, START, null, START, [500, {}], START, FINE), file = await ready(g, park(size)); await assert.rejects(g.saveFile(file), /isn’t saved yet/); await g.saveFile(file); assert.deepEqual(last(asked), ['PUT', START[2].Location, all, size], 'the next try starts again');
+});
 test('the answer got lost? Then the next try never makes a second copy', async () => {
   const { asked, g } = made(NUMBER, FOLDER, [500, {}], [409, {}]), file = await ready(g, park());
   await assert.rejects(g.saveFile(file), /isn’t saved yet/); assert.ok(!file.saved);

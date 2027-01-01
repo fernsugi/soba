@@ -425,13 +425,7 @@ export class Store {
   /** Shows the change at once and saves it. True when the sheet has it, false when your words should go back in their box, and null when a note has them. */
   /** `files` go first. So a link in your sheet always leads to a file that's there. */
   async save(text, { done, typed = false, show = () => {}, files = [] }, work) {
-    const first = async (soba) => {
-      for (let i = 0; i < files.length; i += 4) { // Four at the same time. Google doesn't like a big crowd.
-        const no = (await Promise.allSettled(files.slice(i, i + 4).map((f) => soba.backend.saveFile(f)))).find((x) => x.reason);
-        if (no) throw no.reason;
-      }
-      return work(soba);
-    };
+    const first = async (soba) => { const no = (await Promise.allSettled(files.map((f) => soba.backend.saveFile(f)))).find((x) => x.reason); if (no) throw no.reason; return work(soba); };
     const c = this.#make({ text, note: text, done, typed, show, files, work: files.length ? first : work });
     if (!c) return false;
     for (const f of files) if (f.mark) this.#fresh.set(f.mark, f);

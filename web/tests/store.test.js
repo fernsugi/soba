@@ -53,15 +53,15 @@ test('two quick ones are both saved, in order', async () => {
   assert.deepEqual([sheet.get('In', 6, 3), sheet.get('Out', 3, 3), sheet.tabs.Bin.length], ['Ok', 'Tea?', bin + 1], 'the free spot is used after the move to Bin');
   assert.equal(store.saving, false);
 });
-test('your files go first, four at a time. One didn’t get there? Then your words wait, and the next try brings only what’s missing', async () => {
+test('your files go first, all at the same time. One didn’t get there? Then your words wait, and the next try brings only what’s missing', async () => {
   const { store, sheet } = await make(), went = []; let now = 0, most = 0;
   sheet.bringFile = async (f) => { f.mark = f.name; f.link = `https://example.com/${f.name}`; };
   sheet.saveFile = async (f) => { if (f.saved) return; now += 1; most = Math.max(most, now); await wait(5); now -= 1; if (f.bad) { f.bad = false; offline(); } f.saved = true; went.push(f.name); };
-  const files = Array.from({ length: 9 }, (_, i) => ({ name: `${i}.jpg`, type: 'image/jpeg', data: new Blob([`photo ${i}`]), bad: i === 5 })), asks = () => sheet.tabs.Out[2].filter((x) => x === 'Look').length;
+  const files = Array.from({ length: 5 }, (_, i) => ({ name: `${i}.jpg`, type: 'image/jpeg', data: new Blob([`photo ${i}`]), bad: i === 2 })), asks = () => sheet.tabs.Out[2].filter((x) => x === 'Look').length;
   for (const f of files) assert.equal(await store.bringFile(f), true);
-  assert.equal(await store.ask('Look', { files }), false); assert.deepEqual([went.sort().join(' '), asks()], ['0.jpg 1.jpg 2.jpg 3.jpg 4.jpg 6.jpg 7.jpg', 0], 'the ninth didn’t even start');
-  const sending = store.ask('Look', { files }); assert.equal(await store.photo('8.jpg'), files[8].data, 'you see your photo right away'); assert.equal(asks(), 0);
-  assert.equal(await sending, true); assert.deepEqual([went.sort().join(' '), asks(), most, store.saving], ['0.jpg 1.jpg 2.jpg 3.jpg 4.jpg 5.jpg 6.jpg 7.jpg 8.jpg', 1, 4, false]);
+  assert.equal(await store.ask('Look', { files }), false); assert.deepEqual([went.sort().join(' '), asks()], ['0.jpg 1.jpg 3.jpg 4.jpg', 0]);
+  const sending = store.ask('Look', { files }); assert.equal(await store.photo('2.jpg'), files[2].data, 'you see your photo right away'); assert.equal(asks(), 0);
+  assert.equal(await sending, true); assert.deepEqual([went.sort().join(' '), asks(), most, store.saving], ['0.jpg 1.jpg 2.jpg 3.jpg 4.jpg', 1, 5, false]);
 });
 test('one that fails comes back with all its words', async () => {
   const { store, sheet, memory } = await make({ undo: 20 });

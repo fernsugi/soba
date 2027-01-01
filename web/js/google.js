@@ -55,26 +55,31 @@ export class GoogleSheets {
     const { size } = file.data, most = Math.ceil(size / PIECE - 1) * PIECE;
     if (most <= 0) return; // It's only one small piece, and that one goes with your words.
     try {
-      const start = await this.#inFolder(file, (about) => this.#drive('POST', '/upload/drive/v3/files?uploadType=resumable&fields=id', JSON.stringify(about), 'application/json; charset=UTF-8', { headers: { 'X-Upload-Content-Type': typeOf(file), 'X-Upload-Content-Length': size } }));
-      const way = start.head('Location');
-      if (stop?.aborted || !way.startsWith(`${GOOGLE}/upload/`)) return;
+      const way = await this.#start(file);
+      if (!way || stop?.aborted) return;
       const went = await piece(this.#net, way, file, 0, most, { moved, stop });
       file.got = Number(/-(\d+)$/.exec(went.head('Range'))?.[1] ?? -1) + 1; // So much is there, says Google.
       if (file.got) file.way = way;
-    } catch (e) { if (!e.code && !e.offline) throw e; } // The pieces didn't get there? No problem: then the whole file goes with your words, in one go.
+    } catch (e) { if (!e.code && !e.offline) throw e; } // The pieces didn't get there? No problem: then the whole file goes with your words.
   }
   /** You tapped Send: the last piece goes up, and now it's a file in your own Drive, in the folder “Soba files”. Soba never changes who can open it: Google Drive decides that. */
   async saveFile(file) {
     if (file.saved) return;
-    const { way, got } = file, moved = () => {};
-    file.way = ''; // The pieces get one try. After that the whole file goes up in one go.
-    if (way) try { file.saved = !!(await piece(this.#net, way, file, got, file.data.size, { moved })).id; } catch (e) { if (!e.code) throw e; }
+    const { way, got, data: { size } } = file, rest = async (to, from) => { if (to) file.saved = !!(await piece(this.#net, to, file, from, size, { moved() {} })).id; };
+    file.way = ''; // The pieces get one try. After that the whole file goes up.
+    try { await rest(way, got); } catch (e) { if (!e.code) throw e; }
     if (file.saved) return;
-    const cut = `soba-${crypto.randomUUID()}`;
     try {
-      await this.#inFolder(file, (about) => this.#drive('POST', '/upload/drive/v3/files?uploadType=multipart&fields=id', new Blob([`--${cut}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(about)}\r\n--${cut}\r\nContent-Type: ${typeOf(file)}\r\n\r\n`, file.data, `\r\n--${cut}--`]), `multipart/related; boundary=${cut}`, { moved }));
+      if (size > BIG) await rest(await this.#start(file), 0);
+      const cut = `soba-${crypto.randomUUID()}`;
+      if (!file.saved) await this.#inFolder(file, (about) => this.#drive('POST', '/upload/drive/v3/files?uploadType=multipart&fields=id', new Blob([`--${cut}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(about)}\r\n--${cut}\r\nContent-Type: ${typeOf(file)}\r\n\r\n`, file.data, `\r\n--${cut}--`]), `multipart/related; boundary=${cut}`, { moved() {} }));
     } catch (e) { if (e.code !== 409) throw e; } // 409: it's there already, and only the answer got lost.
     file.saved = true;
+  }
+  /** Tells Google about a file, and gets a way that is only for this one. Empty when Google's answer is odd. */
+  async #start(file) {
+    const answer = await this.#inFolder(file, (about) => this.#drive('POST', '/upload/drive/v3/files?uploadType=resumable&fields=id', JSON.stringify(about), 'application/json; charset=UTF-8', { headers: { 'X-Upload-Content-Type': typeOf(file), 'X-Upload-Content-Length': file.data.size } })), way = answer.head('Location');
+    return way.startsWith(`${GOOGLE}/upload/`) ? way : '';
   }
   /** Does something with a file in the folder “Soba files”. Two files at the same time look for it together, so there's only one. Someone deleted it? Then the next try makes a new one. */
   async #inFolder(file, work) {
@@ -99,6 +104,8 @@ export class GoogleSheets {
 const GOOGLE = 'https://www.googleapis.com';
 /** Google takes a big file in pieces of this size, or in more of them at once. Only the last one may be smaller. */
 const PIECE = 256 * 1024;
+/** And a file with more than 5 MB never goes up together with its name, says Google. */
+const BIG = 5e6;
 const typeOf = ({ type }) => (/^[\w.+-]+\/[\w.+-]+$/.test(type) ? type : 'application/octet-stream');
 /** Brings a part of a file. This way is only for that one file, so it needs no key. Google's answer 308 means: I have this part, go on. */
 const piece = (way, url, file, from, to, how) => drive(way, '', 'PUT', url.slice(GOOGLE.length), file.data.slice(from, to), typeOf(file), { ...how, headers: { 'Content-Range': `bytes ${from}-${to - 1}/${file.data.size}` } });
