@@ -4142,18 +4142,18 @@
         }
       }
     },
-    "Your AIs read Hall and Bin and write the good parts in your Book. Nothing gets deleted." : {
+    "Your AIs write the good parts of Hall and Bin in your Book. Then the old rows move to the Freezer, a hidden tab in your sheet. Nothing gets deleted." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI 친구들이 대화와 보관함을 읽고 중요한 내용을 책에 써요. 지워지는 건 없어요."
+            "value" : "AI 친구들이 대화와 보관함에서 중요한 내용을 골라 책에 써요. 그다음 오래된 내용은 시트에 숨어 있는 냉동실(Freezer) 탭으로 옮겨요. 지워지는 건 없어요."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AIの仲間が会話と保管箱を読み、大事なところを本に書きます。消えるものはありません。"
+            "value" : "AIの仲間が、会話と保管箱の大事なところを本に書きます。そのあと、古い内容は、シートの中の隠れたタブ「冷凍庫（Freezer）」へ移ります。消えるものはありません。"
           }
         }
       }

@@ -54,6 +54,9 @@ test('“Make my Book” is on its way until a helper is done', async () => {
   sheet.set('Out', 3, 5, BOOK_WISH); assert.equal(await way(), true);
   sheet.set('Out', 4, 5, '⏳ On it! — Mochi'); assert.equal(await way(), true);
   sheet.set('Out', 4, 5, 'Your Book is ready 📖 — Mochi'); assert.equal(await way(), false);
+  sheet.set('Out', 4, 5, '');
+  for (const words of ['Please make my Book', ' please make my book!\n', 'Make my Book.', 'Please make my Book 📖 Write the good parts of Bin in it.']) { sheet.set('Out', 3, 5, words); assert.equal(await way(), true, words); }
+  for (const words of ['Please make my booking for Friday', 'Please make my Book page about food shorter', 'Who can make my Book?']) { sheet.set('Out', 3, 5, words); assert.equal(await way(), false, words); }
 });
 test('⏳ in the newest words means: not done yet, so there’s no “All done”', () => {
   const going = (answer) => new Item('Out', 3, ['A demo wish', answer, '']).stillGoing;
