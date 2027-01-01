@@ -57,10 +57,12 @@ export const fileLines = ({ name, link }) => `📎 ${name.replace(/\s+/g, ' ')}$
 /** Your words didn't get through, so they're in a note now. A link in it counts only for a file that's in your Drive for sure. Nobody knows if it is? Then the note says so. */
 export const fileNote = ({ name, link, saved, maybe }) => fileLines({ name, link: saved ? link : maybe ? say('(It may be in “Soba files” in your Drive already.)') : '' });
 
-/** Your words without the lines that only name a file: its small card below says it already. Only files in them? Then their names stay for a `title`, and nothing for a reply. */
-export function withoutFiles(text, title = true) {
-  const lines = text.split('\n'), rest = lines.filter((line, i) => !(CLIP.test(line) && fileAt((lines[i + 1] ?? '').trim())) && !(fileAt(line.trim()) && CLIP.test(lines[i - 1] ?? '')));
-  return rest.join('\n').trim() || (!title ? '' : lines.filter((line, i) => !(fileAt(line.trim()) && CLIP.test(lines[i - 1] ?? ''))).join('\n'));
+/** Words without the lines that only name a file: its small card below says it already. Only files in them? Then their names stay for a `title`, and nothing for a reply. Your own sheet has no card, so its lines stay. */
+export function withoutFiles(text, title = true, sheetID = '') {
+  const lines = text.split('\n'), file = (line = '') => { const f = fileAt(line.trim()); return f && f.id !== sheetID; };
+  const named = (i) => CLIP.test(lines[i] ?? '') && file(lines[i + 1]), gone = (i) => named(i) || named(i - 1);
+  const rest = lines.filter((line, i) => !gone(i) && !(i > 0 && !line.trim() && gone(i - 1) && !(lines.slice(0, i).findLast((_, k) => !gone(k)) ?? '').trim())); // One empty line where the file was, not two.
+  return rest.join('\n').trim() || (title ? lines.filter((line, i) => !named(i - 1)).join('\n') : '');
 }
 
 /** All files in the sheet, the newest first, each one only once. `you` stands for yourself, `own` is for the made-up data. What's open now comes before the older words in Hall and Bin. */

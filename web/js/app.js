@@ -125,8 +125,10 @@ export function start(store, root) {
       return /(?:^|\n)$/.test(some.at(-1)?.words ?? '') ? [words, '\n'] : words; // The page leaves out an empty line at the very end. So it gets one more.
     });
   };
+  /** Your words, or a helper's, without the long links that have a small card. */
+  const wordsOnly = (text, title = false) => withoutFiles(text, title, store.sheetID);
   /** A title on one row. Who gets your draft is shown just as it stands there. */
-  const named = (x, tab = x.tab) => (tab === 'Draft' ? x.title : bare(tab === 'Out' ? withoutFiles(x.title) : x.title));
+  const named = (x, tab = x.tab) => (tab === 'Draft' ? x.title : bare(tab === 'Out' ? wordsOnly(x.title, true) : x.title));
   /** Long words start short, so a page stays easy to look over. */
   function fold(key, text, size = 260, lines = 5, heads = false, as = 'p') {
     const less = short(text, size, lines), tabindex = as === 'h1' ? -1 : null;
@@ -144,10 +146,12 @@ export function start(store, root) {
   const by = (name) => h('span', { class: 'by' }, face(name ? color(name) : 'none'), name ?? say('Your team'));
   /** Your own words sit in a soft green box that says “You”. Never gold: gold means “your turn”. */
   const you = (...kids) => h('div', { class: 'you' }, h('span', { class: 'who' }, youLabel()), kids);
+  /** Your reply, and its photos and files on small cards. */
+  const youSaid = (it, ...more) => you(filled(wordsOnly(it.said)) && h('p', { class: 'words' }, linked(wordsOnly(it.said), true)), fileCards(it.said, { own: store.isDemo }), more);
   /** Your request in its green box. A short one is big, a long one reads like a normal text. */
   const asked = (key, text) => (text.length > 90 ? long(key, text, 'h1') : h('h1', { class: 'title long', tabindex: -1 }, linked(text)));
   /** An answer, one part for each helper who wrote in it. */
-  const answers = (text) => voices(text, names()).map((v) => h('div', { class: 'part voice' }, by(v.name), h('p', { class: 'words' }, linked(v.text, true))));
+  const answers = (text) => voices(text, names()).map((v) => h('div', { class: 'part voice' }, by(v.name), filled(wordsOnly(v.text)) && h('p', { class: 'words' }, linked(wordsOnly(v.text), true))));
 
   function row({ key, symbol, from, title, state, look = '', more, onclick, id }) {
     return h('button', { type: 'button', key, class: `row ${look}`, onclick, 'aria-current': id && id === here ? 'true' : null }, h('span', { class: 'spot' }, icon(symbol)),
@@ -351,7 +355,7 @@ export function start(store, root) {
   function focusCard(item) {
     const write = (words, symbol) => (symbol ? link(words, symbol, () => open({ item, typing: true }), { class: 'plain wide', key: 'write' }) : button(words, () => open({ item, typing: true }), 'gold', { key: 'write' }));
     const less = (text, size, lines) => { const start = short(text, size, lines); return linked(start ?? text.trim(), false, { flat: true, cut: start !== null, exact: item.tab === 'Draft' }); };
-    const w = item.signed(names()), title = less(item.tab === 'Out' ? withoutFiles(item.title) : item.title, 110, 3), words = (text) => filled(text) && h('span', { class: 'words' }, less(text, 240, 7));
+    const w = item.signed(names()), title = less(item.tab === 'Out' ? wordsOnly(item.title, true) : item.title, 110, 3), words = (text) => filled(text) && h('span', { class: 'words' }, less(text, 240, 7));
     // Too long for the card? Then the first helper's words, and the page has them all.
     const said = item.tab === 'Out' ? voices(item.how, names()).slice(0, item.readFirst ? 1 : undefined) : [];
     return h('article', { class: 'card focus', key: `card-${item.id}-${item.look}`, born: calm, leave: slideOut },
@@ -433,24 +437,37 @@ export function start(store, root) {
   const look = (f) => { const paint = known.photos?.get(f.id); return paint ? h('canvas', { class: 'thumb', key: 'photo', role: 'img', 'aria-label': fileName(f), born: paint }) : fileSign(f.kind); };
   async function fetchPhoto(f) {
     const photos = (known.photos ??= new Map());
+    wanted.add(f.id);
     if (!f.drive || photos.has(f.id) || !['photo', 'other'].includes(f.kind)) return;
     photos.set(f.id, null); // On its way.
-    const blob = await store.photo(f.id);
-    if (blob === undefined) { photos.delete(f.id); return; } // No net? Then the page asks again next time.
-    const pic = blob && await createImageBitmap(blob).catch(() => null);
-    if (!pic || known.photos !== photos) { pic?.close(); return; } // You signed out while it came: then nothing of it stays.
-    const k = Math.min(1, 1200 / Math.max(pic.width, pic.height)), small = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(pic.width * k)), height: Math.max(1, Math.round(pic.height * k)) });
-    small.getContext('2d').drawImage(pic, 0, 0, small.width, small.height); pic.close(); // Only what you see stays. A big photo needs about 100 MB.
+    const small = await (oneByOne = oneByOne.then(() => smallCopy(f.id, photos)).catch(() => null)); // One that doesn't open never stops the next one.
+    if (known.photos !== photos) return; // You signed out while it came: then nothing of it stays.
+    if (small === undefined) photos.delete(f.id); // No net? Then the page asks again next time.
+    if (!small) return;
     photos.set(f.id, (canvas) => { canvas.width = small.width; canvas.height = small.height; canvas.getContext('2d').drawImage(small, 0, 0); });
     update();
+  }
+  /** One after the other, so a slow net has only one thing to do, and five big photos never need 500 MB at once. You went to another card meanwhile? Then the ones that still wait are skipped, and they come when you're back. */
+  let oneByOne = Promise.resolve(), wanted = new Set();
+  /** Only what you see stays. A big photo needs about 100 MB while it opens. */
+  async function smallCopy(id, photos) {
+    if (!wanted.has(id)) return undefined;
+    const blob = known.photos === photos ? await store.photo(id) : null;
+    if (!blob || known.photos !== photos) return blob && null;
+    const pic = await createImageBitmap(blob);
+    try {
+      const k = Math.min(1, 1200 / Math.max(pic.width, pic.height)), small = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(pic.width * k)), height: Math.max(1, Math.round(pic.height * k)) });
+      small.getContext('2d').drawImage(pic, 0, 0, small.width, small.height);
+      return small;
+    } finally { pic.close(); }
   }
   async function shareFile(f) {
     if (navigator.share) { try { await navigator.share({ title: fileName(f), url: f.url }); } catch { /* You closed the window. */ } return; }
     try { await navigator.clipboard.writeText(f.url); store.say(say('The link is copied.')); } catch { store.say(say('Copying didn’t work.')); }
   }
-  /** The files that a text talks about, each on a small card. */
+  /** The files that a text talks about, each on a small card. A photo that Soba saved shows itself there. */
   const fileCards = (text, how) => { const all = filesIn(text, how).filter((f) => f.id !== store.sheetID); return all.length > 0 && h('div', { class: 'filecards', key: `cards-${all[0].id}` }, all.map(fileCard)); };
-  const fileCard = (f) => { const all = files().find((x) => x.id === f.id) ?? f; return h('button', { type: 'button', key: `file-${f.id}`, class: 'card filecard', onclick: () => openFile(all) }, look(all), h('span', { class: 'title' }, fileName(all)), icon('go', 'end')); };
+  const fileCard = (f) => { const all = files().find((x) => x.id === f.id) ?? f; fetchPhoto(all); return h('button', { type: 'button', key: `file-${f.id}`, class: 'card filecard', onclick: () => openFile(all) }, look(all), h('span', { class: 'title' }, fileName(all)), icon('go', 'end')); };
   function onefile({ file: old }) {
     const f = files().find((x) => x.id === old.id) ?? old;
     fetchPhoto(f);
@@ -523,11 +540,11 @@ export function start(store, root) {
   /** One finished item, to read again. Nothing here can be changed. */
   function binned({ old }) {
     const it = old.item, tab = it?.tab, w = it?.signed(names()), c = w?.cells ?? [], how = { exact: tab === 'Draft' };
-    const parts = { In: [[say('Why'), c[1]], [say('How'), c[2]]], Out: [], Draft: [[say('Where'), c[0], how], [say('Words'), c[2], how], [say('Why'), c[3]]], Task: [[say('Status'), label(c[2])], [say('Priority'), label(c[1])], [say('Until'), c[3]]] };
+    const parts = { In: [[say('Why'), wordsOnly(c[1] ?? '')], [say('How'), wordsOnly(c[2] ?? '')]], Out: [], Draft: [[say('Where'), c[0], how], [say('Words'), c[2], how], [say('Why'), c[3]]], Task: [[say('Status'), label(c[2])], [say('Priority'), label(c[1])], [say('Until'), c[3]]] };
     return { content: () => h('article', { class: 'read' },
-      h('div', { class: 'top' }, old.label && tag(old.label), tab === 'Out' ? you(asked(`old-${old.row}`, old.title)) : [it && tab !== 'Task' && by(w.name), big(tab === 'In' && w.name ? c[0].trim() : old.title, how)], h('p', { class: 'time' }, when(old.time))),
-      it ? [parts[tab].map((p) => part(...p)), tab === 'Out' && answers(c[1]), tab === 'Task' && filled(c[4]) && h('div', { class: 'part voice' }, by(w.name), h('p', { class: 'words' }, linked(c[4], true))),
-        tab !== 'Task' && filled(it.said) && you(h('p', { class: 'words' }, linked(it.said, true)))] : part(null, old.text.replaceAll(' | ', '\n\n'))) };
+      h('div', { class: 'top' }, old.label && tag(old.label), tab === 'Out' ? you(asked(`old-${old.row}`, wordsOnly(old.title, true)), fileCards(c[0], { own: store.isDemo })) : [it && tab !== 'Task' && by(w.name), big(tab === 'In' && w.name ? c[0].trim() : old.title, how)], h('p', { class: 'time' }, when(old.time))),
+      it ? [parts[tab].map((p) => part(...p)), tab === 'Out' && [answers(c[1]), fileCards(c[1])], tab === 'In' && fileCards(c.slice(0, 3).join('\n')), tab === 'Task' && filled(c[4]) && h('div', { class: 'part voice' }, by(w.name), h('p', { class: 'words' }, linked(c[4], true))),
+        tab !== 'Task' && filled(it.said) && youSaid(it)] : part(null, old.text.replaceAll(' | ', '\n\n'))) };
   }
 
   /** Everything about one item, with the typing bar at the bottom. */
@@ -553,14 +570,14 @@ export function start(store, root) {
       h('select', { value, onchange: (e) => { if (e.target.value !== value) store.setTask(it, { [change]: e.target.value }); } }, [...new Set([...list, value])].map((v) => h('option', { key: v, value: v }, filled(v) ? label(v) : say('Not set')))));
     const content = () => h('article', { class: 'read', key: it.look, born: calm },
       h('div', { class: 'top' }, (it.tab !== 'Task' || !live) && tag(it.state, it.needsYou),
-        it.tab === 'Out' ? you(asked(`ask-${it.id}`, withoutFiles(it.title)), fileCards(c[0], { own: store.isDemo }), !it.answered && live && !edit && small('request')) : [it.tab !== 'Task' && by(w.name), big(it.tab === 'In' && w.name ? c[0].trim() : it.title, how)]),
-      it.tab === 'In' && [part(say('Why'), c[1]), part(say('How'), !w.name && live ? it.how : c[2])],
+        it.tab === 'Out' ? you(asked(`ask-${it.id}`, wordsOnly(it.title, true)), fileCards(c[0], { own: store.isDemo }), !it.answered && live && !edit && small('request')) : [it.tab !== 'Task' && by(w.name), big(it.tab === 'In' && w.name ? c[0].trim() : it.title, how)]),
+      it.tab === 'In' && [part(say('Why'), wordsOnly(c[1])), part(say('How'), wordsOnly(!w.name && live ? it.how : c[2]))],
       it.tab === 'Out' && [answers(live ? it.how : c[1]), fileCards(c[1])],
       it.tab === 'In' && fileCards(c.slice(0, 3).join('\n')),
       it.tab === 'Draft' && [part(say('Where'), c[0], how), filled(c[2]) && h('p', { class: 'card letter words' }, linked(c[2], true, how)), part(say('Why'), c[3])],
       it.tab === 'Task' && [live && h('div', { class: 'card picks' }, pick(say('Status'), c[2], STATUSES, 'status'), pick(say('Priority'), c[1], [...PRIORITIES, ''], 'priority')), part(say('Until'), c[3]),
         filled(c[4]) && h('div', { class: 'part voice' }, by(w.name), long(`note-${it.id}`, c[4]))],
-      it.tab !== 'Task' && filled(it.said) && you(filled(withoutFiles(it.said, false)) && h('p', { class: 'words' }, linked(withoutFiles(it.said, false), true)), fileCards(it.said, { own: store.isDemo }), live && !it.sending && !edit && small('reply')),
+      it.tab !== 'Task' && filled(it.said) && youSaid(it, live && !it.sending && !edit && small('reply')),
       live && h('div', { class: 'buttons' }, openApp(it), it.quick.length > 0 && quick(it, next),
         // The answer asks you something? Then its answers are the buttons. “Move to Bin” stays in the menu.
         it.tab === 'Out' && it.needsYou && !it.quick.length && button(say('All done'), bin, 'gold'),
@@ -726,7 +743,7 @@ export function start(store, root) {
   function paint() {
     root.querySelectorAll('.scroll').forEach((el) => scrolls.set(el.place, el.scrollTop)); // So you come back to the same spot.
     if (was === 'open' && (store.phase !== 'open' || store.who !== whose)) forget(); // Someone else at this computer starts fresh, too.
-    was = store.phase; whose = store.who;
+    was = store.phase; whose = store.who; wanted = new Set();
     const parts = store.phase === 'open' ? main() : [welcome()], look = store.phase !== 'open' ? 'app start-page' : !DESK.matches ? 'app' : parts.length > 2 ? 'app desk three' : 'app desk';
     const next = [h('div', { class: look, key: 'app' }, parts), windows()].filter(Boolean);
     const busy = document.activeElement !== document.body;
