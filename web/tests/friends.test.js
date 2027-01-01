@@ -58,6 +58,13 @@ test('your own words: a question never gets a goodbye, and a button also counts 
   const { soba, card, more } = make(), write = async (words) => { await soba.reply(await card('Give me two'), words); await more(1); return card('Give me two'); };
   assert.match((await write('Hm, not today')).cells[1], honest); assert.match((await write('how do i start')).cells[1], /Start new/); assert.match((await write('And then?')).cells[1], honest); assert.equal(await write('nice, thank you'), undefined);
 });
+test('you write while they still work: the answer comes anyway, and only once', async () => {
+  for (const [wish, words, result] of [['Dinner with eggs?', 'For two, please', /Fry two eggs/], ['Dinner with eggs?', 'Thanks!', /Fry two eggs/], ['Write me a poem', 'A short one', honest]]) {
+    const { soba, card, more, news } = make(); await soba.ask(wish); await more(1); await soba.reply(await card(wish), words); await more(1); await wait(STEP * 4);
+    const now = await card(wish); assert.match(now.cells[1], result, words); assert.deepEqual([now.said, now.needsYou, news()], ['', true, 2], words);
+  }
+  const { soba, card, more } = make(); await soba.reply(await card('Find a quiet'), 'Any news?'); await more(1); assert.match((await card('Find a quiet')).cells[1], honest, 'the one they have from the start');
+});
 test('you change your wish or put it away: your newest words count, and nothing comes back', async () => {
   const { sheet, soba, card, more, news } = make();
   await soba.ask('Lunch?'); await soba.rewrite(await card('Lunch?'), 'A poem?'); await more(3); await wait(STEP * 4);
@@ -68,7 +75,9 @@ test('you change your wish or put it away: your newest words count, and nothing 
 test('the short link opens “Just look around” right away, and a wish gets its answer on Home', { skip }, async () => {
   const p = await browser.page(), row = (words) => p.until((w) => [...document.querySelectorAll('.row, .focus')].some((e) => e.innerText.includes('Dinner with eggs?') && e.innerText.includes(w)), words);
   await p.go(`${address}/?again#look`); await p.sees('3 things for you'); assert.equal(await p.run(() => location.search + location.hash), '?again', 'it counts only once');
-  await p.tap('What do you need?'); await p.type('Dinner with eggs?'); await p.tap('Send'); await row('Waiting for the team'); await row('The team is on it'); await row('Your answer is here'); await p.sees('4 things for you');
+  await p.tap('What do you need?'); await p.type('Dinner with eggs?'); await p.tap('Send'); await row('Waiting for the team'); await row('The team is on it');
+  await p.tap('What do you need?'); await p.type('And'); await wait(7000); const left = Date.now(); await p.run(() => document.activeElement.blur()); await row('Your answer is here'); await p.sees('4 things for you');
+  assert.ok(Date.now() - left < 4000, 'the answer came while you were typing, and it shows as soon as you leave the box');
   await p.tap('Hall', '.tabs'); await p.sees('“Dinner with eggs?” is mine!'); await p.tap('Home', '.tabs');
   await p.tap('You: Dinner with eggs?'); await p.sees('Shall I write you a shopping list?'); assert.deepEqual(await texts(p, '.quick button'), ['Yes, please', 'No, thanks']);
   assert.deepEqual([p.errors, p.asked.filter((u) => !u.startsWith(address)), await p.run(() => localStorage.length)], [[], [], 0], 'nothing leaves the page, and nothing is kept');

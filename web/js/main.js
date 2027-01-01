@@ -9,7 +9,7 @@ else {
   const [{ CONFIG }, { start }, { LookAround }, { Google, values }, { memory, Store }] = await Promise.all([import('../config.js'), import('./app.js'), import('./friends.js'), import('./google.js'), import('./store.js')]);
   const google = new Google(values(CONFIG, location.hash));
   if (google.ready) google.prepare().catch(() => {}); // If it fails, signing in tries again and says why.
-  const store = new Store({ google, demo: () => new LookAround(() => store.isDemo && store.quietRefresh()), memory: memory() });
+  const store = new Store({ google, demo: () => new LookAround(() => store.isDemo && store.refresh()), memory: memory() });
   // The short way from a video or a post: …/#look opens “Just look around” right away. It counts only once, so the next loading starts like always.
   if (location.hash === '#look') { history.replaceState(null, '', location.pathname + location.search); store.openDemo(); }
   start(store, root);

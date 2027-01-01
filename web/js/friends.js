@@ -34,7 +34,7 @@ const answer = (wish) => {
 /** What a helper brings after a tap on a button, when a thank you isn't enough. */
 const more = (button) => ({
   [say('Yes, please')]: say('🛒 You need:\n• 2 eggs\n• Rice\n• Soy sauce\n\nEnjoy!'),
-  [say('How do I start?')]: say('Three small steps:\n1. Close the made-up data.\n2. Tap “Start new”. Soba makes your own sheet.\n3. Invite your first AI. Soba shows you how.'),
+  [say('How do I start?')]: say('Three small steps:\n1. Tap “Close made-up data”. On a phone, it’s in More.\n2. Tap “Start new”. Soba makes your own sheet.\n3. Invite your first AI. Soba shows you how.'),
   [say('Cold soba')]: say('🛒 You need:\n• Soba noodles\n• 2 eggs\n• Soba sauce\n\nEnjoy!'),
   [say('Rice and tuna')]: say('🛒 You need:\n• Rice\n• A can of tuna\n• Corn\n\nEnjoy!'),
 })[button];
@@ -66,8 +66,9 @@ export class LookAround extends DemoSheet {
       () => hall(me, say('Yes, I have one! I’ll tell you.'), 'Tofu'),
       () => { bring(answer(cells[0])); return hall('Everyone', say('Thank you! The answer is on Home. 🎉')); },
     ];
-    // Is it clear what you want? On a question from a helper your own words are fine, too. But nobody says goodbye when you ask something.
-    const button = meant(said, cells), clear = tab === 'Draft' ? said === 'send' : button !== undefined || (tab === 'In' && !ASKS.test(said)), next = clear ? more(button) : honest(tab);
+    // Did you write before the answer was there? Then it still comes. After that: is it clear what you want? On a question from a helper your own words are fine, too. But nobody says goodbye when you ask something.
+    const early = tab === 'Out' && (!filled(cells[1]) || cells[1].startsWith('⏳'));
+    const button = meant(said, cells), clear = tab === 'Draft' ? said === 'send' : button !== undefined || (tab === 'In' && !ASKS.test(said)), next = early ? answer(cells[0]) : clear ? more(button) : honest(tab);
     if (next) return [() => { bring(next); return hall('Everyone', say('“{words}”, got it! The rest is on Home.', { words: said })); }];
     return [async (now) => {
       await hall('Everyone', tab === 'Draft' ? say('The mail to {name} is out! 📨 (Only made up. Nobody really gets it.)', { name: cells[1] }) : say('“{words}”, got it! This one is done. ✨', { words: said }));
