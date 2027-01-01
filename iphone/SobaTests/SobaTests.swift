@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import XCTest
 @testable import Soba
 
@@ -368,7 +369,8 @@ final class SobaTests: XCTestCase {
         store.seen()
         let new = try XCTUnwrap(store.data?[.inbox].first)
         store.putBack("Maybe", new.id, new.version); store.undoTime = .milliseconds(20); store.quick(new, "Friday")
-        try await Task.sleep(for: .milliseconds(400)); await store.refresh()
+        for _ in 0..<40 where store.words[new.id] != nil { try await Task.sleep(for: .milliseconds(100)) } // A busy computer needs a bit longer.
+        await store.refresh()
         XCTAssertNil(store.notice); XCTAssertNil(store.words[new.id])
     }
     /// Signing out clears everything, also when Google ends the visit during the last save.
@@ -1409,6 +1411,35 @@ final class SobaTests: XCTestCase {
         XCTAssertTrue(store.typing); XCTAssertTrue(lands(), "stuck while typing")
         Store.hideKeyboard(); try await Task.sleep(for: .milliseconds(600))
         XCTAssertFalse(store.typing); XCTAssertTrue(lands())
+    }
+    /// The phone's own windows can't be tried here. But what comes after them can.
+    func testOpeningAFileAndAPhotoYouCopied() async throws {
+        let place = FileManager.default.temporaryDirectory.appendingPathComponent("plan \(UUID().uuidString).txt"), words = Data("made up".utf8)
+        try words.write(to: place); defer { try? FileManager.default.removeItem(at: place) }
+        let plan = try await Opening.read(place, .plainText)
+        XCTAssertEqual(plan.data, words); XCTAssertEqual(plan.type, "text/plain"); XCTAssertNil(plan.small)
+        do { _ = try await Opening.read(place.appendingPathExtension("gone"), nil); XCTFail("It isn't there.") } catch { XCTAssertTrue(error is SobaError) }
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 60, height: 40)).image { $0.cgContext.fill(CGRect(x: 0, y: 0, width: 60, height: 40)) }
+        let copied = try await Opening.pasted(photo)
+        XCTAssertEqual(copied.type, "image/jpeg"); XCTAssertEqual(copied.name, Opening.name); XCTAssertNotNil(copied.small); XCTAssertNotNil(UIImage(data: copied.data))
+    }
+    /// You tapped Send, a photo was still going up, and meanwhile you opened the page again. So its box is a new one, and it must show what's true.
+    @MainActor func testANewBoxKnowsWhatWentOut() async throws {
+        let store = Store(info: [:], memory: Self.memory()); await store.openDemo()
+        store.words["ask"] = "Look!"
+        let window = UIWindow(windowScene: UIApplication.shared.connectedScenes.first as! UIWindowScene)
+        window.rootViewController = UIHostingController(rootView: TalkBar(key: "ask", hint: "What do you need?") { _, _ in true }.environment(store)); window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        func box(_ v: UIView) -> UIView? { v is UITextView || v is UITextField ? v : v.subviews.lazy.compactMap(box).first }
+        func shows(_ words: String, _ line: UInt = #line) async {
+            func now() -> String? { box(window).flatMap { ($0 as? UITextView)?.text ?? ($0 as? UITextField)?.text } }
+            for _ in 0..<60 where now() != words { try? await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertEqual(now(), words, line: line)
+        }
+        await shows("Look!")
+        let files = await store.files(for: "ask", "Look!")
+        XCTAssertEqual(files?.count, 0); await shows("")
+        store.putBack("Look!", "ask", ""); await shows("Look!")
     }
     /// Home works like ping-pong: a ready answer is on top, also when older parts of it have a ⏳.
     func testAReadyAnswerIsOnTop() {

@@ -61,6 +61,17 @@ protocol Backend: Sendable {
     func append(under area: Area, _ row: [String]) async throws -> Area
     /// How many rows the tab has, also the empty ones.
     func rows(of tab: String) async throws -> Int
+    /// Brings a photo or a file on its way to your Drive while you still write. It becomes a file there only with `save`.
+    func bring(_ file: Attached) async throws
+    func save(_ files: [Attached]) async throws
+    /// A photo that Soba saved, to look at.
+    func photo(_ mark: String) async throws -> Data?
+}
+extension Backend {
+    /// In the made-up data nothing leaves the phone.
+    func bring(_ file: Attached) async throws {}
+    func save(_ files: [Attached]) async throws {}
+    func photo(_ mark: String) async throws -> Data? { nil }
 }
 
 /// Hall and Bin only grow. We read just their newest rows, so a very long one stays quick and small.
@@ -78,12 +89,18 @@ actor Ends {
     func more(_ tab: String) { want[tab, default: Self.step] += Self.step }
 }
 
+extension URLError {
+    /// There was no connection at all, so nothing left the phone. With any other trouble, nobody knows if it got there.
+    var nothingSent: Bool { [.notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed].contains(code) }
+}
 struct SobaError: LocalizedError, Equatable {
     var text: String
     var changed = false
     var signedOut = false
     /// Google may have saved it before the answer got lost.
     var maybeSaved = false
+    /// Google Drive's own number for its “no”, when trying once more may help.
+    var code: Int?
     /// Google doesn't know that tab. An older sheet may not have Custom or Book yet.
     var noTab = false
     /// Google won't open this sheet, or it isn't a Soba. Trying again doesn't help, but picking one does.
@@ -719,7 +736,7 @@ struct Soba {
     private func saving<T>(_ work: () async throws -> T) async throws -> T {
         do { return try await work() }
         catch let e as SobaError { throw e.maybeSaved ? SobaError.unsure() : e }
-        catch let e as URLError where [.notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed].contains(e.code) { throw e }
+        catch let e as URLError where e.nothingSent { throw e }
         catch { throw SobaError.unsure() }
     }
     /// The words are in the sheet already, so any trouble from here means "look first".

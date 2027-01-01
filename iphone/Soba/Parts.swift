@@ -524,8 +524,8 @@ struct TalkBar: View {
     var editing: String?
     var cancel: () -> Void = {}
     var focus = false
-    /// Returns true once it's saved.
-    var send: (String) async -> Bool
+    /// Your words, with the names and links of their files. Returns true once it's saved.
+    var send: (String, [Attached]) async -> Bool
 
     @State private var text = ""
     @State private var sent = false
@@ -534,6 +534,10 @@ struct TalkBar: View {
     @FocusState private var on: Bool
     @State private var me = UUID()
     @Environment(BoxOpen.self) private var box: BoxOpen?
+    /// One line of letters. So the + sits in the middle of it, also when they're very big.
+    @ScaledMetric(relativeTo: .body) private var line = 24.0
+    /// Photos and files next to your words.
+    private var shelf: Shelf { store.shelf(key) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -541,40 +545,32 @@ struct TalkBar: View {
                 HStack {
                     Label(editing, systemImage: "pencil").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.word)
                     Spacer()
-                    Button("Cancel") { store.words[key] = nil; on = false; cancel() }.foregroundStyle(Theme.soft).frame(minHeight: 44)
+                    Button("Cancel") { store.words[key] = nil; shelf.files.forEach(shelf.remove); on = false; cancel() }.foregroundStyle(Theme.soft).frame(minHeight: 44)
                 }.padding(.horizontal, 6)
             }
             if changed {
                 HStack {
                     Label("This changed. Read it again.", systemImage: "eye").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.word)
                     Spacer()
-                    Button("I read it") { made = version; store.versions[key] = version }.fontWeight(.semibold).foregroundStyle(Theme.word).frame(minHeight: 44)
+                    Button("I read it") {
+                        if made != nil { made = version; store.versions[key] = version }
+                        if shelf.saw != nil { shelf.saw = version }
+                    }.fontWeight(.semibold).foregroundStyle(Theme.word).frame(minHeight: 44)
                 }.padding(.horizontal, 6)
             }
+            if !shelf.files.isEmpty { ShelfRow(shelf: shelf) }
             HStack(alignment: .bottom, spacing: 8) {
                 TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(Theme.soft), axis: .vertical) // Apple’s own hint is too pale to read.
                     .lineLimit(1...7).focused($on)
-                    .padding(.horizontal, 18).padding(.vertical, 13)
+                    .padding(.leading, 52).padding(.trailing, 18).padding(.vertical, 13)
                     .background(Theme.card, in: .rect(cornerRadius: 25))
                     .overlay { RoundedRectangle(cornerRadius: 25).stroke(on ? Theme.word : Theme.line, lineWidth: on ? 1.5 : 1) }
                     .accessibilityLabel(hint)
+                    .overlay(alignment: .bottomLeading) { PlusButton(shelf: shelf, look: version).padding(.bottom, max(0, (line - 24) / 2)) }
                 Button {
-                    let words = text, seen = made ?? version
-                    if editing == nil { text = start } // While you change old words, the box simply closes.
-                    sent = true
-                    store.words[key] = nil
-                    Task {
-                        // Not saved? Then your words come back.
-                        let saved = await send(words)
-                        sent = false
-                        guard (store.words[key] ?? "").isEmpty || store.words[key] == start else { // Already typing the next one.
-                            if !saved { store.giveBack(words) }
-                            return
-                        }
-                        if saved { store.words[key] = nil; store.versions[key] = nil; return }
-                        store.putBack(words, key, seen)
-                        if store.words[key] != nil { made = seen; text = words }
-                    }
+                    let words = text, seen = made ?? shelf.saw ?? version
+                    if shelf.there { go(words, shelf.take(), seen) } // Nothing to wait for.
+                    else { Task { if let files = await store.files(for: key, words, start: start) { go(words, files, seen) } } }
                 } label: {
                     Image(systemName: editing == nil ? "arrow.up" : "checkmark").font(.title3.bold()).dynamicTypeSize(...DynamicTypeSize.xLarge)
                         .frame(width: 50, height: 50).foregroundStyle(.white).background(Theme.fill, in: .circle)
@@ -596,9 +592,30 @@ struct TalkBar: View {
             made = now.filled && now != start ? made ?? version : nil
             store.versions[key] = made
         }
+        .onChange(of: shelf.round) {
+            guard editing == nil || store.words[key] != nil else { return } // While you change old words, the box simply closes.
+            text = store.words[key] ?? start
+            made = store.words[key] == nil ? nil : store.versions[key]
+        }
         .onChange(of: on) { store.typing(on, by: me); box?.on = on }
         .onDisappear { store.typing(false, by: me); box?.on = false } // Always: a page can go away before the phone says that its box is closed.
     }
-    private var changed: Bool { made != nil && made != version }
-    private var ready: Bool { text.filled && text != start && !changed && !(sent && editing != nil) }
+    private func go(_ typed: String, _ files: [Attached], _ seen: String) {
+        if editing == nil { text = start } // While you change old words, the box simply closes.
+        sent = true
+        store.words[key] = nil
+        Task {
+            // Not saved? Then your words come back, and your files, too.
+            let saved = await send(Shelf.together(typed, files), files)
+            sent = false
+            guard (store.words[key] ?? "").isEmpty || store.words[key] == start, shelf.files.isEmpty else { // Already busy with the next one.
+                if !saved { store.giveBack(Shelf.together(typed, files, sent: false)) }
+                return
+            }
+            if saved { store.words[key] = nil; store.versions[key] = nil; return }
+            store.putBack(typed, key, seen, files: files)
+        }
+    }
+    private var changed: Bool { made.map { $0 != version } == true || shelf.saw.map { $0 != version } == true }
+    private var ready: Bool { (text.filled && text != start || !shelf.files.isEmpty) && !changed && !shelf.busy && !(sent && editing != nil) }
 }

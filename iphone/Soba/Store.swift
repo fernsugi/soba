@@ -22,6 +22,12 @@ import SwiftUI
     @ObservationIgnored var words: [String: String] = [:]
     /// Which version of a question or a draft those words are for.
     @ObservationIgnored var versions: [String: String] = [:]
+    /// The photos and files next to those words.
+    @ObservationIgnored private var shelves: [String: Shelf] = [:]
+    /// Small copies of the photos you sent or looked at. Only while the sheet is open, and never in the phone's files.
+    @ObservationIgnored private var pictures: [String: UIImage] = [:]
+    /// You tapped Send for these words, and a file is still going up.
+    @ObservationIgnored private var uploading: [String: String] = [:]
     /// Someone is typing or talking into a box. New data waits until they're done.
     private(set) var typing = false
     @ObservationIgnored private var typist: UUID?
@@ -50,6 +56,9 @@ import SwiftUI
         var soba: Soba
         var demo: Bool
         var visit: Int
+        var files: [Attached] = []
+        /// What a note says about it. It's still `going` out? Then the phone may stop the app at any moment, and nobody knows what got there.
+        @MainActor func note(going: Bool = false) -> String { files.reduce(text) { all, f in f.link.map { all.replacingOccurrences(of: "\n" + $0, with: f.below(going: going)) } ?? all } }
     }
     @ObservationIgnored private var changes: [Change] = []
     /// The change you can still undo.
@@ -137,21 +146,22 @@ import SwiftUI
     }
     /// Writes down what isn't in the sheet yet, in case the phone stops the app.
     private func remember() {
-        let list = left ? [] : lostOnes + changes.filter { !$0.demo }.map(\.text)
+        let list = left ? [] : lostOnes + (isDemo ? [] : uploading.values.sorted()) + changes.filter { !$0.demo }.map { $0.note(going: true) }
         if list.isEmpty { memory.removeObject(forKey: Self.unsent) } else { memory.set(list.joined(separator: "\n"), forKey: Self.unsent) }
     }
     private func lose(_ c: Change) {
         guard !c.demo else { return }
         if left { tellMissing(); return }
-        lostOnes.append(c.text)
+        lostOnes.append(c.note())
         noteLost()
     }
     /// Your words only show on your own open page. Signed out, or in the made-up data, they wait.
     private func noteLost() { if phase == .open, !isDemo { notice = Self.lost(lostOnes.joined(separator: "\n")) } }
     /// Not saved? Then your words go back into their box at once.
-    func putBack(_ text: String, _ key: String, _ version: String) {
+    func putBack(_ text: String, _ key: String, _ version: String, files: [Attached] = []) {
         guard !left else { return }
         words[key] = text; versions[key] = version
+        shelf(key).putBack(files, for: version)
         freeWords()
     }
     /// Half words whose box is gone, because someone changed, answered or moved that item. They come back as a note, so they never get stuck.
@@ -162,13 +172,19 @@ import SwiftUI
             boxes.insert(i.said.filled ? "edit-reply-\(i.id)" : i.id)
             if i.tab == .out, !i.answered { boxes.insert("edit-request-\(i.id)") }
         }
-        for (key, text) in words where versions[key] != nil && !boxes.contains(key) {
-            words[key] = nil; versions[key] = nil
+        for key in Set(words.keys).union(shelves.keys) where !boxes.contains(key) {
+            let files = shelves[key]?.files ?? [], mine = versions[key] != nil
+            guard mine || !files.isEmpty else { continue }
+            let text = Shelf.together(mine ? words[key] ?? "" : "", files, sent: false)
+            words[key] = nil; versions[key] = nil; uploading[key] = nil; shelves[key]?.clear()
             if text.filled { giveBack(text) }
         }
     }
-    /// You decided already, with a button. So half words in that box may go.
-    func settled(_ item: Item) { words[item.id] = nil; versions[item.id] = nil }
+    /// You decided already, with a button. So half words in that box may go. Did you tap Send for them, too, and a file was still going up? Then you get them in a note.
+    func settled(_ item: Item) {
+        if let sent = uploading.removeValue(forKey: item.id) { giveBack(sent) }
+        words[item.id] = nil; versions[item.id] = nil; shelves[item.id]?.clear()
+    }
     /// Words that came back while you were typing the next ones. They get their own note, so nothing is lost.
     func giveBack(_ words: String) {
         guard !isDemo, !left, !lostOnes.contains(where: { $0.contains(words.trimmed) }) else { return }
@@ -315,7 +331,7 @@ import SwiftUI
     /// Google wants a new sign-in. The next person could be someone else, and Soba can't know. So nothing you wrote stays on the phone.
     private func expired(_ e: SobaError) {
         let stopped = stopWaiting() // It never goes out with someone else's sign-in.
-        let unsaved = stopped || !lostOnes.isEmpty || changes.contains { !$0.demo } || words.values.contains(where: \.filled)
+        let unsaved = stopped || !lostOnes.isEmpty || changes.contains { !$0.demo } || words.values.contains(where: \.filled) || shelves.values.contains { !$0.files.isEmpty }
         close(); forget()
         missing = say("Some words weren’t saved. After you sign in, please look if it’s all there.")
         problem = e.text; if unsaved { tellMissing() }
@@ -323,9 +339,10 @@ import SwiftUI
     /// Your words are gone from every box and note, and from the phone's memory.
     private func forget() {
         left = true; noteWaits = false; notice = nil
-        lostOnes = []; sent = []; doubts = []; words = [:]; realWords = [:]; versions = [:]
+        lostOnes = []; sent = []; doubts = []; words = [:]; realWords = [:]; versions = [:]; clearShelves()
         remember()
     }
+    private func clearShelves() { for s in shelves.values { s.clear() }; shelves = [:]; uploading = [:]; pictures = [:] }
     /// Only says that something is missing, never what.
     private func tellMissing() {
         guard phase == .welcome else { show(missing, for: 8); return }
@@ -359,6 +376,7 @@ import SwiftUI
     /// Back to the start page.
     private func close() {
         if isDemo { words = realWords; realWords = [:] }
+        clearShelves()
         visit += 1; saving = false
         phase = .welcome; real = nil; data = nil; held = nil; typing = false; typist = nil; soba = nil; toast = nil; isDemo = false
     }
@@ -425,10 +443,67 @@ import SwiftUI
         if now == visit { await load(soba) }
     }
 
+    // MARK: photos and files
+
+    func shelf(_ key: String) -> Shelf {
+        if let s = shelves[key] { return s }
+        let s = Shelf { [weak self] in await self?.bring($0) ?? false } tell: { [weak self] in self?.show($0, for: 5) }
+        shelves[key] = s
+        return s
+    }
+    /// Brings a file on its way, while you still write. Doesn't it get there? Then a short note says why, and it stays next to your words.
+    private func bring(_ f: Attached) async -> Bool {
+        guard let soba else { return false }
+        let now = visit
+        do { try await Self.awake { try await soba.backend.bring(f) } } catch {
+            guard now == visit, !Task.isCancelled else { return false }
+            if let e = error as? SobaError, e.signedOut { expired(e) } else { show(Self.words(error), for: 8) }
+            return false
+        }
+        return now == visit && !Task.isCancelled
+    }
+    /// You tapped Send, and something is still going up. Your words wait for it, also when you go to another page meanwhile. Nil: it all stays in the box.
+    func files(for key: String, _ typed: String, start: String = "") async -> [Attached]? {
+        let shelf = shelf(key), all = shelf.files.count, note = say("Uploading… Then it goes out by itself.")
+        guard !shelf.busy else { return nil }
+        commit() // The one before is decided now.
+        uploading[key] = Shelf.together(typed, shelf.files, sent: false); remember()
+        show(note, for: 600)
+        await Self.awake { await shelf.wait() }
+        if toast?.text == note { toast = nil }
+        guard uploading.removeValue(forKey: key) != nil else { return nil } // The card went away, or you signed out. Then it's in a note now, or forgotten.
+        let same = shelf.files.count == all && (words[key] ?? start) == typed
+        if same, shelf.there { words[key] = nil; return shelf.take() }
+        remember()
+        if !same, toast == nil { show(say("You changed something. Tap the send button once more."), for: 5) } // Is another note there? Then that one says why.
+        return nil
+    }
+    /// A small copy of a photo that Soba saved. You just sent it? Then it's here already. Else it comes from your Drive.
+    func picture(_ file: SentFile) async -> UIImage? {
+        if let small = pictures[file.id] { return small }
+        let now = visit
+        guard let soba, let mark = file.mark, let data = try? await soba.backend.photo(mark), let small = await Opening.copy(data), now == visit else { return nil }
+        pictures[file.id] = small
+        return small
+    }
+    /// Asks the phone for a little more time, so this goes on when you leave the app in the middle of it.
+    private static func awake<T>(_ work: () async throws -> T) async rethrows -> T {
+        var id = UIBackgroundTaskIdentifier.invalid
+        func end() { if id != .invalid { UIApplication.shared.endBackgroundTask(id); id = .invalid } }
+        id = UIApplication.shared.beginBackgroundTask { end() }
+        defer { end() }
+        return try await work()
+    }
+
+    // MARK: saving
+
     /// Shows the change at once and saves it. Returns true when the sheet has it.
-    @discardableResult func save(_ text: String, done: String? = nil, show: @escaping (inout Snapshot) -> Void = { _ in },
+    /// `files` go first. So a link in your sheet always leads to a file that's there.
+    @discardableResult func save(_ text: String, done: String? = nil, files: [Attached] = [], show: @escaping (inout Snapshot) -> Void = { _ in },
                                  _ work: @escaping (Soba) async throws -> Void) async -> Bool {
-        guard let c = make(text, done, show, work) else { return false }
+        guard var c = make(text, done, show, files.isEmpty ? work : { try await $0.backend.save(files); try await work($0) }) else { return false }
+        c.files = files
+        for f in files { pictures[f.mark ?? f.name] = f.small } // So you see your photo right away.
         Self.hideKeyboard()
         commit()
         changes.append(c); remember(); draw()

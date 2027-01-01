@@ -1343,6 +1343,54 @@
         }
       }
     },
+    "%@ is too big. 10 MB is the most." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 파일이 너무 커요. 10메가바이트까지예요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は大きすぎます。10メガバイトまでです。"
+          }
+        }
+      }
+    },
+    "%@ is still in “Soba files” in your Drive." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 파일이 아직 Google 드라이브의 “Soba files”에 있어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は、まだGoogleドライブの「Soba files」に残っています。"
+          }
+        }
+      }
+    },
+    "%@ may be in “Soba files” in your Drive already." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 파일이 이미 Google 드라이브의 “Soba files”에 있을 수도 있어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は、すでにGoogleドライブの「Soba files」に入っているかもしれません。"
+          }
+        }
+      }
+    },
     "%@%@" : {
       "localizations" : {
         "en" : {
@@ -1512,6 +1560,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "質問が届いたら"
+          }
+        }
+      }
+    },
+    "Add photos or files" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진이나 파일 추가"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真やファイルを追加"
           }
         }
       }
@@ -1920,6 +1984,22 @@
         }
       }
     },
+    "Files" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイル"
+          }
+        }
+      }
+    },
     "Finished things rest in Bin. The little book there turns them into your Book." : {
       "localizations" : {
         "ko" : {
@@ -1932,6 +2012,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保管箱に入ります。そこにある小さな本を押すと、1冊の本にまとまります。"
+          }
+        }
+      }
+    },
+    "Five at a time, please." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 번에 5개까지예요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一度に5つまでです。"
           }
         }
       }
@@ -2224,6 +2320,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "進行中"
+          }
+        }
+      }
+    },
+    "(It may be in “Soba files” in your Drive already.)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(이미 Google 드라이브의 “Soba files”에 있을 수도 있어요.)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（すでにGoogleドライブの「Soba files」に入っているかもしれません。）"
           }
         }
       }
@@ -2744,6 +2856,70 @@
         }
       }
     },
+    "Paste" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "붙여넣기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペースト"
+          }
+        }
+      }
+    },
+    "Photo" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真"
+          }
+        }
+      }
+    },
+    "Photos" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真"
+          }
+        }
+      }
+    },
+    "Photos and files need a new sign-in, just once. Sign out under More, then sign in again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진과 파일을 보내려면 한 번만 다시 로그인해 주세요. “더보기”에서 로그아웃한 뒤 다시 로그인하면 돼요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真やファイルを送るには、一度だけログインし直してください。「その他」でログアウトしてから、もう一度ログインします。"
+          }
+        }
+      }
+    },
     "Pick your sheet" : {
       "localizations" : {
         "ko" : {
@@ -2884,6 +3060,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全文を読む"
+          }
+        }
+      }
+    },
+    "Remove %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 빼기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を外す"
           }
         }
       }
@@ -3211,6 +3403,22 @@
     },
     "Soba" : {
       "shouldTranslate" : false
+    },
+    "Soba can’t open %@." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 파일을 열 수 없어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を開けません。"
+          }
+        }
+      }
     },
     "Soba only opens a sheet you picked. Please pick yours once. Not in the list? Then try another Google account." : {
       "localizations" : {
@@ -3565,6 +3773,22 @@
         }
       }
     },
+    "There’s no photo to paste." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "붙여넣을 사진이 없어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペーストできる写真がありません。"
+          }
+        }
+      }
+    },
     "This changed. Read it again." : {
       "localizations" : {
         "ko" : {
@@ -3662,6 +3886,22 @@
         }
       }
     },
+    "Try %@ again" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 다시 시도하기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@をもう一度試す"
+          }
+        }
+      }
+    },
     "Try again" : {
       "localizations" : {
         "ko" : {
@@ -3738,6 +3978,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最新の状態・%@"
+          }
+        }
+      }
+    },
+    "Uploading…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업로드 중…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップロード中…"
+          }
+        }
+      }
+    },
+    "Uploading… Then it goes out by itself." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업로드 중이에요. 끝나면 자동으로 보내요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップロード中です。終わったら自動で送ります。"
           }
         }
       }
@@ -4094,6 +4366,22 @@
         }
       }
     },
+    "You changed something. Tap the send button once more." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내용이 바뀌었어요. 보내기 버튼을 한 번 더 눌러 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入力内容が変わりました。もう一度、送るボタンを押してください。"
+          }
+        }
+      }
+    },
     "You read it first, then tap “Send it”. Your AI may ask again in its own chat." : {
       "localizations" : {
         "ko" : {
@@ -4266,6 +4554,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "答えが届きました"
+          }
+        }
+      }
+    },
+    "Your file isn’t saved yet. Please try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일이 아직 저장되지 않았어요. 다시 시도해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルはまだ保存されていません。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Your Google Drive is full. Make some room, then try again." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google 드라이브가 가득 찼어요. 공간을 비운 뒤 다시 시도해 주세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Googleドライブがいっぱいです。空きを作ってから、もう一度お試しください。"
           }
         }
       }

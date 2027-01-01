@@ -77,8 +77,8 @@ struct HomePage: View {
             .onChange(of: store.undone) { if let gone, mine.contains(where: { $0.id == gone }) { current = gone } }
         } bar: {
             if store.data != nil {
-                TalkBar(key: "ask", hint: say("What do you need?")) { words in
-                    await store.save(say("Your request: \(words)"), done: say("Sent to the team 📮"), show: { $0.ask(words.trimmed) }) { try await $0.ask(words); store.watch(words) }
+                TalkBar(key: "ask", hint: say("What do you need?")) { words, files in
+                    await store.save(say("Your request: \(words)"), done: say("Sent to the team 📮"), files: files, show: { $0.ask(words.trimmed) }) { try await $0.ask(words); store.watch(words) }
                 }
             }
         }
@@ -394,7 +394,7 @@ struct BinnedPage: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if old.label.filled { Tag(text: old.label) }
                     if old.item?.tab == .out {
-                        YouBox { Asked(text: old.title) }
+                        YouBox { Mine(text: old.item.flatMap { $0.cells[0].filled ? $0.cells[0].trimmed : nil } ?? old.title, big: true) }
                     } else {
                         if let it = old.item, it.tab != .task { NameTag(name: by?.name) }
                         Linked(by?.name != nil && old.item?.tab == .inbox ? by!.cells[0].trimmed : old.title, pick: true, exact: old.item?.tab == .draft, size: old.title.count > 90 ? .title3 : .title2, weight: .bold)
@@ -410,7 +410,7 @@ struct BinnedPage: View {
                     case .task: Part(say("Status"), Soba.shown(c[2])); Part(say("Priority"), Soba.shown(c[1])); Part(say("Until"), c[3])
                         if c[4].filled { VStack(alignment: .leading, spacing: 8) { NameTag(name: by?.name); Linked(c[4], pick: true) } }
                     }
-                    if it.tab != .task, it.said.filled { YouBox { Linked(it.said, pick: true) } }
+                    if it.tab != .task, it.said.filled { YouBox { Mine(text: it.said) } }
                 } else {
                     Part(nil, old.text.replacingOccurrences(of: " | ", with: "\n\n"))
                 }

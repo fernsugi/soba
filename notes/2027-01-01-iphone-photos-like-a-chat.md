@@ -1,0 +1,4 @@
+- iPhone: photos and files now work like in the browser version. Tap the + inside the box, and pick photos or files, or paste a photo. A big one is on its way the moment you pick it, and a ring shows how far it is. So Send is fast 📎
+- It becomes a file in your own Drive, in the folder “Soba files”, only after you tap Send. You take it out before that? Then it never was there.
+- You tap Send a bit early? Everything stays in the box, you read “Uploading…” on top, and then it goes out by itself.
+- It works for a wish, for a reply, and when you change one. Very big photos get a bit smaller, and Soba never asks for all your photos: it only gets the ones you pick.
