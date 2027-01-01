@@ -98,7 +98,7 @@ Read the saved copy and the original again. If anything is missing, changed or u
 
 Clear only saved values in one column. In uses rows 3 to 6, Out uses 3 to 5, and Draft and Task use 3 to 7. In Custom, clear only that one wish.
 
-💛 A gold reply goes out first, alone and in one single step, so a new word of the user can’t get lost: find and replace it with nothing, only in that one box, the whole box, same big and small letters. The tool’s answer says if it went. It went? Then clear the rest, but don’t touch the gold box again. It stayed? Read it again. Something new? Keep the card, and save it again. Nothing new? Your copy has a tiny slip: copy it again, letter by letter, and try once more. No reply? Don’t touch the gold box at all. Do it the same way when you take out only a reply. No find and replace in your tool? Look once more, right before you clear.
+💛 A gold reply goes out first, alone and in one single step. This helps protect a new reply that comes in the same moment. Find and replace the old reply with nothing: only in that one gold box, never in the whole tab. Take the whole text, same big and small letters. The tool’s answer says if it went. It went? Then clear the rest, but don’t touch the gold box again. It stayed? Read it again. Something new? Keep the card, and save it again. Nothing new? Your copy has a tiny slip: copy it again, letter by letter, and try once more. No reply? Don’t touch the gold box at all. Do it the same way when you take out only a reply. No find and replace in your tool? Look once more, right before you clear.
 
 ## ✨  4. Look again
 
