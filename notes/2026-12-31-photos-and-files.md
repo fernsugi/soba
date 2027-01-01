@@ -1,0 +1,3 @@
+- A try-out, not for everybody yet: photos and files in a request. Only the address https://fernsugi.github.io/soba/#files shows the + next to Send. You can also paste them, or drop them on the box.
+- They're saved in your own Google Drive, in the folder “Soba files”. Your sheet gets only their names and links. Soba never changes who can open a file.
+- You tap Send and go to another page? It still goes out. One didn't get saved, or you changed your words meanwhile? Then your words and your files stay in the box, and you tap Send again.

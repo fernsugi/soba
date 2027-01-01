@@ -207,6 +207,18 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
 ::placeholder { color: var(--soft); opacity: 1; font-size: min(1em, 34px); } /* Very big letters? The hint stops growing at twice the size, and the empty box, too. So the cards keep their room. */
 .talk textarea:placeholder-shown { font-size: min(1em, 34px); }
 .send { flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--fill); color: #fff; font-size: 16px; &:disabled { opacity: .35; } }
+.talk.drop textarea { border-color: var(--word); border-style: dashed; }
+/* Very big letters on a small phone: the hint stays on one line, so the cards keep their room. */
+.talk:has(.plus) { container-type: inline-size; }
+@container (width < 14rem) { .field:has(> .plus) textarea:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+.plus { position: relative; flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--fill); color: #fff; font-size: 18px; input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; } &:has(input:focus-visible) { outline: 3px solid var(--word); } }
+.shelf { display: flex; gap: 10px; padding: 6px 8px 12px 0; overflow-x: auto; scrollbar-width: none; &[hidden] { display: none; } }
+.file {
+  position: relative; flex: none; display: flex; align-items: center; max-width: 200px; min-height: 72px; padding: 8px 34px 8px 14px; border-radius: 16px; background: var(--card);
+  &.photo { padding: 0; canvas { display: block; width: 72px; height: 72px; border-radius: 16px; } }
+  .lines { display: grid; min-width: 0; font-size: .882rem; } .filename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .soft { color: var(--soft); }
+  .off { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 32px; height: 32px; border: 3px solid var(--bg); border-radius: 50%; background: var(--fill); color: #fff; font-size: 11px; }
+}
 .editing { display: flex; align-items: center; justify-content: space-between; margin-top: -8px; padding: 0 6px; gap: 12px; &[hidden] { display: none; } > button { flex: none; max-width: 50%; } > span { display: flex; align-items: center; gap: 6px; color: var(--word); font-size: .882rem; font-weight: 600; } }
 
 /* The tabs float. With a keyboard open they make room. */
