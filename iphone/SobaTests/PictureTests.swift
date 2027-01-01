@@ -7,8 +7,8 @@ import XCTest
     /// A sheet that doesn't open.
     private struct Shut: Backend {
         let why: Error
-        func read(_ areas: [Area]) async throws -> [Grid] { throw why }
-        func write(_ area: Area, _ values: Grid) async throws { throw why }
+        func read(_ areas: [Area]) async throws -> [[[String]]] { throw why }
+        func write(_ area: Area, _ values: [[String]]) async throws { throw why }
         func clear(_ area: Area) async throws { throw why }
         func append(under area: Area, _ row: [String]) async throws -> Area { throw why }
         func rows(of tab: String) async throws -> Int { throw why }
