@@ -785,18 +785,18 @@
         }
       }
     },
-    "• You picked Friday.\n• The room is free all evening.\n• The big pot is here. It fits six people." : {
+    "**You picked Friday!** 🎉\n\n## 🏠 The room\n- It’s free **all evening**.\n\n## 🍲 The pot\n- The **big pot** is here.\n- It fits **six people**." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• 금요일로 정했어요.\n• 방은 저녁 내내 비어 있어요.\n• 큰 냄비가 왔어요. 6인분이 들어가요."
+            "value" : "**금요일로 정했어요!** 🎉\n\n## 🏠 방\n- **저녁 내내** 비어 있어요.\n\n## 🍲 냄비\n- **큰 냄비**가 왔어요.\n- **6인분**이 들어가요."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• 金曜日に決まりました。\n• 部屋は、その夜ずっと空いています。\n• 大きなおなべが届きました。6人分作れます。"
+            "value" : "**金曜日に決まりました！** 🎉\n\n## 🏠 部屋\n- その夜は**ずっと**空いています。\n\n## 🍲 おなべ\n- **大きなおなべ**が届きました。\n- **6人分**作れます。"
           }
         }
       }
@@ -817,18 +817,18 @@
         }
       }
     },
-    "• Emma brings the drinks.\n• You bring the noodles." : {
+    "**Everybody brings a little.** 🙌\n\n## 🍜 You\n- **Noodles** for six\n- The **big pot**\n\n## 🥤 Your friends\n- The **drinks**\n- A good mood" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• 음료는 엠마가 가져와요.\n• 국수는 내가 가져가요."
+            "value" : "**다 같이 조금씩 가져와요.** 🙌\n\n## 🍜 나\n- **국수** 6인분\n- **큰 냄비**\n\n## 🥤 친구들\n- **음료**\n- 즐거운 마음"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "• エマは飲み物。\n• 自分はそば。"
+            "value" : "**みんなで少しずつ持ち寄ります。** 🙌\n\n## 🍜 自分\n- **そば** 6人分\n- **大きなおなべ**\n\n## 🥤 友だち\n- **飲み物**\n- 楽しい気分"
           }
         }
       }
@@ -865,18 +865,18 @@
         }
       }
     },
-    "The tiny place behind the station. Go before noon, because it fills up fast." : {
+    "**The tiny place behind the station.**\n\n## 🕛 When to go\n- **Before noon:** it fills up fast." : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "역 뒤에 있는 작은 가게예요. 금방 자리가 차니까 12시 전에 가세요."
+            "value" : "**역 뒤에 있는 작은 가게예요.**\n\n## 🕛 언제 갈까요\n- **12시 전**이 좋아요. 금방 자리가 차요."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "駅の裏にある小さなお店です。すぐ満席になるので、お昼前に行くのがおすすめです。"
+            "value" : "**駅の裏にある小さなお店です。**\n\n## 🕛 行く時間\n- **お昼前**がおすすめです。\n- すぐ満席になります。"
           }
         }
       }
