@@ -227,6 +227,7 @@ struct RoomPage: View {
                             if b.role.filled { Fold(text: b.role, size: .subheadline).padding(.top, 4) }
                         }.besides(56) { Face(color: store.color(b.name), size: 42, resting: !b.now.filled) }.padding(16)
                     }
+                    if store.isDemo { Quiet(say("They’re only made up here. Soba works with the real ones, but it isn’t made by OpenAI, Anthropic or Google.")) }
                 case .book:
                     BookList(all: d)
                 case .bin:
@@ -334,7 +335,7 @@ private struct MakeBook: View {
                     }
                 }
             } message: {
-                Text(waiting ? "Your AIs are writing it. Look again a bit later." : "Your AIs read Hall and Bin and write the good parts in your Book. Nothing gets deleted.")
+                Text(waiting ? "Your AIs are writing it. Look again a bit later." : "Your AIs write the good parts of Hall and Bin in your Book. Then the old rows move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.")
             }
     }
 }

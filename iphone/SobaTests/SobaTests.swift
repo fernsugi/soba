@@ -967,8 +967,13 @@ final class SobaTests: XCTestCase {
         await sheet.set("Out", 4, col, "⏳ I'm on it! — Mochi"); s = try await soba.load(); XCTAssertTrue(s.bookOnItsWay)
         await sheet.set("Out", 4, col, "Your Book is ready! — Mochi"); s = try await soba.load(); XCTAssertFalse(s.bookOnItsWay)
         // The browser version, or an older app, may ask with a few more words.
-        await sheet.set("Out", 3, col, "Please make my Book 📖 Write the good parts of Bin in it, then move the old things to the Freezer."); await sheet.set("Out", 4, col, "")
-        s = try await soba.load(); XCTAssertTrue(s.bookOnItsWay)
+        await sheet.set("Out", 4, col, "")
+        for words in ["Please make my Book 📖 Write the good parts of Bin in it, then move the old things to the Freezer.", "Please make my Book", " please make my book!\n", "Make my Book."] { // You can write it yourself, too.
+            await sheet.set("Out", 3, col, words); s = try await soba.load(); XCTAssertTrue(s.bookOnItsWay, words)
+        }
+        for words in ["Please make my booking for Friday", "Please make my Book page about food shorter", "Who can make my Book?"] {
+            await sheet.set("Out", 3, col, words); s = try await soba.load(); XCTAssertFalse(s.bookOnItsWay, words)
+        }
     }
     func testBinButtonsCoverEverything() {
         func kind(_ t: String) -> Binned.Kind { Binned(row: 2, when: "", text: t).kind }

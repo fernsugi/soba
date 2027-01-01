@@ -44,6 +44,12 @@ a { color: var(--word); }
 h1.words, .words h1 { font-weight: 400; }
 .title, .big, .button, .plain { text-wrap: pretty; }
 .words { line-height: 1.4; }
+/* In a list, a long line goes on under its words and not under the dot, with a little air before the next one. A quote has a soft green line next to it. */
+.point { --deep: 0em; --dot: 1em; --room: calc(var(--deep) + var(--dot)); display: block; padding-inline-start: var(--room); &.next { margin-top: .3em; }
+  &.box { --dot: 1.75em; } &.n1 { --dot: 1.35em; } &.n2 { --dot: 1.95em; } &.n3 { --dot: 2.55em; }
+  &.deep1 { --deep: 1em; } &.deep2 { --deep: 2em; } &.deep3 { --deep: 3em; } &.deep4 { --deep: 4em; }
+  > .sign { display: inline-block; min-width: var(--room); margin-inline-start: calc(-1 * var(--room)); white-space: pre; } }
+.quote { position: relative; display: block; padding-inline-start: 13px; &::before { content: ''; position: absolute; inset-block: .15em; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--word); opacity: .4; } }
 /* **Bold**, `code` and links from the helpers. */
 code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, currentColor 9%, transparent); font: .9em ui-monospace, 'SF Mono', Menlo, monospace; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .head { font-size: 1.15em; }
@@ -61,7 +67,7 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
 .header > div:first-child:not(.menu) { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .header h1 { font-size: min(2rem, 8.7vw, 12vh); font-weight: 700; line-height: max(42px, 1.15em); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header.over { justify-content: space-between; padding: calc(4px + env(safe-area-inset-top)) 16px 8px; }
-.status { display: flex; align-items: center; gap: 6px; font-size: .765rem; color: var(--soft); }
+.status { display: flex; align-items: center; gap: 6px; font-size: min(.765rem, 7vw); color: var(--soft); }
 .status::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--word); }
 .status.gold::before { background: var(--gold); }
 .mood { flex: none; width: 52px; transition: opacity .2s; }
@@ -90,7 +96,6 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
 .plain { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--word); font-size: .882rem; font-weight: 600; text-decoration: none; }
 .plain.wide { justify-content: center; width: 100%; margin: -6px 0; }
 .plain.soft { color: var(--soft); font-size: inherit; font-weight: 400; }
-.plain.light { justify-content: center; text-align: center; color: #fff; font-size: inherit; font-weight: 400; }
 .quick { display: flex; gap: 10px; }
 .quick .button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; }
 .quick.tall { flex-direction: column; }
@@ -193,7 +198,7 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
 
 /* The box to type in stays at the bottom, right above the keyboard. */
 .bar { position: relative; z-index: 2; padding: 10px 12px calc(var(--tabs) + 10px); border-top: 1px solid var(--line); background: var(--bg); }
-.field { display: flex; align-items: flex-end; gap: 8px; }
+.field { position: relative; display: flex; align-items: flex-end; gap: 8px; }
 .talk textarea {
   flex: 1; min-width: 0; height: 50px; max-height: min(11.3rem, 34dvh); padding: 12px 18px; border: 1px solid var(--line); border-radius: 25px; outline: 0; resize: none; background: var(--card); line-height: 1.4;
   &:focus { border-color: var(--word); box-shadow: 0 0 0 .5px var(--word); }
@@ -201,6 +206,32 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
 ::placeholder { color: var(--soft); opacity: 1; font-size: min(1em, 34px); } /* Very big letters? The hint stops growing at twice the size, and the empty box, too. So the cards keep their room. */
 .talk textarea:placeholder-shown { font-size: min(1em, 34px); }
 .send { flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--fill); color: #fff; font-size: 16px; &:disabled { opacity: .35; } }
+.talk.drop textarea { border-color: var(--word); border-style: dashed; }
+/* The + sits in the middle of the last line. Big letters on a small phone? Then the hint gets a bit smaller, so it stays on one line next to the +, and the cards keep their room. */
+.talk:has(.plus) { container-type: inline-size; }
+.field:has(> .plus) { --letter: 1rem; &:has(textarea:placeholder-shown) { --letter: min(1rem, 34px, max(16px, (100cqi - 130px) / 9.4)); } textarea { padding-left: 52px; } textarea:placeholder-shown { font-size: var(--letter); white-space: nowrap; overflow: hidden; &::placeholder { overflow: hidden; text-overflow: ellipsis; } } }
+.plus { position: absolute; left: 7px; bottom: calc(.7 * var(--letter) - 5px); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--tint); color: var(--word); font-size: 18px; input { position: absolute; inset: -7px auto auto -7px; width: 48px; height: 50px; opacity: 0; cursor: pointer; } &:has(input:focus-visible) { outline: 3px solid var(--word); } &:has(input:disabled) { opacity: .35; } }
+.shelf { display: flex; gap: 10px; padding: 6px 8px 12px 0; overflow-x: auto; scrollbar-width: none; &[hidden] { display: none; } }
+.file {
+  position: relative; flex: none; display: flex; align-items: center; gap: 10px; max-width: 200px; min-height: 72px; padding: 8px 34px 8px 14px; border-radius: 16px; background: var(--card);
+  &.photo { align-self: center; width: 72px; height: 72px; padding: 0; background: var(--tint); canvas { display: block; width: 72px; height: 72px; border-radius: 16px; } .veil { position: absolute; z-index: 1; inset: 0; border-radius: 16px; background: #0007; color: #fff; font-size: 24px; } }
+  .veil { flex: none; display: grid; place-items: center; color: var(--word); font-size: 22px; }
+  .lines { display: grid; min-width: 0; font-size: .882rem; } .filename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .soft { color: var(--soft); white-space: nowrap; }
+  .off { position: absolute; z-index: 2; top: -6px; right: -6px; display: grid; place-items: center; width: 32px; height: 32px; border: 3px solid var(--bg); border-radius: 50%; background: var(--fill); color: #fff; font-size: 11px; }
+}
+.ring { width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; rotate: -90deg; circle { transition: stroke-dasharray .3s; } .rail { opacity: .3; } }
+.thumb { flex: none; display: block; width: 52px; height: 52px; border-radius: 12px; object-fit: cover; }
+.onefile {
+  display: grid; gap: 4px; text-align: center; overflow-wrap: anywhere;
+  /* The photo comes first, then its name. All of it fits on one screen, so no button hides behind the tabs. */
+  .thumb { order: -1; margin: 0 auto 12px; } svg.thumb { width: min(40%, 130px); height: auto; border-radius: 22px; } canvas.thumb { width: auto; height: auto; max-width: 100%; max-height: max(200px, 100vh - 25rem); border-radius: 22px; }
+  h1 { font-size: 1.176rem; }
+}
+.filedo { text-align: center; }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; max-width: 24rem; margin: 0 auto 12px; }
+.act { flex: 1 0 min(100%, 5.2em); display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 68px; padding: 10px 4px; border-radius: 18px; background: var(--card); color: var(--word); font-size: .882rem; font-weight: 600; text-decoration: none; word-break: keep-all; overflow-wrap: break-word; .icon { width: 24px; } &:active { opacity: .7; } }
+.filecard { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; border-radius: 18px; text-align: start; .title { flex: 1; min-width: 0; font-size: inherit; font-weight: 600; line-height: inherit; overflow-wrap: anywhere; } }
+.filecards { display: grid; gap: 10px; .you & { margin-top: 12px; } }
 .editing { display: flex; align-items: center; justify-content: space-between; margin-top: -8px; padding: 0 6px; gap: 12px; &[hidden] { display: none; } > button { flex: none; max-width: 50%; } > span { display: flex; align-items: center; gap: 6px; color: var(--word); font-size: .882rem; font-weight: 600; } }
 
 /* The tabs float. With a keyboard open they make room. */
@@ -223,15 +254,16 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
 .toasts.high .toast { top: -70px; }
 .header > * { transition: opacity .2s; }
 .header:has(+ .high > .toast) > * { opacity: 0; }
-.toasts.low .toast { inset: auto 16px 12px; animation-name: fade; }
-.toasts.low:last-child .toast { bottom: calc(var(--tabs) + 12px); }
-.typing .toasts.low:last-child .toast { bottom: 12px; }
 .toast { position: absolute; inset: 2px 16px auto; display: flex; align-items: center; gap: 12px; padding: 15px 18px; border-radius: 26px; background: #1d2a22; color: #fff; box-shadow: 0 5px 14px #0000002e; animation: drop .25s ease-out; > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } &.act { padding: 6px 6px 6px 18px; } }
+/* While Google waits for you, its message stays. It really takes the title's place, or the words under “Back” make room. So it never covers anything. */
+.toasts.stay { height: auto; .toast { position: relative; inset: auto; margin: 2px 16px 8px; font-size: min(1rem, 7vw, 6vh); } }
+.toasts.high.stay .toast { margin: calc(11px + env(safe-area-inset-top)) 16px 14px; }
+.header:has(+ .high.stay) { position: absolute; pointer-events: none; }
 .pill { flex: none; min-height: 44px; padding: 0 18px; border-radius: 99px; background: var(--gold); color: var(--on-gold); font-weight: 700; &:active { opacity: .7; } }
 /* Very big letters: the words get the whole width, and the button sits where the message starts. So you can always reach “Undo”. */
 @container (width < 12rem) {
   .toast.act { flex-direction: column-reverse; align-items: stretch; padding: 12px; > span { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; } }
-  .toasts.low .toast.act { flex-direction: column; > span { display: block; } }
+  .stay .toast.act { flex-direction: column; > span { display: block; } }
 }
 
 /* Back, and the small menu. */
@@ -248,7 +280,9 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
   .header h1 { font-size: 1.75rem; }
   .header.over { min-height: 60px; padding: 12px 16px 4px; }
   .high .toast { top: -64px; }
+  .high.stay .toast { top: auto; margin: 12px 16px 8px; }
   .header > .toasts { flex: 1; height: 44px; margin: 0; .toast { inset: -6px 12px auto -8px; } } /* Next to the buttons. */
+  .header > .stay { height: auto; .toast { inset: auto; margin: -6px 12px 6px -8px; } }
   .round { box-shadow: 0 1px 8px #0000001f; }
 }
 .desk.three {
@@ -286,6 +320,8 @@ nav.side {
   .page > .over { position: absolute; z-index: 6; inset: 0 0 auto; pointer-events: none; > * { pointer-events: auto; } }
   .page > .over ~ .scroll > .column { padding-top: 60px; }
   .page > .over + .toasts .toast { top: 56px; }
+  .page > .over + .stay { .toast { top: auto; margin: 4px 72px; } + .scroll > .column { padding-top: 8px; } } /* Between “Back” and the menu. */
+  @media (orientation: landscape) { .stay .toast.act { flex-direction: row; align-items: center; padding: 2px 2px 2px 16px; font-size: min(1rem, 5vh); > span { flex: 1; } } } /* Only as tall as its button, so you still see the card while you type. */
 }
 
 /* Little windows. */

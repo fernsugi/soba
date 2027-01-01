@@ -1,0 +1,1 @@
+- Browser: lists are easier to read. A long line goes on under its first word and not under the dot, there is a little air between two points, and a quote has a soft green line next to it. In a list with ten steps, all words start at the same place. The iPhone app gets the same.

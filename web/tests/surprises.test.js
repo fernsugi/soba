@@ -1,7 +1,7 @@
 // The pages with a pretend Google when something surprising happens: no net, a clear no, or a friend who writes at the same time.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { address, browser, focused, google, PHONE, sheet, signedIn, skip, tell, typed, WIDE } from './kitchen.mjs';
+import { address, browser, focused, google, HALF, PHONE, sheet, signedIn, skip, tell, typed, WIDE } from './kitchen.mjs';
 
 test('new data never touches the box you type in', { skip }, async () => {
   const p = await signedIn();
@@ -58,6 +58,36 @@ test('Google’s hour is over: one tap goes on, right where you were', { skip },
   assert.equal(await typed(p), 'Noodles?');
   assert.equal((await sheet()).Out[2].length, 4, 'nothing was sent by itself');
   await p.tap('Send'); await p.sees('Sent to the team');
+});
+test('while Google waits for you, its button is on top, and nothing is under it', { skip }, async () => {
+  for (const [look, letters] of [[{ width: 320, height: 568 }], [{ width: 320, height: 568 }, '53px'], [{ width: 667, height: 375 }], [HALF], [WIDE]]) {
+    const p = await signedIn(look), what = JSON.stringify([look, letters]);
+    const fits = async (where) => assert.deepEqual(await p.run(() => {
+      const box = document.querySelector('.toast.act'), a = box.getBoundingClientRect(), b = box.closest('.page').querySelector('.scroll').getBoundingClientRect();
+      return { top: a.top >= 0 && a.top < 80, free: a.bottom <= b.top, room: b.height > innerHeight * 0.3 };
+    }), { top: true, free: true, room: true }, `${where} ${what}`);
+    if (letters) await p.run((size) => { document.documentElement.style.fontSize = size; }, letters);
+    await p.run(() => { google.over = true; return store.refresh(); }); await p.sees('one hour at a time'); await fits('a page with a title');
+    await p.run(() => document.querySelector('.focus button, .row').click()); await p.until(() => document.querySelector('.header.over')); await fits('a card');
+    await p.tap('Go on'); await p.tap('Miso'); await p.gone('one hour at a time'); await p.close();
+  }
+  // Nothing on the page yet? Then one message in the middle is enough.
+  const p = await signedIn(); await p.run(() => { store.data = null; google.over = true; return store.refresh(); }); await p.sees('one hour at a time');
+  assert.deepEqual(await p.run(() => [...document.querySelectorAll('button')].filter((b) => b.textContent === 'Go on').length), 1); await p.close();
+});
+test('the same on a small phone on its side with very big letters: you still see the card while you type', { skip }, async () => {
+  const p = await signedIn({ width: 568, height: 320 }); await p.run(() => { document.documentElement.style.fontSize = '53px'; });
+  await p.run(() => document.querySelector('.focus button, .row').click()); await p.until(() => document.querySelector('.header.over'));
+  await p.run(() => { google.over = true; return store.refresh(); }); await p.sees('one hour at a time');
+  await p.run(() => document.querySelector('.talk textarea').focus()); await p.type('Two lines'); await p.key('Enter', 8); await p.type('of words');
+  for (const longer of ['', 'Google lets us in for one hour at a time. Tap “Go on”, then do it again.']) {
+    if (longer) { await p.run((words) => store.say(words), longer); await p.sees('then do it again'); }
+    assert.deepEqual(await p.run(() => {
+      const [message, card, box, tabs] = ['.toast.act', '.scroll', '.talk textarea', '.tabs'].map((q) => document.querySelector(q).getBoundingClientRect());
+      return { card: card.height > 32, free: message.bottom <= card.top && card.bottom <= box.top, box: box.bottom <= (tabs.height ? tabs.top : innerHeight) };
+    }), { card: true, free: true, box: true }, longer || 'the short message');
+  }
+  assert.equal(await typed(p), 'Two lines\nof words'); await p.close();
 });
 test('three kinds of no: a clear one closes, an unclear no hides, “slow down” stays open', { skip }, async () => {
   const p = await signedIn();

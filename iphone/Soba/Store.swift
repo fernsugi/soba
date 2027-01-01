@@ -269,11 +269,13 @@ import SwiftUI
         lostOnes += gone.map { ($0.item == nil ? say("Your request: \($0.words)") : say("Your reply: \($0.words)")) }
         notice = Self.lost(lostOnes.joined(separator: "\n")); remember()
     }
-    func openDemo() async {
+    /// The made-up helpers in there do something by themselves, so the page looks again after every step.
+    func openDemo(step: Duration = LookAround.step) async {
         if !isDemo { realWords = words; words = [:] }
         isDemo = true
-        await open(DemoSheet())
+        await open(LookAround(step: step) { [weak self] in await self?.helperNews() })
     }
+    private func helperNews() async { if isDemo { await quietRefresh() } }
     var realSheet: Backend? { auth.ready && auth.signedIn ? GoogleSheets(sheetID: sheetID, auth: auth) : nil }
     private func openReal() async {
         isDemo = false
@@ -366,6 +368,7 @@ import SwiftUI
         guard typing != on else { return }
         typing = on
         if !on, let fresh = held { held = nil; real = fresh; draw(); lookForSent(in: fresh, from: heldTurn); freeWords() }
+        if !on, isDemo { Task { await helperNews() } } // A made-up helper may have answered while you were typing.
     }
     private func draw() {
         guard var s = real else { return }

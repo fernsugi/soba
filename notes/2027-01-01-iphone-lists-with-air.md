@@ -1,0 +1,1 @@
+- iPhone: lists are easier to read. A long line goes on under its first word and not under the dot, there is a little air between two points, and a quote has a soft green line next to it. Hold your finger on the words to copy all of them.

@@ -52,7 +52,7 @@ export async function open() {
         },
         async go(url) { await tell('Page.navigate', { url }); await page.until(() => document.readyState === 'complete' && document.querySelector('#soba h1')); },
         words: () => page.run(() => document.querySelector('dialog')?.innerText ?? document.querySelector('.app')?.innerText),
-        sees: (words) => page.until((w) => document.body.innerText.includes(w), words),
+        sees: (words, inside = 'body') => page.until((w, where) => [...document.querySelectorAll(where)].some((e) => e.innerText.includes(w)), words, inside),
         gone: (words) => page.until((w) => !document.body.innerText.includes(w), words),
         /** Where the middle of a button, link or box with these words is. It has to be on the screen, with nothing on top. */
         async spot(words, inside = 'body') {
@@ -71,7 +71,12 @@ export async function open() {
         async tapAt({ x, y }) {
           for (const type of ['mousePressed', 'mouseReleased']) await tell('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
         },
-        async tap(words, inside) { await page.tapAt(await page.spot(words, inside)); },
+        /** Going back takes the browser a tiny moment, and no finger is faster than that. So after “Back” it waits until you're really there. */
+        async tap(words, inside) {
+          const at = await page.spot(words, inside), before = words === 'Back' && await page.run(() => history.state);
+          await page.tapAt(at);
+          if (words === 'Back') await page.until((step) => history.state !== step, before);
+        },
         type: (words) => tell('Input.insertText', { text: words }),
         async key(key, modifiers = 0) { for (const type of ['keyDown', 'keyUp']) await tell('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: { Enter: 13, Escape: 27, Tab: 9, Backspace: 8, End: 35 }[key] ?? 0, modifiers, ...(key === 'Enter' && type === 'keyDown' && { text: '\r' }) }); },
         async picture(file) { const { data } = await tell('Page.captureScreenshot', { format: 'png' }); await writeFile(file, Buffer.from(data, 'base64')); },

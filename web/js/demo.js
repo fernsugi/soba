@@ -43,6 +43,10 @@ export class DemoSheet {
     await this.trouble?.('takeOut');
     if (this.get(tab, row, col) === words) this.set(tab, row, col, '');
   }
+  /** Nothing gets saved here, so there is no link. */
+  async photo() { return null; }
+  async bringFile(file) { file.link = ''; }
+  async saveFile() { await this.trouble?.('saveFile'); }
   async clear({ tab, row, col, rows, cols }) {
     await this.trouble?.('clear');
     for (let r = 0; r < rows; r += 1) for (let c = 0; c < cols; c += 1) this.set(tab, row + r, col + c, '');

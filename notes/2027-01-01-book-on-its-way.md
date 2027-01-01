@@ -1,0 +1,2 @@
+- Did you write “Please make my Book” in Out yourself, like the first page of a new Book says? Then the button in Bin knows it now, too, and says “Your Book is on its way”. So nobody asks two times.
+- iPhone: before your Book gets made, Soba says what happens to the old rows: they move to the Freezer, a hidden tab in your sheet. The browser said it already.
