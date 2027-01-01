@@ -592,6 +592,11 @@ struct TalkBar: View {
             made = now.filled && now != start ? made ?? version : nil
             store.versions[key] = made
         }
+        .onChange(of: shelf.round) {
+            guard editing == nil || store.words[key] != nil else { return } // While you change old words, the box simply closes.
+            text = store.words[key] ?? start
+            made = store.words[key] == nil ? nil : store.versions[key]
+        }
         .onChange(of: on) { store.typing(on, by: me); box?.on = on }
         .onDisappear { store.typing(false, by: me); box?.on = false } // Always: a page can go away before the phone says that its box is closed.
     }
@@ -609,7 +614,6 @@ struct TalkBar: View {
             }
             if saved { store.words[key] = nil; store.versions[key] = nil; return }
             store.putBack(typed, key, seen, files: files)
-            if store.words[key] != nil { made = seen; text = typed }
         }
     }
     private var changed: Bool { made.map { $0 != version } == true || shelf.saw.map { $0 != version } == true }

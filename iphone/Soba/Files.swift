@@ -56,6 +56,8 @@ import UniformTypeIdentifiers
     private(set) var busy = false
     /// What the card said when you picked the first one.
     var saw: String?
+    /// Counts up when your words and files went out, or came back. You left the card meanwhile and opened it again? Then its box is a new one, and this tells it.
+    private(set) var round = 0
     /// One file goes up after the other, so a slow net has only one thing to do.
     @ObservationIgnored private var line: Task<Void, Never>?
     /// The store brings a file on its way. True when it's ready to go out with your words.
@@ -95,18 +97,17 @@ import UniformTypeIdentifiers
         out(f)
         if f.saved { tell(say("\(f.name) is still in “Soba files” in your Drive.")) } // You tapped Send for it, and only your words didn't get through. Without that it never became a file there.
     }
-    /// Waits until all files are there. The ones that didn't work try again. False when one isn't there, or when you took one out meanwhile: then it all stays here.
-    func ready() async -> Bool {
-        let all = files.map(\.id)
+    /// Waits for all files. The ones that didn't work try again. You take one out meanwhile? Then nobody waits any more.
+    func wait() async {
+        let all = files.count
         busy = true; defer { busy = false }
         for f in files { again(f) }
-        while files.map(\.id) == all, files.contains(where: { $0.step == .going }) { try? await Task.sleep(for: .milliseconds(50)) }
-        return files.map(\.id) == all && there
+        while files.count == all, files.contains(where: { $0.step == .going }) { try? await Task.sleep(for: .milliseconds(50)) }
     }
     /// They go out with your words, and the shelf is empty again.
-    func take() -> [Attached] { defer { files = []; saw = nil }; return files }
+    func take() -> [Attached] { defer { files = []; saw = nil; round += 1 }; return files }
     /// It didn't work. Nobody has to pick them again.
-    func putBack(_ list: [Attached], for look: String) { files = list; saw = look }
+    func putBack(_ list: [Attached], for look: String) { files = list; saw = list.isEmpty ? nil : look; round += 1 }
     func clear() { for f in files { out(f) } }
 
     /// Your words with the name and the link of each file. You don't send them after all? Then a link counts only for a file that's in your Drive already.

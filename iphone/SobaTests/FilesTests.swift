@@ -54,7 +54,7 @@ import XCTest
         XCTAssertNil(f.way); XCTAssertEqual(PretendDrive.asked, ["GET ids"])
     }
     func testWhenThePiecesDontGetThereTheWholeFileGoes() async throws {
-        for (trouble, size) in [("PUT", 600_000), ("PUT", Drive.big + 1), ("late", 600_000)] {
+        for (trouble, size) in [("PUT", 600_000), ("PUT", Drive.big + 1), ("late", 600_000), ("late", Drive.big + 1)] {
             startOver(); if trouble == "PUT" { PretendDrive.no["PUT"] = [(500, "{}")] }
             let f = try await sent("Photo.jpg", size); XCTAssertEqual(f.way == nil, trouble == "PUT")
             if trouble == "late" { PretendDrive.no["PUT"] = [(404, "{}")] } // The way is too old.
@@ -73,6 +73,22 @@ import XCTest
             try await google.save([f])
             XCTAssertTrue(f.saved); XCTAssertEqual(PretendDrive.files.count, 1, "never two of them"); XCTAssertEqual(PretendDrive.files["file-1"]?.data, bytes(size))
         }
+    }
+    func testNoNetAtTheVeryEnd() async throws {
+        let f = try await sent("Photo.jpg", 600_000); PretendDrive.no["PUT"] = [(0, "")]
+        let said = await words { try await self.google.save([f]) }
+        XCTAssertEqual(said, "No connection right now. Please try again."); XCTAssertEqual(PretendDrive.files.count, 0); XCTAssertFalse(f.saved)
+        try await google.save([f])
+        XCTAssertEqual(PretendDrive.files["file-1"]?.data, bytes(600_000)); XCTAssertEqual(PretendDrive.asked.suffix(2), Array(repeating: "PUT bytes 524288-599999/600000", count: 2), "only the last piece goes again")
+    }
+    /// The way is too old, and then there's no net for the whole file. The next try doesn't ask the old way again.
+    func testAnOldWayIsAskedOnlyOnce() async throws {
+        let f = try await sent("Photo.jpg", 600_000)
+        PretendDrive.no["PUT"] = [(404, "{}")]; PretendDrive.no["POST multipart"] = [(0, "")]
+        let said = await words { try await self.google.save([f]) }
+        XCTAssertEqual(said, "No connection right now. Please try again.")
+        try await google.save([f])
+        XCTAssertEqual(PretendDrive.files["file-1"]?.data, bytes(600_000)); XCTAssertEqual(PretendDrive.asked.suffix(3), ["PUT bytes 524288-599999/600000", "POST multipart", "POST multipart"])
     }
     func testOneFolderForAll() async throws {
         let a = try await sent("1.jpg", 10), b = try await sent("2.jpg", 20), c = try await sent("3.jpg", 30)
@@ -110,13 +126,16 @@ import XCTest
     // MARK: the shelf
 
     func testFiveAtATimeAndNoneTooBig() async {
-        var said: [String] = [], order: [String] = []
-        let shelf = Shelf(bring: { order.append($0.name); return true }, tell: { said.append($0) })
+        var said: [String] = [], order: [String] = [], now = 0
+        let shelf = Shelf(bring: { f in
+            order.append(f.name); now += 1; XCTAssertEqual(now, 1, "one after the other")
+            try? await Task.sleep(for: .milliseconds(5)); now -= 1; return true
+        }, tell: { said.append($0) })
         shelf.add([file("film.mov", Shelf.biggest + 1), Attached("locked.pdf") { throw Attached.closed("locked.pdf") }, file("1.jpg", 9)], for: "v1")
         await until { shelf.files.count == 1 && shelf.there }
         XCTAssertEqual(said, ["film.mov is too big. 10 MB is the most.", "Soba can’t open locked.pdf."]); XCTAssertEqual(shelf.saw, "v1")
         said = []; shelf.add((2...6).map { file("\($0).jpg", 9) }, for: "v2"); await until { shelf.there }
-        XCTAssertEqual(said, ["Five at a time, please."]); XCTAssertEqual(order, (1...5).map { "\($0).jpg" }, "one after the other"); XCTAssertEqual(shelf.saw, "v1")
+        XCTAssertEqual(said, ["Five at a time, please."]); XCTAssertEqual(order, (1...5).map { "\($0).jpg" }); XCTAssertEqual(shelf.saw, "v1")
         shelf.remove(shelf.files[1]); XCTAssertEqual(shelf.take().map(\.name), ["1.jpg", "3.jpg", "4.jpg", "5.jpg"]); XCTAssertNil(shelf.saw); XCTAssertTrue(shelf.files.isEmpty)
     }
     func testWhatYourWordsSay() async throws {
@@ -156,14 +175,14 @@ import XCTest
     /// A sheet in memory. Its files wait as long as the test wants.
     private actor SlowSheet: Backend {
         let sheet = DemoSheet()
-        nonisolated(unsafe) var going = false, full = false, steps: [String] = []
+        nonisolated(unsafe) var going = false, full = false, steps: [String] = [], now: @MainActor () -> Void = {}
         func read(_ a: [Area]) async throws -> [Grid] { try await sheet.read(a) }
         func write(_ a: Area, _ v: Grid) async throws { steps.append("words"); try await sheet.write(a, v) }
         func clear(_ a: Area) async throws { try await sheet.clear(a) }
         func append(under a: Area, _ r: [String]) async throws -> Area { steps.append("words"); return try await sheet.append(under: a, r) }
         func rows(of t: String) async throws -> Int { try await sheet.rows(of: t) }
         @MainActor func bring(_ f: Attached) async throws { f.mark = f.name; while going { try await Task.sleep(for: .milliseconds(10)) }; if full { throw SobaError(text: "Full.") } }
-        @MainActor func save(_ files: [Attached]) async throws { if full { throw SobaError(text: "Full.") }; for f in files { f.saved = true; steps.append(f.name) } }
+        @MainActor func save(_ files: [Attached]) async throws { now(); if full { throw SobaError(text: "Full.") }; for f in files { f.saved = true; steps.append(f.name) } }
     }
     private let memory = UserDefaults(suiteName: "files-\(UUID().uuidString)")!
     private func open(_ sheet: SlowSheet) async -> Store {
@@ -182,8 +201,9 @@ import XCTest
         let sheet = SlowSheet(), store = await open(sheet), shelf = store.shelf("ask")
         shelf.add([file("a.jpg", 9), file("b.jpg", 9)], for: ""); await until { shelf.there }
         XCTAssertEqual(sheet.steps, [])
+        var written: String?; sheet.now = { written = self.kept } // The phone could stop the app right here.
         let ok = await ask(store, "Look!", shelf.take())
-        XCTAssertTrue(ok); XCTAssertEqual(sheet.steps, ["a.jpg", "b.jpg", "words"]); XCTAssertEqual(store.data?[.out].last?.cells[0], "Look!\n\(link("a.jpg"))\n\(link("b.jpg"))"); XCTAssertNil(kept)
+        XCTAssertEqual(written, "Your request: Look!\n📎 a.jpg\n📎 b.jpg", "no links yet, because nothing is there"); XCTAssertTrue(ok); XCTAssertEqual(sheet.steps, ["a.jpg", "b.jpg", "words"]); XCTAssertEqual(store.data?[.out].last?.cells[0], "Look!\n\(link("a.jpg"))\n\(link("b.jpg"))"); XCTAssertNil(kept)
     }
     func testNotSavedMeansNothingInTheSheet() async throws {
         let sheet = SlowSheet(), store = await open(sheet), shelf = store.shelf("ask")
@@ -232,6 +252,16 @@ import XCTest
         sheet.full = false
         files = await store.files(for: "ask", ""); XCTAssertEqual(files?.count, 1)
     }
+    /// Your photo is still in iCloud, and then the phone can't open it. The note says so, and your words stay.
+    func testAPhotoThatDoesntOpenAfterSend() async throws {
+        let store = await open(SlowSheet()), shelf = store.shelf("ask"); var open = false
+        store.words["ask"] = "Look!"
+        shelf.add([Attached("Photo.jpg", photo: true) { while !open { try await Task.sleep(for: .milliseconds(10)) }; throw Attached.closed("Photo.jpg") }], for: "")
+        let send = Task { await store.files(for: "ask", "Look!") }
+        await until { shelf.busy }; open = true
+        let files = await send.value
+        XCTAssertNil(files); XCTAssertEqual(store.toast?.text, "Soba can’t open Photo.jpg."); XCTAssertTrue(shelf.files.isEmpty); XCTAssertEqual(store.words["ask"], "Look!")
+    }
     /// A bro takes the card away while your photo is still going up, or you sign out, or you tap a button on it.
     func testTheCardGoesAwayMeanwhile() async throws {
         for way in ["gone", "out", "button"] {
@@ -252,6 +282,13 @@ import XCTest
             store.seen()
         }
     }
+    /// Whoever signs in next never gets your photo.
+    func testANewSignInStartsEmpty() async throws {
+        let store = await open(SlowSheet()), shelf = store.shelf("ask")
+        shelf.add([file("a.jpg", 9)], for: ""); await until { shelf.there }
+        await store.signIn(picking: true) { _ in throw CancellationError() }
+        XCTAssertTrue(shelf.files.isEmpty); XCTAssertTrue(store.shelf("ask").files.isEmpty)
+    }
     func testInMadeUpDataNothingLeavesThePhone() async throws {
         let store = Store(info: [:], memory: memory); await store.openDemo(step: .seconds(60))
         let shelf = store.shelf("ask"); shelf.add([file("a.jpg", 600_000)], for: ""); await until { shelf.there }
@@ -268,7 +305,7 @@ private final class PretendDrive: URLProtocol {
     nonisolated(unsafe) private static var log: [String] = [], all: [String: One] = [:], ways: [String: One] = [:], numbers = 0, folders = 0, folder: String?
     static var asked: [String] { lock.withLock { log } }
     static var files: [String: One] { lock.withLock { all } }
-    /// What it says instead of a yes, the next times.
+    /// What it says instead of a yes, the next times. 0 means: no net, so nothing got there.
     nonisolated(unsafe) static var no: [String: [(Int, String)]] = [:]
     /// It does this one thing, and then the answer gets lost.
     nonisolated(unsafe) static var lost: String?
@@ -330,7 +367,7 @@ private final class PretendDrive: URLProtocol {
                 return (200, #"{"id": "\#(id)"}"#, [:])
             }
         }
-        if Self.lost == key { Self.lost = nil; client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost)); return }
+        if code == 0 || Self.lost == key { Self.lost = nil; client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost)); return }
         answer(code, said, more, said == "whole" ? Self.whole : nil)
     }
     nonisolated(unsafe) private static var whole = Data()
