@@ -57,14 +57,24 @@ struct GoogleSheets: Backend {
             if method == "GET" { try auth.check(mine) } // Read for someone who has left? Then nobody gets to see it.
             if code == 200 { return data }
             if code == 401, attempt == 0 { continue }
-            throw SobaError(text: Self.words(code), signedOut: code == 401, maybeSaved: method != "GET" && code >= 500, noTab: method == "GET" && code == 400)
+            throw Self.no(code, data, reading: method == "GET")
         }
-        throw SobaError(text: Self.words(401), signedOut: true)
+        throw SobaError(text: SobaError.again, signedOut: true)
     }
-    private static func words(_ code: Int) -> String {
+    /// Google said no. Is it about the sheet itself? Then you can pick another one.
+    static func no(_ code: Int, _ data: Data, reading: Bool) -> SobaError {
+        struct Said: Decodable { struct No: Decodable { var message: String? }; var error: No? }
+        let said = (try? JSONDecoder().decode(Said.self, from: data))?.error?.message ?? ""
+        let tab = code == 400 ? said.firstMatch(of: #/Unable to parse range: '?([^'!]+)/#).map { String($0.output.1) } : nil
+        return SobaError(text: tab.map { say("We can’t find the \($0) tab here. Is this your Soba? If you gave the tab a new name, change it back.") } ?? words(code, reading: reading),
+                         signedOut: code == 401, maybeSaved: !reading && code >= 500, noTab: reading && code == 400, wrongSheet: reading && (tab != nil || code == 403 || code == 404))
+    }
+    private static func words(_ code: Int, reading: Bool) -> String {
         switch code {
         case 401: SobaError.again
-        case 403: say("This Google account can’t open the Soba sheet.")
+        // Not picked yet, gone, or not shared with you any more. Google may say the same for all of them.
+        case 403 where reading, 404 where reading: say("Soba only opens a sheet you picked. Please pick yours once. Not in the list? Then try another Google account.")
+        case 403: say("You can look at this sheet, but not write in it. Ask the owner to let you edit.")
         case 404: say("The Soba sheet wasn’t found.")
         case 429: say("Google needs a short break. Try again in a minute.")
         default: say("Google Sheets didn’t answer (\(code)). Please try again.")
@@ -77,7 +87,10 @@ final class SignIn: Sendable {}
 
 /// Google sign-in in Apple's own secure browser window. No password ever reaches the app.
 actor GoogleAuth {
-    static let scope = "https://www.googleapis.com/auth/spreadsheets"
+    /// The light kind of access: only the sheet you pick, nothing else in your Drive.
+    static let scope = "https://www.googleapis.com/auth/drive.file"
+    /// Older versions of this app asked for all your sheets. Such a sign-in goes on until it ends.
+    private static let old = "https://www.googleapis.com/auth/spreadsheets"
     let clientID: String
     private var access: (token: String, until: Date)?
     private var renewing: Task<String, Error>?
@@ -97,21 +110,38 @@ actor GoogleAuth {
     nonisolated var ready: Bool { clientID.hasSuffix(".apps.googleusercontent.com") }
     nonisolated var scheme: String { clientID.split(separator: ".").reversed().joined(separator: ".") }
     nonisolated var signedIn: Bool { Keychain.read() != nil }
+    nonisolated private var redirect: String { "\(scheme):/oauth2redirect" }
 
-    @MainActor func signIn() async throws {
+    /// `picking`: Google also shows your sheets, in the same window. Gives the ID of the one you pick.
+    @MainActor func signIn(picking: Bool) async throws -> String? {
         await turnThePage()
         let verifier = Self.random(48), state = Self.random(24)
-        let redirect = "\(scheme):/oauth2redirect"
+        let back = try await Browser().open(page(picking: picking, state: state, verifier: verifier), scheme: scheme)
+        let answer = try Self.answer(back, state: state, picking: picking)
+        try await finish(["code": answer.code, "code_verifier": verifier, "redirect_uri": redirect, "grant_type": "authorization_code"])
+        return answer.sheet
+    }
+    /// The address of Google's own page.
+    nonisolated func page(picking: Bool, state: String, verifier: String) -> URL {
+        var ask = ["client_id": clientID, "redirect_uri": redirect, "response_type": "code", "scope": Self.scope,
+                   "state": state, "code_challenge": Self.challenge(verifier), "code_challenge_method": "S256",
+                   "prompt": "select_account"] // Always ask which Google account to use.
+        if picking { ask["prompt"] = "consent"; ask["trigger_onepick"] = "true"; ask["mimetypes"] = "application/vnd.google-apps.spreadsheet" } // The list of your sheets only comes with “consent”.
         var c = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
-        c.queryItems = ["client_id": clientID, "redirect_uri": redirect, "response_type": "code", "scope": Self.scope,
-                        "state": state, "code_challenge": Self.challenge(verifier), "code_challenge_method": "S256",
-                        "prompt": "select_account"] // Always ask which Google account to use.
-            .map { URLQueryItem(name: $0.key, value: $0.value) }
-        let back = try await Browser().open(c.url!, scheme: scheme)
+        c.queryItems = ask.map { URLQueryItem(name: $0.key, value: $0.value) }
+        return c.url!
+    }
+    /// What Google sends back. Without our own `state` it isn't an answer to us, so nothing in it counts.
+    static func answer(_ back: URL, state: String, picking: Bool) throws -> (code: String, sheet: String?) {
         let items = URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ n: String) -> String? { items.first { $0.name == n }?.value }
-        guard value("state") == state, let code = value("code") else { throw SobaError(text: say("Google sign-in didn’t finish. Please try again.")) }
-        try await finish(["code": code, "code_verifier": verifier, "redirect_uri": redirect, "grant_type": "authorization_code"])
+        let mine = value("state") == state
+        if mine, value("error") == "access_denied" { throw CancellationError() } // You tapped “Cancel” in there.
+        guard mine, let code = value("code") else { throw SobaError(text: say("Google sign-in didn’t finish. Please try again.")) }
+        guard picking else { return (code, nil) }
+        let sheet = (value("picked_file_ids") ?? "").prefix { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") } // With more than one, there's a comma between them.
+        guard !sheet.isEmpty else { throw SobaError(text: say("Google didn’t tell Soba which sheet you picked. Please try again.")) }
+        return (code, String(sheet))
     }
     /// The new person is in. Their access, their place in the Keychain and their visit all begin in the same step.
     func finish(_ fields: [String: String]) async throws {
@@ -168,8 +198,8 @@ actor GoogleAuth {
             throw SobaError(text: expired ? SobaError.again : say("Google sign-in isn’t answering. Please try again."), signedOut: expired)
         }
         let reply = try JSONDecoder().decode(Reply.self, from: data)
-        if let scope = reply.scope, !scope.split(separator: " ").contains(Substring(Self.scope)) {
-            throw SobaError(text: say("Please tick the Google Sheets box when you sign in."), signedOut: true)
+        if let scope = reply.scope, Set(scope.split(separator: " ").map(String.init)).isDisjoint(with: [Self.scope, Self.old]) {
+            throw SobaError(text: say("Please tick the box for the files you pick when you sign in."), signedOut: true)
         }
         return reply
     }

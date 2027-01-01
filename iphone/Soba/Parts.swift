@@ -472,7 +472,7 @@ private struct Loading: View {
         VStack(spacing: 18) {
             Bowl(mood: store.problem.isEmpty ? .happy : .asleep).frame(width: 130)
             Text(store.problem.isEmpty ? say("Warming up the broth…") : store.problem).multilineTextAlignment(.center).foregroundStyle(Theme.soft)
-            Button("Try again") { Task { await store.refresh() } }.buttonStyle(SobaButton())
+            Button(store.wrongSheet ? "Pick your sheet" : "Try again") { Task { if store.wrongSheet { await store.signIn(picking: true) } else { await store.refresh() } } }.buttonStyle(SobaButton())
                 .opacity(store.problem.isEmpty ? 0 : 1).disabled(store.problem.isEmpty).accessibilityHidden(store.problem.isEmpty)
             // The wrong Google account can't open the sheet, however often you try.
             if !store.problem.isEmpty { Button("Use another account") { Task { await store.leave() } }.foregroundStyle(Theme.soft).frame(minHeight: 44) }

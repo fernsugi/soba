@@ -1,8 +1,9 @@
 // Every page of Soba, drawn from the store. The look is copied from the iPhone app.
+import { fileShelf, picked } from './files.js';
 import { bowl, face, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
-import { bare, marks } from './marks.js';
+import { bare, marks, rows as inRows } from './marks.js';
 import { around, filled, FULL, has, hint, KINDS, kindNames, noName, PRIORITIES, saysSend, short, STATUSES, shown as label, voices, when } from './sheet.js';
 import { choices, days, language, preference, say, useLanguage } from './words.js';
 
@@ -12,6 +13,8 @@ const rooms = () => [['bros', say('The bros'), 'bros'], ['book', say('Book'), 'b
 const SYMBOL = { In: 'ask', Out: 'answer', Draft: 'mail', Task: 'check' };
 /** How a piece of Markdown looks on the page. */
 const LOOKS = [['code', 'code'], ['gone', 's'], ['slanted', 'em'], ['bold', 'strong']];
+/** How much room the sign of a list needs, as a class: “• ” is the normal one, and “10. ”, “✅ ” or a list inside a list need more. */
+const roomFor = (sign) => { const [, deep, dot] = /^(\u2003*)(\S+)/.exec(sign); return `${deep && ` deep${Math.min(deep.length, 4)}`}${/\d/.test(dot) ? ` n${dot.length - 1}` : dot === '•' ? '' : ' box'}`; };
 /** “Mochi, Tofu, Everyone” is for everyone, too. Then the names say nothing new. */
 const forAll = (to) => to.split(/[,，、\n]/).some((x) => x.trim() === 'Everyone');
 /** On a computer the menu stays on the left. In a wide window the list and the one you read sit side by side. A phone on its side stays a phone. “em” counts letters, so with big letters the simpler page comes sooner. */
@@ -20,6 +23,8 @@ const DESK = matchMedia('(min-width: 45em) and (min-height: 31.25em)'), WIDE = m
 const LOW = matchMedia('not all and (min-height: 31.25em)');
 /** With a mouse there's a real keyboard, so Enter sends. */
 const MOUSE = matchMedia('(pointer: fine)');
+/** Photos and files are a try-out for now: the + shows only at the address with #files at the end. Everybody else sees no change. */
+const FILES = location.hash === '#files';
 /** Soba in a few short lines. The house rules are for the AIs, so they stay in the sheet. */
 const helpText = () => [
   [say('A question for you?'), say('It shows on Home. Tap an answer, or write one.')],
@@ -38,6 +43,7 @@ export function start(store, root) {
   /** Where you are: a tab, and the pages opened on top of it. Going back is the browser's own Back. */
   let place = { tab: 'home', pages: [] }, step = 0, way = '';
   const trail = [place];
+  let kept = picked(); // Photos and files that you didn't send yet.
   const scrolls = new Map(), folds = new Set(), finds = {}, shown = {};
   let drawn = [], card = null, gone = null, seenUndo = 0, dialog = null, menu = false, edit = null, live = null, pause = 0;
   /** In a wide window: the page that opened by itself, and which row is open. */
@@ -81,7 +87,7 @@ export function start(store, root) {
   /** New data waits while you type or talk. After a minute of silence it comes in, even if the cursor is still in the box. */
   function typing() { store.typing(true); clearTimeout(pause); pause = setTimeout(() => store.typing(false), 60000); }
   /** Signed out or closed: nothing you saw stays behind in this page. */
-  function forget() {
+  function forget() { kept = picked();
     place = { tab: 'home', pages: [] }; step = 0; way = ''; trail.length = 0; trail.push(place);
     scrolls.clear(); folds.clear();
     for (const o of [finds, shown, last]) for (const k of Object.keys(o)) delete o[k];
@@ -102,12 +108,22 @@ export function start(store, root) {
   const color = (name) => { const i = store.data?.bros.findIndex((b) => b.name === name) ?? 0; return Math.max(i, 0) % 7; };
 
   /** Words from the sheet, the way they're meant: **bold**, lists, and web links you can tap. With `heads`, a short line that ends with “:” is a small heading. */
-  const linked = (text, heads = false, { flat, ...how } = {}) => marks(text, { heads, ...how }).map(({ words, url, soft, big, ...look }) => {
-    let kid = words;
-    for (const [name, as] of LOOKS) if (look[name]) kid = h(as, name === 'bold' && big ? { class: 'head' } : {}, kid);
-    if (url && !flat) return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, kid); // A card on Home is one big button, so there a link is only words.
-    return soft ? h('span', { class: 'soft' }, kid) : kid;
-  });
+  const linked = (text, heads = false, { flat, ...how } = {}) => {
+    const look = ({ words, url, soft, big, ...more }) => {
+      let kid = words;
+      for (const [name, as] of LOOKS) if (more[name]) kid = h(as, name === 'bold' && big ? { class: 'head' } : {}, kid);
+      if (url && !flat) return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, kid); // A card on Home is one big button, so there a link is only words.
+      return soft ? h('span', { class: 'soft' }, kid) : kid;
+    };
+    const bits = marks(text, { heads, ...how }), all = flat || how.exact ? [] : inRows(bits);
+    if (!all.some((row) => row.sign || row.quote)) return bits.map(look);
+    return all.map(({ sign, wide, next, quote, marks: some }) => {
+      const words = some.map(look);
+      if (quote) return h('span', { class: 'quote', dir: 'auto' }, words);
+      if (sign) return h('span', { class: `point${next ? ' next' : ''}${roomFor(wide)}`, dir: 'auto' }, h('span', { class: 'sign', 'aria-hidden': sign.words.includes('•') ? 'true' : null }, look(sign)), words);
+      return /(?:^|\n)$/.test(some.at(-1)?.words ?? '') ? [words, '\n'] : words; // The page leaves out an empty line at the very end. So it gets one more.
+    });
+  };
   /** A title on one row. Who gets your draft is shown just as it stands there. */
   const named = (x, tab = x.tab) => (tab === 'Draft' ? x.title : bare(x.title));
   /** Long words start short, so a page stays easy to look over. */
@@ -178,7 +194,7 @@ export function start(store, root) {
     const changed = () => !!store.saw(now.key) && store.saw(now.key) !== now.look;
     const box = Object.assign(document.createElement('textarea'), { rows: 1, value: draft ?? now.start ?? '' });
     const go = Object.assign(document.createElement('button'), { type: 'button', className: 'send' });
-    const ready = () => filled(box.value) && box.value !== (now.start ?? '') && !changed() && !(sent && now.editing);
+    const ready = () => !more?.busy && (more?.some || (filled(box.value) && box.value !== (now.start ?? ''))) && !changed() && !(sent && now.editing);
     const grow = () => {
       if (now.look && store.word(now.key) && !store.saw(now.key)) store.setSaw(now.key, now.look);
       if (again.hidden && changed()) came = performance.now();
@@ -192,8 +208,8 @@ export function start(store, root) {
     line.className = 'field';
     line.append(box, go);
     const stop = Object.assign(document.createElement('button'), { type: 'button', className: 'plain soft' }), name = document.createElement('span');
-    let drawn = [];
-    const label = () => { // Again on every look, so the box follows the language you pick.
+    let drawn = [], more;
+    const label = () => { more?.label(); // Again on every look, so the box follows the language you pick.
       go.setAttribute('aria-label', now.name);
       box.placeholder = now.hint;
       box.setAttribute('aria-label', now.hint);
@@ -211,6 +227,7 @@ export function start(store, root) {
       top.append(name, stop);
       el.append(top);
     }
+    if (now.files) { more = fileShelf(el, kept, { changed: () => grow(), tell: (words) => store.say(words, 5) }); more.label(); el.append(more.el); go.before(more.plus); }
     el.append(news, line);
     draw(go, [], [icon(now.editing ? 'check' : 'up')]);
     box.oninput = () => { typing(); store.setWord(now.key, box.value === (now.start ?? '') ? '' : box.value); draft = store.word(now.key); grow(); };
@@ -219,27 +236,39 @@ export function start(store, root) {
     // On a computer Enter sends, and Shift + Enter starts a new line. While you pick Japanese letters, Enter only picks them.
     box.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && (e.metaKey || e.ctrlKey || MOUSE.matches)) { e.preventDefault(); go.click(); } };
     go.onmousedown = (e) => e.preventDefault(); // The first tap sends. It doesn't only close the keyboard.
-    go.onclick = () => {
+    const heard = () => { if (box.value !== (draft ?? now.start ?? '')) box.oninput(); }; // Some typing helpers change your words without telling the page.
+    go.onclick = async () => {
       if (!ready()) return;
-      if (box.value !== (draft ?? now.start ?? '')) box.oninput(); // Some typing helpers change your words without telling the page.
-      const { key } = now, words = box.value;
+      heard();
+      const { key } = now;
+      const words = box.value; let away = false;
+      if (more?.some) { // The files first. Is one not saved? Then your words wait here, too.
+        const saved = await more.save((files) => store.saveFiles(files));
+        if (!saved || now.key !== key) return;
+        // You tapped Send for exactly these words, so they go out, also when you're on another page by now. You wrote something else meanwhile? Then it all waits in the box until you tap Send again.
+        away = !box.isConnected;
+        if (!away) heard();
+        if ((away ? store.word(key) ?? '' : box.value) !== words) { store.say(say('You changed your words. Tap the send button once more.'), 5); return; }
+        if (!away && !ready()) return;
+      }
       // Two tabs may show the same words. Each new request gets its own free column, so only one tab may take them, also when both send in the same second.
       // A reply has its own box, and that one is checked right before saving anyway.
       const take = () => {
-        if (box.isConnected && now.key === key && box.value === words && ready()) submit();
+        if ((away || box.isConnected) && now.key === key && box.value === words && ready()) submit();
       };
       if (key === 'ask' && !store.isDemo && navigator.locks) navigator.locks.request('soba.words', take);
       else take();
     };
     const submit = async () => {
-      const { key, send, start = '', editing } = now, words = box.value, seen = store.saw(key);
-      if (!store.takeWord(key, words)) { draft = store.word(key); box.value = draft ?? start; grow(); return; }
+      const { key, send, start = '', editing } = now, typed = box.value, seen = store.saw(key);
+      if (!(more?.some && !filled(typed)) && !store.takeWord(key, typed)) { draft = store.word(key); box.value = draft ?? start; grow(); return; }
+      const words = more ? more.take(typed) : typed;
       draft = undefined;
       if (!editing) box.value = start; // While you change old words, the box simply closes.
       sent = true;
       grow();
       if (matchMedia('(pointer: coarse)').matches) box.blur(); // The keyboard goes, so you see what happens.
-      store.typing(false); // An empty box has nothing to protect, so news comes in again.
+      if (box.isConnected) store.typing(false); // An empty box has nothing to protect, so news comes in again.
       const saved = await send(words);
       sent = false;
       if (saved === false && filled(store.word(key) ?? '')) store.keep(words); // You're typing the next words already, so these get a note.
@@ -297,7 +326,7 @@ export function start(store, root) {
         next.length > 0 && [heading(say('Next')), rows(next.map(itemRow))],
         team.length > 0 && [heading(say('With the team')), rows(team.map(itemRow))],
       ]),
-      bar: store.data && talk({ key: 'ask', hint: say('What do you need?'), name: say('Send your request'), send: (words) => store.ask(words) }),
+      bar: store.data && talk({ key: 'ask', hint: say('What do you need?'), name: say('Send your request'), files: FILES, send: (words) => store.ask(words) }),
     };
   }
   /** It waits a moment first, so a double tap never answers the next question. */
@@ -622,6 +651,7 @@ export function start(store, root) {
     const copy = async (e) => { try { await navigator.clipboard.writeText(words); leave(); } catch { e.target.textContent = say('Copying didn’t work'); } };
     return box('leave', shut, title(store.isDemo ? say('Close the made-up data?') : say('Sign out of Google here?')),
       words && h('p', {}, say('You didn’t send this yet, and signing out forgets it:\n\n“{words}”', { words: short(words, 160, 4) ?? words })),
+      !store.isDemo && kept.files.length > 0 && h('p', {}, say('These files aren’t sent yet, and signing out forgets them: {names}', { names: kept.files.map((f) => f.file.name).join(', ') })),
       words && button(say('Copy my words and sign out'), copy, 'gold'), button(store.isDemo ? say('Close') : say('Sign out'), leave, 'red'), button(say('Cancel'), shut));
   }
   const box = (key, shut, ...kids) => h('dialog', { key, 'aria-labelledby': 'asks', oncancel: (e) => { e.preventDefault(); shut(); }, born: (el) => el.showModal() }, kids);

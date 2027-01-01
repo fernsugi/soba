@@ -86,6 +86,8 @@ struct SobaError: LocalizedError, Equatable {
     var maybeSaved = false
     /// Google doesn't know that tab. An older sheet may not have Custom or Book yet.
     var noTab = false
+    /// Google won't open this sheet, or it isn't a Soba. Trying again doesn't help, but picking one does.
+    var wrongSheet = false
     /// What may stand in the sheet now, without a check.
     var doubt: Doubt?
     var errorDescription: String? { text }
@@ -404,7 +406,7 @@ struct Snapshot: Equatable {
         }
     }
     /// You asked for your Book, and a bro is on it or will be soon.
-    var bookOnItsWay: Bool { self[.out].contains { $0.cells[0].trimmed.hasPrefix(Soba.bookStart) && (!$0.answered || $0.stillGoing) } }
+    var bookOnItsWay: Bool { self[.out].contains { $0.cells[0].range(of: Soba.bookStart, options: [.regularExpression, .caseInsensitive]) != nil && (!$0.answered || $0.stillGoing) } }
 
     subscript(_ tab: Tab) -> [Item] { items[tab] ?? [] }
     /// Your turn: questions, then drafts, then answers.
@@ -488,8 +490,8 @@ struct Soba {
     static let firstCol = 3
     /// What “Make my Book” writes in Out for you. Nobody clears Bin for it.
     static let bookWish = "Please make my Book 📖 Write the good parts of Hall and Bin in it. Make it easy to read, with Markdown: one bold line first, then small headlines and short lists."
-    /// Older versions of the app asked with other words after this.
-    static let bookStart = "Please make my Book 📖"
+    /// Older versions of the app asked with other words after the 📖. Did you write it yourself, like a new Book says? “Please make my Book” counts, too. “Please make my booking” is something else.
+    static let bookStart = #"^\s*(?:please )?make my book(?:\s*📖|[\s.!。！]*$)"#
     let backend: Backend
     var clock: () -> Date = { Date() }
     /// Read only the newest rows of Hall and Bin. Built and tested, but off until it ran with a real, long sheet.

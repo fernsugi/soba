@@ -32,7 +32,13 @@ import SwiftUI
     private(set) var isDemo = false
 
     let auth: GoogleAuth
-    private let sheetID: String
+    /// The sheet from Config.xcconfig. It can be empty.
+    private let given: String
+    /// The sheet you picked in Google's window. The phone remembers it until you sign out.
+    private static let picked = "sheet"
+    private var sheetID: String { memory.string(forKey: Self.picked) ?? given }
+    /// This sheet doesn't open, so the page offers to pick one.
+    private(set) var wrongSheet = false
     private var soba: Soba?
     /// One thing you did. It shows at once, and is saved in order, one after another.
     private struct Change {
@@ -84,7 +90,7 @@ import SwiftUI
     init(info: [String: Any] = Bundle.main.infoDictionary ?? [:], memory: UserDefaults = .standard) {
         self.memory = memory
         auth = GoogleAuth(clientID: (info["GoogleClientID"] as? String ?? "").trimmed)
-        sheetID = info["SheetID"] as? String ?? ""
+        given = (info["SheetID"] as? String ?? "").trimmed
     }
 
     func start() async {
@@ -105,7 +111,7 @@ import SwiftUI
             if !away { await finishLeaving(); phase = .welcome; missing = Self.leftEarly; tellMissing() }
             return
         }
-        if auth.ready, auth.signedIn { await openReal() } else if phase == .starting {
+        if realSheet != nil { await openReal() } else if phase == .starting {
             phase = .welcome
             if memory.string(forKey: Self.unsent) != nil { forget(); tellMissing() }
         }
@@ -114,7 +120,7 @@ import SwiftUI
         soba = Soba(backend: backend, onlyNewest: onlyNewest); doubts = []
         if !isDemo { left = false }
         visit += 1; saving = false; refreshing = false // A slow reading from before must not keep this page empty.
-        real = nil; data = nil; problem = ""; phase = .open
+        real = nil; data = nil; problem = ""; wrongSheet = false; phase = .open
         times = isDemo ? [:] : memory.dictionary(forKey: Self.since) as? [String: Date] ?? [:]
         if lostOnes.isEmpty, let lost = memory.string(forKey: Self.unsent) { lostOnes = [lost] }
         // Your real words never show up in the made-up data, or before your own sheet is open.
@@ -276,7 +282,7 @@ import SwiftUI
         await open(LookAround(step: step) { [weak self] in await self?.helperNews() })
     }
     private func helperNews() async { if isDemo { await quietRefresh() } }
-    var realSheet: Backend? { auth.ready && auth.signedIn ? GoogleSheets(sheetID: sheetID, auth: auth) : nil }
+    var realSheet: Backend? { auth.ready && auth.signedIn && sheetID.filled ? GoogleSheets(sheetID: sheetID, auth: auth) : nil }
     private func openReal() async {
         isDemo = false
         Keychain.allowLooks()
@@ -284,19 +290,27 @@ import SwiftUI
         if phase == .open, data != nil { Bell.shared.clear(); await Bell.shared.ask() }
     }
 
+    /// `picking` shows your sheets in Google's window, too. Does nobody know your sheet yet? Then it always does.
     /// `google` is only for the tests: they never open the real sign-in page.
-    func signIn(with google: (() async throws -> Void)? = nil) async {
+    func signIn(picking: Bool = false, with google: ((_ picking: Bool) async throws -> String?)? = nil) async {
         guard !signingIn else { return }
         signingIn = true; problem = ""
         defer { signingIn = false }
+        turn += 1 // A look from before doesn't count any more.
         _ = await line?.value // An old save ends first, so it never goes out with the new sign-in.
+        let unsaved = !lostOnes.isEmpty
         forget() // Whatever is left could be someone else's.
+        let picking = picking || !sheetID.filled
         do {
-            if let google { try await google() } else { try await auth.signIn() }
+            let sheet: String?
+            if let google { sheet = try await google(picking) } else { sheet = try await auth.signIn(picking: picking) }
+            if let sheet { if sheet != sheetID { forgetSeen() }; memory.set(sheet, forKey: Self.picked) }
             await openReal()
+        } catch {
+            if phase == .open { await openReal() } // Nothing picked? Then the page that asked you is still there.
+            if !(error is CancellationError), data == nil { problem = Self.words(error) }
         }
-        catch is CancellationError {}
-        catch { problem = Self.words(error) }
+        if unsaved { tellMissing() }
     }
     /// Google wants a new sign-in. The next person could be someone else, and Soba can't know. So nothing you wrote stays on the phone.
     private func expired(_ e: SobaError) {
@@ -323,6 +337,7 @@ import SwiftUI
     var stillLeaving: Bool { memory.bool(forKey: Self.leaving) }
     func finishLeaving() async {
         await auth.signOut(); forget(); forgetSeen(); Bell.shared.stop()
+        memory.removeObject(forKey: Self.picked)
         memory.removeObject(forKey: Self.leaving)
     }
     func leave() async {
@@ -355,7 +370,7 @@ import SwiftUI
         await load(soba)
     }
     /// The app's own refresh. It stays away while you type or talk.
-    func quietRefresh() async { if !typing { await refresh() } }
+    func quietRefresh() async { if !typing, !signingIn { await refresh() } }
     /// Each box says it for itself, so a page that goes away never stops the box you're in now.
     func typing(_ on: Bool, by box: UUID) {
         guard on || typist == box else { return }
@@ -383,13 +398,13 @@ import SwiftUI
             guard mine == turn, phase == .open else { return }
             noteTimes(fresh)
             if typing { held = fresh; heldTurn = mine } else { held = nil; real = fresh; draw(); lookForSent(in: fresh, from: mine); freeWords() }
-            updated = Date(); problem = ""
+            updated = Date(); problem = ""; wrongSheet = false
             if !doubts.isEmpty, !isDemo { await settleDoubts(soba) }
             if noteWaits { noteWaits = false; if !lostOnes.isEmpty { notice = Self.lost(lostOnes.joined(separator: "\n")) } }
         } catch is CancellationError {
         } catch let e as URLError where e.code == .cancelled {
         } catch let e as SobaError where e.signedOut { if mine == turn, phase == .open { expired(e) } }
-        catch { if mine == turn, phase == .open { problem = Self.words(error) } }
+        catch { if mine == turn, phase == .open { problem = Self.words(error); wrongSheet = (error as? SobaError)?.wrongSheet == true } }
     }
     /// The connection dropped right after a “send”? As soon as the sheet answers again, we look: is it still the same draft? If not, “send” comes out.
     private func settleDoubts(_ soba: Soba) async {

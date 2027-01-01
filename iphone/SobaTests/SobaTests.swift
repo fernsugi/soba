@@ -967,8 +967,13 @@ final class SobaTests: XCTestCase {
         await sheet.set("Out", 4, col, "⏳ I'm on it! — Mochi"); s = try await soba.load(); XCTAssertTrue(s.bookOnItsWay)
         await sheet.set("Out", 4, col, "Your Book is ready! — Mochi"); s = try await soba.load(); XCTAssertFalse(s.bookOnItsWay)
         // The browser version, or an older app, may ask with a few more words.
-        await sheet.set("Out", 3, col, "Please make my Book 📖 Write the good parts of Bin in it, then move the old things to the Freezer."); await sheet.set("Out", 4, col, "")
-        s = try await soba.load(); XCTAssertTrue(s.bookOnItsWay)
+        await sheet.set("Out", 4, col, "")
+        for words in ["Please make my Book 📖 Write the good parts of Bin in it, then move the old things to the Freezer.", "Please make my Book", " please make my book!\n", "Make my Book."] { // You can write it yourself, too.
+            await sheet.set("Out", 3, col, words); s = try await soba.load(); XCTAssertTrue(s.bookOnItsWay, words)
+        }
+        for words in ["Please make my booking for Friday", "Please make my Book page about food shorter", "Who can make my Book?"] {
+            await sheet.set("Out", 3, col, words); s = try await soba.load(); XCTAssertFalse(s.bookOnItsWay, words)
+        }
     }
     func testBinButtonsCoverEverything() {
         func kind(_ t: String) -> Binned.Kind { Binned(row: 2, when: "", text: t).kind }
@@ -1190,7 +1195,7 @@ final class SobaTests: XCTestCase {
         let out = Store(info: [:], memory: memory); await out.start() // Nobody is signed in.
         XCTAssertEqual(out.phase, .welcome); XCTAssertTrue(out.problem.contains("weren’t saved")); XCTAssertNil(memory.string(forKey: "unsent"))
         leaveSome()
-        let new = Store(info: [:], memory: memory); await new.signIn { XCTAssertNil(memory.string(forKey: "unsent"), "gone before Google is asked") ; throw CancellationError() }
+        let new = Store(info: [:], memory: memory); await new.signIn { _ in XCTAssertNil(memory.string(forKey: "unsent"), "gone before Google is asked") ; throw CancellationError() }
         await new.open(DemoSheet()); XCTAssertNil(new.notice)
         leaveSome()
         let same = Store(info: [:], memory: memory); await same.open(DemoSheet())
@@ -1216,7 +1221,7 @@ final class SobaTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(30))
         await miso.signOut()
         var endedFirst = false
-        await store.signIn { endedFirst = store.failed == 1; throw CancellationError() } // A made-up sign-in that you close again.
+        await store.signIn { _ in endedFirst = store.failed == 1; throw CancellationError() } // A made-up sign-in that you close again.
         _ = await last.value; XCTAssertTrue(endedFirst, "the old save ends before Google is asked"); XCTAssertNil(store.notice)
         await store.open(DemoSheet())
         try await Task.sleep(for: .milliseconds(400))

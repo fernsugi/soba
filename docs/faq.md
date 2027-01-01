@@ -16,7 +16,7 @@ Does it only say 🍜 in its chat? Then all is well: the answer is in your sheet
 - Does it say you’ve reached a limit? Then wait until it opens again.
 - Nothing there? Write: “Check Soba.” A sheet can’t wake an AI by itself.
 - Still nothing? Ask: “Can you read and write in my Soba sheet?” If it can’t, connect Google Sheets again in its settings.
-- Should it look by itself? Ask it to look once an hour. Not every AI app can do that.
+- Should it look by itself? Ask it to look once an hour. Not every AI app can do that. For Claude Code, see [Cloud or your own computer?](cloud-or-computer.md)
 
 ## 3. Does Soba cost money?
 

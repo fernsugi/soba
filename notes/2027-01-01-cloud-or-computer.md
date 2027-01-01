@@ -1,0 +1,1 @@
+- New help page: [Cloud or your own computer?](docs/cloud-or-computer.md) It shows where your AI can live, what each place is good at, and how one button wakes all your helpers.
