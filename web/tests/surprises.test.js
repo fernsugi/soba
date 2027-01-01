@@ -75,6 +75,20 @@ test('while Google waits for you, its button is on top, and nothing is under it'
   const p = await signedIn(); await p.run(() => { store.data = null; google.over = true; return store.refresh(); }); await p.sees('one hour at a time');
   assert.deepEqual(await p.run(() => [...document.querySelectorAll('button')].filter((b) => b.textContent === 'Go on').length), 1); await p.close();
 });
+test('the same on a small phone on its side with very big letters: you still see the card while you type', { skip }, async () => {
+  const p = await signedIn({ width: 568, height: 320 }); await p.run(() => { document.documentElement.style.fontSize = '53px'; });
+  await p.run(() => document.querySelector('.focus button, .row').click()); await p.until(() => document.querySelector('.header.over'));
+  await p.run(() => { google.over = true; return store.refresh(); }); await p.sees('one hour at a time');
+  await p.run(() => document.querySelector('.talk textarea').focus()); await p.type('Two lines'); await p.key('Enter', 8); await p.type('of words');
+  for (const longer of ['', 'Google lets us in for one hour at a time. Tap “Go on”, then do it again.']) {
+    if (longer) { await p.run((words) => store.say(words), longer); await p.sees('then do it again'); }
+    assert.deepEqual(await p.run(() => {
+      const [message, card, box, tabs] = ['.toast.act', '.scroll', '.talk textarea', '.tabs'].map((q) => document.querySelector(q).getBoundingClientRect());
+      return { card: card.height > 32, free: message.bottom <= card.top && card.bottom <= box.top, box: box.bottom <= (tabs.height ? tabs.top : innerHeight) };
+    }), { card: true, free: true, box: true }, longer || 'the short message');
+  }
+  assert.equal(await typed(p), 'Two lines\nof words'); await p.close();
+});
 test('three kinds of no: a clear one closes, an unclear no hides, “slow down” stays open', { skip }, async () => {
   const p = await signedIn();
   await tell('trouble', { kind: 'slowDown' }); await p.run(() => store.refresh()); await p.sees('Offline'); await p.sees('3 things for you');

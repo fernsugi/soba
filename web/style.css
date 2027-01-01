@@ -290,6 +290,7 @@ nav.side {
   .page > .over ~ .scroll > .column { padding-top: 60px; }
   .page > .over + .toasts .toast { top: 56px; }
   .page > .over + .stay { .toast { top: auto; margin: 4px 72px; } + .scroll > .column { padding-top: 8px; } } /* Between “Back” and the menu. */
+  @media (orientation: landscape) { .stay .toast.act { flex-direction: row; align-items: center; padding: 2px 2px 2px 16px; font-size: min(1rem, 5vh); > span { flex: 1; } } } /* Only as tall as its button, so you still see the card while you type. */
 }
 
 /* Little windows. */
