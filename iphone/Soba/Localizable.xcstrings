@@ -1375,6 +1375,22 @@
         }
       }
     },
+    "%@ may be in “Soba files” in your Drive already." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 파일이 이미 Google 드라이브의 “Soba files”에 있을 수 있어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は、もうGoogleドライブの「Soba files」に入っているかもしれません。"
+          }
+        }
+      }
+    },
     "%@%@" : {
       "localizations" : {
         "en" : {

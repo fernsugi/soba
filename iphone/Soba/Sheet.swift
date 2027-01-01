@@ -89,6 +89,10 @@ actor Ends {
     func more(_ tab: String) { want[tab, default: Self.step] += Self.step }
 }
 
+extension URLError {
+    /// There was no connection at all, so nothing left the phone. With any other trouble, nobody knows if it got there.
+    var nothingSent: Bool { [.notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed].contains(code) }
+}
 struct SobaError: LocalizedError, Equatable {
     var text: String
     var changed = false
@@ -732,7 +736,7 @@ struct Soba {
     private func saving<T>(_ work: () async throws -> T) async throws -> T {
         do { return try await work() }
         catch let e as SobaError { throw e.maybeSaved ? SobaError.unsure() : e }
-        catch let e as URLError where [.notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed].contains(e.code) { throw e }
+        catch let e as URLError where e.nothingSent { throw e }
         catch { throw SobaError.unsure() }
     }
     /// The words are in the sheet already, so any trouble from here means "look first".

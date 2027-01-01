@@ -545,7 +545,7 @@ struct TalkBar: View {
                 HStack {
                     Label(editing, systemImage: "pencil").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.word)
                     Spacer()
-                    Button("Cancel") { store.words[key] = nil; shelf.clear(); on = false; cancel() }.foregroundStyle(Theme.soft).frame(minHeight: 44)
+                    Button("Cancel") { store.words[key] = nil; shelf.files.forEach(shelf.remove); on = false; cancel() }.foregroundStyle(Theme.soft).frame(minHeight: 44)
                 }.padding(.horizontal, 6)
             }
             if changed {
