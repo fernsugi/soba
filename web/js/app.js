@@ -21,6 +21,8 @@ const DESK = matchMedia('(min-width: 45em) and (min-height: 31.25em)'), WIDE = m
 const LOW = matchMedia('not all and (min-height: 31.25em)');
 /** With a mouse there's a real keyboard, so Enter sends. */
 const MOUSE = matchMedia('(pointer: fine)');
+/** Photos and files are a try-out for now: the + shows only at the address with #files at the end. Everybody else sees no change. */
+const FILES = location.hash === '#files';
 /** Soba in a few short lines. The house rules are for the AIs, so they stay in the sheet. */
 const helpText = () => [
   [say('A question for you?'), say('It shows on Home. Tap an answer, or write one.')],
@@ -310,7 +312,7 @@ export function start(store, root) {
         next.length > 0 && [heading(say('Next')), rows(next.map(itemRow))],
         team.length > 0 && [heading(say('With the team')), rows(team.map(itemRow))],
       ]),
-      bar: store.data && talk({ key: 'ask', hint: say('What do you need?'), name: say('Send your request'), files: true, send: (words) => store.ask(words) }),
+      bar: store.data && talk({ key: 'ask', hint: say('What do you need?'), name: say('Send your request'), files: FILES, send: (words) => store.ask(words) }),
     };
   }
   /** It waits a moment first, so a double tap never answers the next question. */
