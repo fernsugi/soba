@@ -1,5 +1,5 @@
 // Every page of Soba, drawn from the store. The look is copied from the iPhone app.
-import { fileShelf, picked } from './files.js';
+import { fileShelf, picked, together } from './files.js';
 import { allFiles, filesIn, withoutFiles } from './filelist.js';
 import { bowl, face, fileSign, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
@@ -46,7 +46,7 @@ export function start(store, root) {
   let place = { tab: 'home', pages: [] }, step = 0, way = '';
   const trail = [place];
   let known = {}; // The files in your sheet, and the photos you looked at.
-  let kept = picked(); // Photos and files that you didn't send yet.
+  let shelves = new Map(); // Photos and files that you didn't send yet, for each box.
   const scrolls = new Map(), folds = new Set(), finds = {}, shown = {};
   let drawn = [], card = null, gone = null, seenUndo = 0, dialog = null, menu = false, edit = null, live = null, pause = 0;
   /** In a wide window: the page that opened by itself, and which row is open. */
@@ -90,7 +90,8 @@ export function start(store, root) {
   /** New data waits while you type or talk. After a minute of silence it comes in, even if the cursor is still in the box. */
   function typing() { store.typing(true); clearTimeout(pause); pause = setTimeout(() => store.typing(false), 60000); }
   /** Signed out or closed: nothing you saw stays behind in this page. */
-  function forget() { kept = picked(); known = {};
+  function forget() { for (const { files } of shelves.values()) for (const f of files) f.stop.abort();
+    shelves = new Map(); known = {};
     place = { tab: 'home', pages: [] }; step = 0; way = ''; trail.length = 0; trail.push(place);
     scrolls.clear(); folds.clear();
     for (const o of [finds, shown, last]) for (const k of Object.keys(o)) delete o[k];
@@ -183,29 +184,35 @@ export function start(store, root) {
   /** It keeps its own words, so an update never interrupts you. `send` gives true once it's saved. */
   function talk(props) { return h('div', { class: 'talk', key: props.place ?? props.key, own: talkBox, about: props }); }
   /** The words from a draft's box. “send” there does the same as the button. */
-  function reply(item, words, then) {
+  function reply(item, words, then, files) {
     const send = item.tab === 'Draft' && saysSend(words);
     if (send && item.notReady) { store.say(item.notReady, 8); return false; }
-    then();
-    if (!send) return store.answer(item, words);
+    then?.();
+    if (!send) return store.answer(item, words, files);
     store.sendDraft(item, shortName(item));
     return true;
   }
+  const CHANGED = () => say('You changed something. Tap the send button once more.');
+  const shelfOf = (key) => { if (!shelves.has(key)) shelves.set(key, picked()); return shelves.get(key); };
+  /** The card went away, and you had something for it? It comes back as a note, with the names of your files. You still have those where you picked them. */
+  function giveBack(words = '', { files = [] } = {}) { for (const f of files) f.stop.abort(); store.keep(together(words, files, false)); }
   function talkBox(el, { about }) {
     let now = about, sent = false, draft = store.word(now.key), came = 0;
     /** The card isn't what it was when you began to type. So you read it again before you send. The iPhone app does the same. */
-    const changed = () => !!store.saw(now.key) && store.saw(now.key) !== now.look;
+    const seen = () => store.saw(now.key) || (more?.some ? more.saw : '');
+    const changed = () => !!seen() && seen() !== now.look;
     const box = Object.assign(document.createElement('textarea'), { rows: 1, value: draft ?? now.start ?? '' });
     const go = Object.assign(document.createElement('button'), { type: 'button', className: 'send' });
     const ready = () => !more?.busy && (more?.some || (filled(box.value) && box.value !== (now.start ?? ''))) && !changed() && !(sent && now.editing);
     const grow = () => {
-      if (now.look && store.word(now.key) && !store.saw(now.key)) store.setSaw(now.key, now.look);
+      if (now.look && store.word(now.key) && !store.saw(now.key)) store.setSaw(now.key, seen() || now.look);
+      if (now.look && more?.some && !more.saw) more.saw = seen() || now.look;
       if (again.hidden && changed()) came = performance.now();
       box.style.height = 'auto'; box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`; go.disabled = !ready(); again.hidden = !changed();
     };
     const news = document.createElement('div'), again = Object.assign(document.createElement('div'), { className: 'editing', hidden: true }), hint = document.createElement('span'), read = Object.assign(document.createElement('button'), { type: 'button', className: 'plain' });
     // It may come up right under your finger, so it waits a moment, too.
-    read.onclick = () => { if (performance.now() - came < 600) return; store.setSaw(now.key, now.look); grow(); if (MOUSE.matches) box.focus(); };
+    read.onclick = () => { if (performance.now() - came < 600) return; if (store.word(now.key)) store.setSaw(now.key, now.look); if (more?.some) more.saw = now.look; grow(); if (MOUSE.matches) box.focus(); };
     news.setAttribute('role', 'status'); news.append(again); again.append(hint, read);
     const line = document.createElement('div');
     line.className = 'field';
@@ -226,11 +233,11 @@ export function start(store, root) {
     if (now.editing) {
       const top = document.createElement('div');
       top.className = 'editing';
-      stop.onclick = () => { store.setWord(now.key, ''); now.cancel(); };
+      stop.onclick = () => { more?.clear(); shelves.delete(now.key); store.setWord(now.key, ''); now.cancel(); };
       top.append(name, stop);
       el.append(top);
     }
-    if (now.files) { more = fileShelf(el, kept, { changed: () => grow(), tell: (words) => store.say(words, 5) }); more.label(); el.append(more.el); go.before(more.plus); }
+    if (now.files) { more = fileShelf(el, shelfOf(now.key), { changed: () => grow(), tell: (words) => store.say(words, 5), bring: (file, how) => store.bringFile(file, how) }); more.label(); el.append(more.el); box.before(more.plus); }
     el.append(news, line);
     draw(go, [], [icon(now.editing ? 'check' : 'up')]);
     box.oninput = () => { typing(); store.setWord(now.key, box.value === (now.start ?? '') ? '' : box.value); draft = store.word(now.key); grow(); };
@@ -245,40 +252,45 @@ export function start(store, root) {
       heard();
       const { key } = now;
       const words = box.value; let away = false;
-      if (more?.some) { // The files first. Is one not saved? Then your words wait here, too.
-        const saved = await more.save((files) => store.saveFiles(files));
-        if (!saved || now.key !== key) return;
+      if (more?.some) { // The files first. Is one not there yet? Then your words wait here with it.
+        const shelf = shelves.get(key), all = more.files.length, note = more.there ? null : store.say(say('Uploading… Then it goes out by itself.'), 600), there = await more.ready();
+        store.hush(note);
+        if (now.key !== key || shelves.get(key) !== shelf) return; // The card went away, or you signed out? Then it came back as a note, or it's forgotten.
+        if (!there) { if (more.files.length < all && ready()) store.say(CHANGED(), 5); return; }
         // You tapped Send for exactly these words, so they go out, also when you're on another page by now. You wrote something else meanwhile? Then it all waits in the box until you tap Send again.
         away = !box.isConnected;
         if (!away) heard();
-        if ((away ? store.word(key) ?? '' : box.value) !== words) { store.say(say('You changed your words. Tap the send button once more.'), 5); return; }
+        if ((away ? store.word(key) || (now.start ?? '') : box.value) !== words) { store.say(CHANGED(), 5); return; }
         if (!away && !ready()) return;
       }
       // Two tabs may show the same words. Each new request gets its own free column, so only one tab may take them, also when both send in the same second.
       // A reply has its own box, and that one is checked right before saving anyway.
       const take = () => {
-        if ((away || box.isConnected) && now.key === key && box.value === words && ready()) submit();
+        if ((away || box.isConnected) && now.key === key && box.value === words && ready()) submit(away);
       };
       if (key === 'ask' && !store.isDemo && navigator.locks) navigator.locks.request('soba.words', take);
       else take();
     };
-    const submit = async () => {
-      const { key, send, start = '', editing } = now, typed = box.value, seen = store.saw(key);
-      if (!(more?.some && !filled(typed)) && !store.takeWord(key, typed)) { draft = store.word(key); box.value = draft ?? start; grow(); return; }
-      const words = more ? more.take(typed) : typed;
+    const submit = async (away) => {
+      const { key, send, start = '', editing } = now, typed = box.value, look = seen(), files = more?.files ?? [], mine = shelves;
+      if (filled(typed) && typed !== start ? !store.takeWord(key, typed) : !files.length) { draft = store.word(key); box.value = draft ?? start; grow(); return; }
+      const words = files.length ? more.take(typed) : typed;
       draft = undefined;
       if (!editing) box.value = start; // While you change old words, the box simply closes.
       sent = true;
       grow();
       if (matchMedia('(pointer: coarse)').matches) box.blur(); // The keyboard goes, so you see what happens.
       if (box.isConnected) store.typing(false); // An empty box has nothing to protect, so news comes in again.
-      const saved = await send(words);
+      const saved = await send(words, away, files.map((f) => f.save));
       sent = false;
-      if (saved === false && filled(store.word(key) ?? '')) store.keep(words); // You're typing the next words already, so these get a note.
-      else if (saved === false) { // Your words come back, unless a note has them already.
-        store.setWord(key, words); if (seen) store.setSaw(key, seen);
-        if (now.key === key) box.value = words;
-        update();
+      if (!saved && mine === shelves) { // It didn't work, and you're still signed in.
+        const next = filled(store.word(key) ?? '') || shelves.get(key)?.files.length > 0, home = key === 'ask' || store.boxes.has(key), back = saved === false ? files : files.filter((f) => !f.save.saved);
+        if (saved === false && next) store.keep(together(typed, files, false)); // You're typing the next words already, so these get a note.
+        else if (!next) { // Your words come back, unless a note has them already. Your files, too.
+          if (back.length && home) { const shelf = shelfOf(key); shelf.files = back; shelf.show(); }
+          if (saved === false) { store.setWord(key, typed === start ? '' : typed); if (look && store.word(key)) store.setSaw(key, look); if (now.key === key) box.value = typed; }
+          update();
+        }
       }
       grow();
     };
@@ -288,6 +300,7 @@ export function start(store, root) {
       // Replace a focused draft only when the box still matches what we remembered.
       const follows = draft !== undefined && box.value === draft;
       now = next; draft = saved;
+      more?.use(shelfOf(now.key));
       label();
       const words = saved ?? next.start ?? '';
       if (box.value !== words && (other || follows || (filled(saved) && (!box.matches(':focus') || !filled(box.value))))) box.value = words;
@@ -329,7 +342,7 @@ export function start(store, root) {
         next.length > 0 && [heading(say('Next')), rows(next.map(itemRow))],
         team.length > 0 && [heading(say('With the team')), rows(team.map(itemRow))],
       ]),
-      bar: store.data && talk({ key: 'ask', hint: say('What do you need?'), name: say('Send your request'), files: FILES, send: (words) => store.ask(words) }),
+      bar: store.data && talk({ key: 'ask', hint: say('What do you need?'), name: say('Send your request'), files: FILES, send: (words, _, all) => store.ask(words, { files: all }) }),
     };
   }
   /** It waits a moment first, so a double tap never answers the next question. */
@@ -527,10 +540,10 @@ export function start(store, root) {
     // Half words you typed: a helper made the draft better? They move along. It's gone, or a letter to someone else now? They come back as a note.
     const same = now && (now.tab !== 'Draft' || !filled(page.item.cells[1]) || now.cells[1] === page.item.cells[1]);
     if (store.data) for (const start of ['', 'edit-reply-', 'edit-request-']) {
-      const old = page.item.box(start), words = store.word(old), seen = store.saw(old), next = same && !(late && start === 'edit-request-') && !(newer && start === 'edit-reply-') && now.box(read && start === 'edit-reply-' ? '' : start);
-      if (!words || next === old) continue;
-      store.setWord(old, '');
-      if (next && !store.word(next)) { store.setWord(next, words); if (seen) store.setSaw(next, seen); } else queueMicrotask(() => store.keep(words));
+      const old = page.item.box(start), words = store.word(old), seen = store.saw(old), shelf = shelves.get(old), files = shelf?.files.length > 0, next = same && !(late && start === 'edit-request-') && !(newer && start === 'edit-reply-') && now.box(read && start === 'edit-reply-' ? '' : start);
+      if (!(words || files) || next === old) continue;
+      store.setWord(old, ''); shelves.delete(old);
+      if (next && !store.word(next) && !shelves.get(next)?.files.length) { if (words) store.setWord(next, words); if (seen) store.setSaw(next, seen); if (files) shelves.set(next, shelf); } else queueMicrotask(() => giveBack(words, shelf));
     }
     if (now) page.item = now; // The last version stays on the page, even if a helper tidies the item away while you read.
     const it = page.item, w = it.signed(names()), c = w.cells, how = { exact: it.tab === 'Draft' }; live = now ?? null; // What you send is shown just as it goes out.
@@ -547,7 +560,7 @@ export function start(store, root) {
       it.tab === 'Draft' && [part(say('Where'), c[0], how), filled(c[2]) && h('p', { class: 'card letter words' }, linked(c[2], true, how)), part(say('Why'), c[3])],
       it.tab === 'Task' && [live && h('div', { class: 'card picks' }, pick(say('Status'), c[2], STATUSES, 'status'), pick(say('Priority'), c[1], [...PRIORITIES, ''], 'priority')), part(say('Until'), c[3]),
         filled(c[4]) && h('div', { class: 'part voice' }, by(w.name), long(`note-${it.id}`, c[4]))],
-      it.tab !== 'Task' && filled(it.said) && you(h('p', { class: 'words' }, linked(it.said, true)), live && !it.sending && !edit && small('reply')),
+      it.tab !== 'Task' && filled(it.said) && you(h('p', { class: 'words' }, linked(wordsOnly(it.said), true)), fileCards(it.said, { own: store.isDemo }), live && !it.sending && !edit && small('reply')),
       live && h('div', { class: 'buttons' }, openApp(it), it.quick.length > 0 && quick(it, next),
         // The answer asks you something? Then its answers are the buttons. “Move to Bin” stays in the menu.
         it.tab === 'Out' && it.needsYou && !it.quick.length && button(say('All done'), bin, 'gold'),
@@ -559,17 +572,17 @@ export function start(store, root) {
     let bar = null;
     if (!store.data) bar = null; // The page says why.
     else if (!live) bar = h('p', { class: 'late' }, say('This one was changed or moved to Bin.'));
-    else if (edit === 'reply') bar = talk({ key: it.box('edit-reply-'), place: it.box('edit-reply-', 1), look: it.look, hint: say('Your reply'), name: say('Save your reply'), start: it.said, editing: say('Change your reply'), cancel: stop, send: (words) => reply(it, words, () => { edit = null; }) });
-    else if (edit === 'request') bar = talk({ key: it.box('edit-request-'), hint: say('Your request'), name: say('Save your request'), start: c[0], editing: say('Change your request'), cancel: stop, send: async (words) => {
-      edit = null;
-      const saving = store.rewrite(it, words);
+    else if (edit === 'reply') bar = talk({ key: it.box('edit-reply-'), place: it.box('edit-reply-', 1), look: it.look, hint: say('Your reply'), name: say('Save your reply'), start: it.said, editing: say('Change your reply'), cancel: stop, files: FILES, send: (words, away, all) => reply(it, words, away ? null : () => { edit = null; }, all) });
+    else if (edit === 'request') bar = talk({ key: it.box('edit-request-'), hint: say('Your request'), name: say('Save your request'), start: c[0], editing: say('Change your request'), cancel: stop, files: FILES, send: async (words, away, all) => {
+      if (!away) edit = null; // You're on another page by now? Then that one stays as it is.
+      const saving = store.rewrite(it, words, all);
       page.item = Object.assign(Object.create(Object.getPrototypeOf(it)), { tab: it.tab, col: it.col, cells: [words.trim(), ...c.slice(1)] }); // Same page, new words.
       update();
       const ok = await saving;
       if (!ok) { page.item = it; update(); }
       return ok;
     } });
-    else if (it.tab !== 'Task' && !filled(it.said) && (it.tab !== 'Out' || it.answered)) bar = talk({ key: it.box(), place: it.box('', 1), look: it.look, hint: it.tab === 'Draft' ? say('Ask for a change') : say('Your reply'), name: it.tab === 'Draft' ? say('Send your change') : say('Send your reply'), focus: page.typing, send: (words) => reply(it, words, next) });
+    else if (it.tab !== 'Task' && !filled(it.said) && (it.tab !== 'Out' || it.answered)) bar = talk({ key: it.box(), place: it.box('', 1), look: it.look, hint: it.tab === 'Draft' ? say('Ask for a change') : say('Your reply'), name: it.tab === 'Draft' ? say('Send your change') : say('Send your reply'), focus: page.typing, files: FILES, send: (words, away, all) => reply(it, words, away ? null : next, all) });
     return { content, bar, menu: live && [[say('Move to Bin'), 'bin', bin]] };
   }
 
@@ -691,11 +704,11 @@ export function start(store, root) {
       : box('book', shut, title(say('Make your Book? 📖')), h('p', {}, say('Your AIs write the good parts of Hall and Bin in your Book. Then the old rows move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.')),
         button(say('Make my Book'), () => { dialog = null; store.makeBook(); }, 'gold'), button(say('Not now'), shut));
     if (dialog !== 'leave') return null;
-    const words = store.unsentWords.join('\n\n'), leave = () => { dialog = null; store.leave(); update(); };
+    const files = [...shelves.values()].flatMap((k) => k.files), words = store.unsentWords.join('\n\n'), leave = () => { dialog = null; store.leave(); update(); };
     const copy = async (e) => { try { await navigator.clipboard.writeText(words); leave(); } catch { e.target.textContent = say('Copying didn’t work'); } };
     return box('leave', shut, title(store.isDemo ? say('Close the made-up data?') : say('Sign out of Google here?')),
       words && h('p', {}, say('You didn’t send this yet, and signing out forgets it:\n\n“{words}”', { words: short(words, 160, 4) ?? words })),
-      !store.isDemo && kept.files.length > 0 && h('p', {}, say('These files aren’t sent yet, and signing out forgets them: {names}', { names: kept.files.map((f) => f.file.name).join(', ') })),
+      !store.isDemo && files.length > 0 && h('p', {}, say('These files aren’t sent yet, and signing out forgets them: {names}', { names: files.map((f) => f.file.name).join(', ') })),
       words && button(say('Copy my words and sign out'), copy, 'gold'), button(store.isDemo ? say('Close') : say('Sign out'), leave, 'red'), button(say('Cancel'), shut));
   }
   const box = (key, shut, ...kids) => h('dialog', { key, 'aria-labelledby': 'asks', oncancel: (e) => { e.preventDefault(); shut(); }, born: (el) => el.showModal() }, kids);
@@ -722,6 +735,8 @@ export function start(store, root) {
     if (busy && document.activeElement === document.body) focusPage('.reading h1'); // What you just used is gone. The keyboard goes on with the next one.
     root.querySelectorAll('.quick').forEach(fit);
     if (!document.activeElement?.matches('.app textarea, .app input')) store.typing(false); // A box that went away can't say so itself.
+    const here = store.data && store.boxes;
+    if (here) for (const [key, shelf] of shelves) if (key !== 'ask' && !here.has(key)) { shelves.delete(key); if (shelf.files.length) giveBack('', shelf); } // A card went away, and no page of it was open.
     document.title = store.phase === 'open' && store.data?.needs ? `(${store.data.needs}) Soba` : 'Soba';
   }
   store.changed = update;

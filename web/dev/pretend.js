@@ -7,7 +7,7 @@ const [kind, lang] = ['words', 'lang'].map((name) => new URLSearchParams(locatio
 if (lang) await speak([lang], [lang]);
 if (kind) { const list = await (await fetch('../lang/en.json')).json(), code = kind === 'signs' ? 'ja' : 'de'; await speak([code], [code], async () => Object.fromEntries(Object.keys(list).map((s) => [s, madeUp[kind](s)]))); }
 document.documentElement.lang = language;
-const [{ start }, { DemoSheet }, { LookAround }, { GoogleSheets, makeSheet }, { SobaError }, { memory, Store }] = await Promise.all([import('../js/app.js'), import('../js/demo.js'), import('../js/friends.js'), import('../js/google.js'), import('../js/sheet.js'), import('../js/store.js')]);
+const [{ start }, { DemoSheet }, { LookAround }, { GoogleSheets, makeSheet, net: send }, { SobaError }, { memory, Store }] = await Promise.all([import('../js/app.js'), import('../js/demo.js'), import('../js/friends.js'), import('../js/google.js'), import('../js/sheet.js'), import('../js/store.js')]);
 
 /** A plain little window: [words on the button, answer]. */
 function ask(title, choices) {
@@ -22,7 +22,7 @@ function ask(title, choices) {
     w.showModal();
   });
 }
-const net = (url, more) => fetch(url.replace(/^https:\/\/(sheets|www)\.googleapis\.com/, '/pretend'), more);
+const net = (url, more) => send(url.replace(/^https:\/\/(sheets|www)\.googleapis\.com/, '/pretend'), more);
 const stopped = () => Object.assign(new SobaError('You closed Google’s window.'), { cancelled: true });
 
 class PretendGoogle {

@@ -1,28 +1,51 @@
-// Photos and files next to your words. They wait here until you tap Send. Then they go to your own Google Drive.
+// Photos and files next to your words. They're on their way to Google the moment you pick them, so Send is fast. But they become files in your own Drive only when you tap it.
 import { draw, h } from './dom.js';
-import { icon } from './art.js';
+import { filling, icon } from './art.js';
 import { say } from './words.js';
 
 const MOST = 5, BIGGEST = 10 * 1024 * 1024;
 const size = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
-/** What you picked and didn't send yet. It lives longer than the box, so it's still there when you come back from Hall. Only in the open page, never in the browser's storage. */
-export const picked = () => ({ files: [], count: 0, busy: false, show: () => {} });
-/** The small pictures above the box, and the + right next to Send. `changed` runs after every change, `tell` shows a short note. */
-export function fileShelf(area, kept, { changed, tell }) {
+/** What you picked for one box and didn't send yet. It lives longer than the box, so it's still there when you come back from Hall. Only in the open page, never in the browser's storage.
+ * `line`: one file goes up after the other. `saw`: what the card said when you picked the first one. `halt`: you took one out, so nobody waits for it any more. */
+export const picked = () => ({ files: [], count: 0, busy: false, saw: '', line: Promise.resolve(), show: () => {}, halt: () => {} });
+/** Your words with the name and the link of each file. You don't send them after all? Then a link counts only for a file that's in your Drive already. */
+export const together = (words, files, sent = true) => [words.trim(), ...files.map(({ file, save }) => `📎 ${file.name.replace(/\s+/g, ' ')}${save.link && (sent || save.saved) ? `\n${save.link}` : ''}`)].filter(Boolean).join('\n');
+
+/** The small pictures above the box, and the + inside it. `changed` runs after every change, `tell` shows a short note, and `bring` brings a file on its way. */
+export function fileShelf(area, kept, { changed, tell, bring }) {
   let drawn = [];
   const el = document.createElement('div'), plus = document.createElement('label'), pick = Object.assign(document.createElement('input'), { type: 'file', multiple: true });
   el.className = 'shelf'; plus.className = 'plus';
   draw(plus, [], [icon('plus')]); plus.append(pick);
   const show = () => {
-    const now = kept.files.map(({ id, file, paint }) => h('div', { key: id, class: paint ? 'file photo' : 'file' },
-      paint ? h('canvas', { role: 'img', 'aria-label': file.name, born: paint }) : h('span', { class: 'lines' }, h('span', { class: 'filename' }, file.name), h('span', { class: 'soft' }, size(file.size))),
-      h('button', { type: 'button', class: 'off', disabled: kept.busy, 'aria-label': say('Remove {name}', { name: file.name }), onclick: () => { const i = kept.files.findIndex((f) => f.id === id); if (i >= 0 && !kept.busy) { kept.files.splice(i, 1); show(); } } }, icon('close'))));
+    if (!kept.files.length) kept.saw = '';
+    const now = kept.files.map((f) => { const { name } = f.file, photo = f.paint !== undefined; return h('div', { key: f.id, class: `file${photo ? ' photo' : ''} ${f.state}` },
+      f.state === 'going' && h('span', { class: 'veil' }, filling(f.part)),
+      f.state === 'not' && h('button', { type: 'button', class: 'veil', 'aria-label': say('Try {name} again', { name }), onclick: () => { if (f.state === 'not') up(f); } }, icon('again')),
+      !photo ? h('span', { class: 'lines' }, h('span', { class: 'filename' }, name), h('span', { class: 'soft' }, size(f.file.size))) : f.paint && h('canvas', { role: 'img', 'aria-label': name, born: f.paint }),
+      h('button', { type: 'button', class: 'off', 'aria-label': say('Remove {name}', { name }), onclick: () => out(f) }, icon('close'))); });
     draw(el, drawn, now); drawn = now; el.hidden = !kept.files.length; pick.disabled = kept.busy; changed();
   };
+  /** One after the other, so a slow net has only one thing to do. */
+  function up(f) {
+    const mine = kept; let seen = 0;
+    Object.assign(f, { state: 'going', part: 0, stop: new AbortController() });
+    f.up = mine.line = mine.line.then(async () => {
+      const there = !f.off && await bring(f.save, { stop: f.stop.signal, moved: (part) => { f.part = part; if (part - seen > .04) { seen = part; mine.show(); } } });
+      f.state = there ? 'there' : 'not';
+      mine.show();
+    });
+    mine.show();
+  }
+  function out(f) {
+    const i = kept.files.indexOf(f);
+    if (i < 0) return;
+    kept.files.splice(i, 1); f.off = true;
+    f.stop.abort(); kept.halt(); show(); // It never became a file in your Drive, so there's nothing to take out there.
+  }
   /** A small copy on a canvas, so the page never has to open a picture by its address. */
   async function painter(file) {
-    if (!file.type.startsWith('image/') || file.type.includes('svg')) return undefined;
     try {
       const pic = await createImageBitmap(file), k = 144 / Math.min(pic.width, pic.height), small = Object.assign(document.createElement('canvas'), { width: 144, height: 144 });
       small.getContext('2d').drawImage(pic, (144 - pic.width * k) / 2, (144 - pic.height * k) / 2, pic.width * k, pic.height * k);
@@ -31,15 +54,15 @@ export function fileShelf(area, kept, { changed, tell }) {
     } catch { return undefined; } // Not a picture that this browser knows: then you see its name.
   }
   async function add(list) {
+    const mine = kept, fresh = [];
     for (const file of list) {
-      if (kept.busy) break;
-      if (kept.files.length >= MOST) { tell(say('Five at a time, please.')); break; }
+      if (mine.busy) break;
+      if (mine.files.length >= MOST) { tell(say('Five at a time, please.')); break; }
       if (!(file.size >= 0 && file.size <= BIGGEST)) { tell(say('{name} is too big. 10 MB is the most.', { name: file.name })); continue; } // No size at all? Then it doesn't come in, either.
-      const { files } = kept, paint = await painter(file);
-      if (kept.files !== files) break; // Sent, or signed out, while the picture was drawn.
-      if (files.length < MOST && !kept.busy) files.push({ id: kept.count += 1, file, paint, save: { name: file.name, type: file.type, data: file } });
+      const f = { id: mine.count += 1, file, paint: file.type.startsWith('image/') && !file.type.includes('svg') ? null : undefined, save: { name: file.name, type: file.type, data: file } }; // null: its small picture comes in a moment.
+      mine.files.push(f); fresh.push(f); up(f);
     }
-    kept.show();
+    for (const f of fresh) if (f.paint === null) { f.paint = f.off ? undefined : await painter(f.file); mine.show(); } // One big picture at a time.
   }
   pick.onchange = () => { const list = [...pick.files]; pick.value = ''; add(list); };
   area.addEventListener('paste', (e) => {
@@ -52,17 +75,22 @@ export function fileShelf(area, kept, { changed, tell }) {
   area.addEventListener('dragover', (e) => { if (holds(e)) { e.preventDefault(); area.classList.add('drop'); } });
   area.addEventListener('dragleave', (e) => { if (!area.contains(e.relatedTarget)) area.classList.remove('drop'); });
   area.addEventListener('drop', (e) => { if (holds(e)) { e.preventDefault(); area.classList.remove('drop'); add([...e.dataTransfer.files]); } });
-  kept.show = show; show(); // Files that are still being saved tell the newest box when they're done.
-  return { el, plus, label: () => pick.setAttribute('aria-label', say('Add photos or files')), get some() { return kept.files.length > 0; }, get busy() { return kept.busy; },
-    /** Saves them with `work`. While that takes, nothing comes in and nothing goes out. False when one isn't saved: then they all stay here. */
-    async save(work) {
-      kept.busy = true; kept.show();
-      try { return await work(kept.files.map((f) => f.save)); } finally { kept.busy = false; kept.show(); }
+  kept.show = show; show(); // Files that are still on their way tell the newest box when they're there.
+  return { el, plus, label: () => { pick.setAttribute('aria-label', say('Add photos or files')); show(); }, get files() { return kept.files; }, get some() { return kept.files.length > 0; }, get busy() { return kept.busy; }, get saw() { return kept.saw; }, set saw(look) { kept.saw = look; },
+    /** The card has other words now, so its files may lie on another shelf. */
+    use(other) { if (other !== kept) { kept.show = () => {}; kept = other; kept.show = show; show(); } },
+    get there() { return kept.files.every((f) => f.state === 'there'); },
+    /** Waits until all files are there. The ones that didn't work try again. While that takes, nothing new comes in and nothing goes out. False when one isn't there, or when you took one out meanwhile: then it all stays here. */
+    async ready() {
+      const mine = kept, all = mine.files.length, same = () => mine.files.length === all;
+      if (this.there) return true;
+      mine.files.filter((f) => f.state === 'not').forEach(up);
+      mine.busy = true; mine.show();
+      for (let f; same() && (f = mine.files.find((x) => x.state === 'going'));) await new Promise((ok) => { mine.halt = ok; f.up.then(ok); });
+      mine.busy = false; mine.show();
+      return same() && mine.files.every((f) => f.state === 'there');
     },
-    /** Your words with the name and the link of each file, and the shelf is empty again. */
-    take(words) {
-      const all = [words.trim(), ...kept.files.map((f) => `📎 ${f.file.name.replace(/\s+/g, ' ')}${f.save.link ? `\n${f.save.link}` : ''}`)].filter(Boolean).join('\n');
-      kept.files = []; kept.show();
-      return all;
-    } };
+    clear() { for (const f of [...kept.files]) out(f); },
+    /** Your words with all files, and the shelf is empty again. */
+    take(words) { const all = together(words, kept.files); kept.files = []; kept.show(); return all; } };
 }

@@ -199,7 +199,7 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
 
 /* The box to type in stays at the bottom, right above the keyboard. */
 .bar { position: relative; z-index: 2; padding: 10px 12px calc(var(--tabs) + 10px); border-top: 1px solid var(--line); background: var(--bg); }
-.field { display: flex; align-items: flex-end; gap: 8px; }
+.field { position: relative; display: flex; align-items: flex-end; gap: 8px; }
 .talk textarea {
   flex: 1; min-width: 0; height: 50px; max-height: min(11.3rem, 34dvh); padding: 12px 18px; border: 1px solid var(--line); border-radius: 25px; outline: 0; resize: none; background: var(--card); line-height: 1.4;
   &:focus { border-color: var(--word); box-shadow: 0 0 0 .5px var(--word); }
@@ -208,17 +208,19 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
 .talk textarea:placeholder-shown { font-size: min(1em, 34px); }
 .send { flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--fill); color: #fff; font-size: 16px; &:disabled { opacity: .35; } }
 .talk.drop textarea { border-color: var(--word); border-style: dashed; }
-/* Very big letters on a small phone: the hint stays on one line, so the cards keep their room. */
+/* The + sits in the middle of the last line. Big letters on a small phone? Then the hint gets a bit smaller, so it stays on one line next to the +, and the cards keep their room. */
 .talk:has(.plus) { container-type: inline-size; }
-@container (width < 14rem) { .field:has(> .plus) textarea:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
-.plus { position: relative; flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--fill); color: #fff; font-size: 18px; input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; } &:has(input:focus-visible) { outline: 3px solid var(--word); } }
+.field:has(> .plus) { --letter: 1rem; &:has(textarea:placeholder-shown) { --letter: min(1rem, 34px, max(16px, (100cqi - 130px) / 9.4)); } textarea { padding-left: 52px; } textarea:placeholder-shown { font-size: var(--letter); white-space: nowrap; overflow: hidden; &::placeholder { overflow: hidden; text-overflow: ellipsis; } } }
+.plus { position: absolute; left: 7px; bottom: calc(.7 * var(--letter) - 5px); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--tint); color: var(--word); font-size: 18px; input { position: absolute; inset: -7px auto auto -7px; width: 48px; height: 50px; opacity: 0; cursor: pointer; } &:has(input:focus-visible) { outline: 3px solid var(--word); } &:has(input:disabled) { opacity: .35; } }
 .shelf { display: flex; gap: 10px; padding: 6px 8px 12px 0; overflow-x: auto; scrollbar-width: none; &[hidden] { display: none; } }
 .file {
-  position: relative; flex: none; display: flex; align-items: center; max-width: 200px; min-height: 72px; padding: 8px 34px 8px 14px; border-radius: 16px; background: var(--card);
-  &.photo { padding: 0; canvas { display: block; width: 72px; height: 72px; border-radius: 16px; } }
-  .lines { display: grid; min-width: 0; font-size: .882rem; } .filename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .soft { color: var(--soft); }
-  .off { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 32px; height: 32px; border: 3px solid var(--bg); border-radius: 50%; background: var(--fill); color: #fff; font-size: 11px; }
+  position: relative; flex: none; display: flex; align-items: center; gap: 10px; max-width: 200px; min-height: 72px; padding: 8px 34px 8px 14px; border-radius: 16px; background: var(--card);
+  &.photo { align-self: center; width: 72px; height: 72px; padding: 0; background: var(--tint); canvas { display: block; width: 72px; height: 72px; border-radius: 16px; } .veil { position: absolute; z-index: 1; inset: 0; border-radius: 16px; background: #0007; color: #fff; font-size: 24px; } }
+  .veil { flex: none; display: grid; place-items: center; color: var(--word); font-size: 22px; }
+  .lines { display: grid; min-width: 0; font-size: .882rem; } .filename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .soft { color: var(--soft); white-space: nowrap; }
+  .off { position: absolute; z-index: 2; top: -6px; right: -6px; display: grid; place-items: center; width: 32px; height: 32px; border: 3px solid var(--bg); border-radius: 50%; background: var(--fill); color: #fff; font-size: 11px; }
 }
+.ring { width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; rotate: -90deg; circle { transition: stroke-dasharray .3s; } .rail { opacity: .3; } }
 .thumb { flex: none; display: block; width: 52px; height: 52px; border-radius: 12px; object-fit: cover; }
 .onefile { display: grid; gap: 14px; text-align: center; overflow-wrap: anywhere; h1 { text-align: start; } svg.thumb { width: min(60%, 200px); height: auto; margin: 0 auto; border-radius: 22px; } canvas.thumb { width: auto; height: auto; max-width: 100%; max-height: 60vh; margin: 0 auto; border-radius: 22px; } }
 .filecard { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; border-radius: 18px; text-align: start; .title { flex: 1; min-width: 0; font-size: inherit; font-weight: 600; line-height: inherit; overflow-wrap: anywhere; } }
