@@ -329,16 +329,20 @@ struct Fold: View {
     @State private var open = false
     var body: some View {
         if let short = text.short(260, lines: 5) {
-            let more = Text(open ? "\nShow less" : "\nShow more").font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(Theme.word)
-            // One text instead of a text and a button: that draws much faster in long lists.
-            let words = Looks.words(open ? text : short, .init(cut: !open, size: size))
-            Text("\(Text(words))\(more)").fontDesign(nil).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
-                .linkMenu(words.links, all: Looks.words(text, .init(size: size))).contentShape(.rect).onTapGesture { open.toggle() }
-                .accessibilityAction(named: open ? "Show less" : "Show more") { open.toggle() }
+            let how = Looks.How(cut: !open, size: size), words = Looks.words(open ? text : short, how), rows = Looks.lines(open ? text : short, how)
+            Group {
+                // One text instead of a text and a button: that draws much faster in long lists.
+                if rows.isEmpty { Text("\(Text(words))\(more(open ? "\nShow less" : "\nShow more"))").fontDesign(nil).lineSpacing(4).fixedSize(horizontal: false, vertical: true) } else {
+                    VStack(alignment: .leading, spacing: 4) { Lines(rows: rows); more(open ? "Show less" : "Show more") }
+                }
+            }
+            .linkMenu(words.links, all: Looks.words(text, .init(size: size))).contentShape(.rect).onTapGesture { open.toggle() }
+            .accessibilityAction(named: open ? "Show less" : "Show more") { open.toggle() }
         } else {
             Linked(text, size: size)
         }
     }
+    private func more(_ words: LocalizedStringKey) -> Text { Text(words).font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(Theme.word) }
 }
 extension String {
     /// The first part of a long text, or nil when it's short enough already.
