@@ -160,11 +160,13 @@ import XCTest
         XCTAssertEqual(said, ["Five at a time, please."]); XCTAssertEqual(order, (1...5).map { "\($0).jpg" }); XCTAssertEqual(shelf.saw, "v1")
         shelf.remove(shelf.files[1]); XCTAssertEqual(shelf.take().map(\.name), ["1.jpg", "3.jpg", "4.jpg", "5.jpg"]); XCTAssertNil(shelf.saw); XCTAssertTrue(shelf.files.isEmpty)
     }
+    private let maybe = "(It may be in “Soba files” in your Drive already.)"
     func testWhatYourWordsSay() async throws {
         let a = try await sent("my  photo\n1.jpg", 10), b = Attached("made-up.jpg") { .init(data: Data()) }
         XCTAssertEqual(Shelf.together(" Which one? ", []), "Which one?")
         XCTAssertEqual(Shelf.together("Which one?", [a, b]), "Which one?\n📎 my photo 1.jpg\nhttps://drive.google.com/file/d/file-1/view\n📎 made-up.jpg")
         XCTAssertEqual(Shelf.together("  ", [a], sent: false), "📎 my photo 1.jpg", "it never got there, so no link")
+        a.maybe = true; XCTAssertEqual(Shelf.together("", [a], sent: false), "📎 my photo 1.jpg\n\(maybe)")
         a.saved = true; XCTAssertEqual(Shelf.together("", [a], sent: false), "📎 my photo 1.jpg\nhttps://drive.google.com/file/d/file-1/view")
     }
 
@@ -225,7 +227,7 @@ import XCTest
         XCTAssertEqual(sheet.steps, [])
         var written: String?; sheet.now = { written = self.kept } // The phone could stop the app right here.
         let ok = await ask(store, "Look!", shelf.take())
-        XCTAssertEqual(written, "Your request: Look!\n📎 a.jpg\n📎 b.jpg", "no links yet, because nothing is there"); XCTAssertTrue(ok); XCTAssertEqual(sheet.steps, ["a.jpg", "b.jpg", "words"]); XCTAssertEqual(store.data?[.out].last?.cells[0], "Look!\n\(link("a.jpg"))\n\(link("b.jpg"))"); XCTAssertNil(kept)
+        XCTAssertEqual(written, "Your request: Look!\n📎 a.jpg\n\(maybe)\n📎 b.jpg\n\(maybe)", "nobody knows yet, so no links"); XCTAssertTrue(ok); XCTAssertEqual(sheet.steps, ["a.jpg", "b.jpg", "words"]); XCTAssertEqual(store.data?[.out].last?.cells[0], "Look!\n\(link("a.jpg"))\n\(link("b.jpg"))"); XCTAssertNil(kept)
     }
     func testNotSavedMeansNothingInTheSheet() async throws {
         let sheet = SlowSheet(), store = await open(sheet), shelf = store.shelf("ask")

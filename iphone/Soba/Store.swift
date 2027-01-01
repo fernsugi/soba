@@ -57,8 +57,8 @@ import SwiftUI
         var demo: Bool
         var visit: Int
         var files: [Attached] = []
-        /// What a note says. A file that isn't in your Drive yet has no link there, because it would lead nowhere.
-        @MainActor var note: String { files.reduce(text) { all, f in f.saved || f.link == nil ? all : all.replacingOccurrences(of: "\n" + f.link!, with: "") } }
+        /// What a note says about it. It's still `going` out? Then the phone may stop the app at any moment, and nobody knows what got there.
+        @MainActor func note(going: Bool = false) -> String { files.reduce(text) { all, f in f.link.map { all.replacingOccurrences(of: "\n" + $0, with: f.below(going: going)) } ?? all } }
     }
     @ObservationIgnored private var changes: [Change] = []
     /// The change you can still undo.
@@ -146,13 +146,13 @@ import SwiftUI
     }
     /// Writes down what isn't in the sheet yet, in case the phone stops the app.
     private func remember() {
-        let list = left ? [] : lostOnes + (isDemo ? [] : uploading.values.sorted()) + changes.filter { !$0.demo }.map(\.note)
+        let list = left ? [] : lostOnes + (isDemo ? [] : uploading.values.sorted()) + changes.filter { !$0.demo }.map { $0.note(going: true) }
         if list.isEmpty { memory.removeObject(forKey: Self.unsent) } else { memory.set(list.joined(separator: "\n"), forKey: Self.unsent) }
     }
     private func lose(_ c: Change) {
         guard !c.demo else { return }
         if left { tellMissing(); return }
-        lostOnes.append(c.note)
+        lostOnes.append(c.note())
         noteLost()
     }
     /// Your words only show on your own open page. Signed out, or in the made-up data, they wait.

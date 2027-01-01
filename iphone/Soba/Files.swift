@@ -30,6 +30,11 @@ import UniformTypeIdentifiers
     @ObservationIgnored var maybe = false
     /// Made-up data has none.
     var link: String? { mark.map { "https://drive.google.com/file/d/\($0)/view" } }
+    /// What stands below its name in a note. Its link counts only when it's in your Drive for sure. Nobody knows? Then the note says so.
+    func below(going: Bool = false) -> String {
+        guard let link else { return "" }
+        return saved ? "\n" + link : going || maybe ? "\n" + say("(It may be in “Soba files” in your Drive already.)") : ""
+    }
 
     init(_ name: String, photo: Bool = false, open: @escaping () async throws -> Opened) { self.name = name; self.photo = photo; self.open = open }
 
@@ -113,9 +118,9 @@ import UniformTypeIdentifiers
     func putBack(_ list: [Attached], for look: String) { files = list; saw = list.isEmpty ? nil : look; round += 1 }
     func clear() { for f in files { out(f) } }
 
-    /// Your words with the name and the link of each file. You don't send them after all? Then a link counts only for a file that's in your Drive already.
+    /// Your words with the name and the link of each file. You don't send them after all? Then they're words for a note.
     static func together(_ words: String, _ files: [Attached], sent: Bool = true) -> String {
-        let names = files.map { f in "📎 " + f.name.split(whereSeparator: \.isWhitespace).joined(separator: " ") + (sent || f.saved ? f.link.map { "\n" + $0 } ?? "" : "") }
+        let names = files.map { f in "📎 " + f.name.split(whereSeparator: \.isWhitespace).joined(separator: " ") + (sent ? f.link.map { "\n" + $0 } ?? "" : f.below()) }
         return ([words.trimmed] + names).filter(\.filled).joined(separator: "\n")
     }
 }

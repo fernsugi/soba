@@ -1380,13 +1380,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 파일이 이미 Google 드라이브의 “Soba files”에 있을 수 있어요."
+            "value" : "%@ 파일이 이미 Google 드라이브의 “Soba files”에 있을 수도 있어요."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は、もうGoogleドライブの「Soba files」に入っているかもしれません。"
+            "value" : "%@は、すでにGoogleドライブの「Soba files」に入っているかもしれません。"
           }
         }
       }
@@ -2320,6 +2320,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "進行中"
+          }
+        }
+      }
+    },
+    "(It may be in “Soba files” in your Drive already.)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(이미 Google 드라이브의 “Soba files”에 있을 수도 있어요.)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（すでにGoogleドライブの「Soba files」に入っているかもしれません。）"
           }
         }
       }
@@ -4361,7 +4377,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "内容が変わりました。もう一度、送るボタンを押してください。"
+            "value" : "入力内容が変わりました。もう一度、送るボタンを押してください。"
           }
         }
       }
