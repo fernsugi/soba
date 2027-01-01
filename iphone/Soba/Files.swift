@@ -135,8 +135,8 @@ struct SentFile: Identifiable, Hashable {
     var id: String { mark ?? name }
 }
 extension String {
-    /// Your words and your files, each for itself. So no long link stands in the middle of your words.
-    var apart: (words: String, files: [SentFile]) {
+    /// Your words and your files, each for itself. So no long link stands in the middle of your words. With `own`, a file without a link counts, too: that's how it looks in the made-up data. In a real sheet, “📎 Call Mom” is just words.
+    func apart(own: Bool = false) -> (words: String, files: [SentFile]) {
         guard contains("📎") else { return (self, []) }
         let lines = components(separatedBy: "\n")
         var words: [String] = [], files: [SentFile] = [], skip = false
@@ -145,24 +145,25 @@ extension String {
             guard let name = line.trimmed.wholeMatch(of: #/📎\s*(.+)/#)?.output.1 else { words.append(line); continue }
             let next = i + 1 < lines.count ? lines[i + 1].trimmed : ""
             if let mark = next.wholeMatch(of: #/https://drive\.google\.com/file/d/([A-Za-z0-9_-]+)(?:/\S*)?/#)?.output.1 { files.append(SentFile(name: String(name), link: URL(string: next), mark: String(mark))); skip = true }
-            else if next.hasPrefix("http") { words.append(line) } // Another kind of link: it stays as it is.
-            else { files.append(SentFile(name: String(name))) }
+            else if own, !next.hasPrefix("http"), name.contains(#/\.[A-Za-z0-9]{2,7}$/#) { files.append(SentFile(name: String(name))) }
+            else { words.append(line) } // Just words, or another kind of link.
         }
         return (words.joined(separator: "\n").trimmed, files.reduce(into: []) { all, f in if !all.contains(where: { $0.id == f.id }) { all.append(f) } })
     }
     /// The same, but only with the names of the files. For a title, and for a row in a list.
-    var withoutLinks: String { let (words, files) = apart; return ([words] + files.map { "📎 " + $0.name }).filter(\.filled).joined(separator: "\n") }
+    var withoutLinks: String { let (words, files) = apart(); return ([words] + files.map { "📎 " + $0.name }).filter(\.filled).joined(separator: "\n") }
 }
 
 // MARK: what you see
 
 /// Your own words, and below them your files, each on a small card.
 struct Mine: View {
+    @Environment(Store.self) private var store
     var text: String
     /// A short request is big, like a title.
     var big = false
     var body: some View {
-        let (words, files) = text.apart
+        let (words, files) = text.apart(own: store.isDemo)
         if words.filled { if big { Asked(text: words) } else { Linked(words, pick: true) } }
         if !files.isEmpty { VStack(alignment: .leading, spacing: 8) { ForEach(files) { FileCard(file: $0) } }.padding(.top, words.filled ? 6 : 2).padding(.bottom, 4) }
     }
@@ -279,8 +280,8 @@ struct PlusButton: View {
         }
     }
     private func paste() {
-        guard let image = UIPasteboard.general.image, let data = image.jpegData(compressionQuality: 0.9) else { return store.show(say("There’s no photo to paste."), for: 5) }
-        shelf.add([Attached(Opening.name, photo: true) { try await Opening.picture(data, .jpeg, Opening.name) }], for: look)
+        guard let image = UIPasteboard.general.image else { return store.show(say("There’s no photo to paste."), for: 5) }
+        shelf.add([Attached(Opening.name, photo: true) { try await Opening.pasted(image) }], for: look)
     }
 }
 
@@ -314,8 +315,26 @@ enum Opening {
         guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else { throw Attached.closed(name) }
         let photo = type?.conforms(to: .image) == true
         guard size <= Shelf.biggest || (photo && size <= 10 * Shelf.biggest) else { throw Attached.tooBig(name) }
-        guard let data = try? Data(contentsOf: url) else { throw Attached.closed(name) }
+        guard let data = await bring(url) else { throw Attached.closed(name) }
         return photo ? try await picture(data, type, name) : .init(data: data, type: type?.preferredMIMEType ?? "application/octet-stream")
+    }
+    /// Everything in a file. Is it only in iCloud? Then the phone fetches it first. You take it out meanwhile? Then the phone stops.
+    private static func bring(_ url: URL) async -> Data? {
+        nonisolated(unsafe) let phone = NSFileCoordinator()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { done in
+                DispatchQueue.global(qos: .userInitiated).async { // It waits here, so nothing else has to.
+                    var data: Data?
+                    phone.coordinate(readingItemAt: url, error: nil) { data = try? Data(contentsOf: $0) }
+                    done.resume(returning: data)
+                }
+            }
+        } onCancel: { phone.cancel() }
+    }
+    /// A photo you copied. Making a file of a big one takes a moment.
+    static func pasted(_ image: UIImage) async throws -> Attached.Opened {
+        guard let data = image.jpegData(compressionQuality: 0.9) else { throw Attached.closed(name) }
+        return try await picture(data, .jpeg, name)
     }
     /// A very big photo gets a bit smaller. That's better than a “no”.
     static func picture(_ data: Data, _ type: UTType?, _ name: String) async throws -> Attached.Opened {

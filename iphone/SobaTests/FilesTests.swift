@@ -173,14 +173,15 @@ import XCTest
     /// What stands in your sheet, and what you see.
     func testNoLongLinkInYourWords() {
         let a = "📎 my photo.jpg\nhttps://drive.google.com/file/d/Ab-1_c/view", b = "📎 plan.pdf\nhttps://drive.google.com/file/d/x2/view?usp=sharing"
-        let both = "Which one?\n\(a)\n\(b)".apart
+        let both = "Which one?\n\(a)\n\(b)".apart()
         XCTAssertEqual(both.words, "Which one?"); XCTAssertEqual(both.files.map(\.name), ["my photo.jpg", "plan.pdf"]); XCTAssertEqual(both.files.map(\.mark), ["Ab-1_c", "x2"])
         XCTAssertEqual(both.files[0].link?.absoluteString, "https://drive.google.com/file/d/Ab-1_c/view")
-        XCTAssertEqual("Which one?\n\(a)\n\(b)".withoutLinks, "Which one?\n📎 my photo.jpg\n📎 plan.pdf"); XCTAssertEqual(a.withoutLinks, "📎 my photo.jpg"); XCTAssertEqual(a.apart.words, "")
-        XCTAssertEqual("Look\n📎 made-up.jpg".apart.files.map(\.name), ["made-up.jpg"]); XCTAssertNil("📎 made-up.jpg".apart.files[0].link)
+        XCTAssertEqual("Which one?\n\(a)\n\(b)".withoutLinks, "Which one?\n📎 my photo.jpg\n📎 plan.pdf"); XCTAssertEqual(a.withoutLinks, "📎 my photo.jpg"); XCTAssertEqual(a.apart().words, "")
+        XCTAssertEqual("Look\n📎 made-up.jpg".apart(own: true).files.map(\.name), ["made-up.jpg"]); XCTAssertNil("📎 made-up.jpg".apart(own: true).files[0].link)
         // Words after a file stay, the same file twice is one card, and other links stay where they are.
-        XCTAssertEqual("One\n\(a)\nTwo\n\(a)".apart.words, "One\nTwo"); XCTAssertEqual("One\n\(a)\nTwo\n\(a)".apart.files.count, 1)
-        for same in ["Just words", "Look: https://drive.google.com/file/d/x2/view", "📎 a page\nhttps://example.com/a", "A 📎 in the middle"] { XCTAssertEqual(same.apart.words, same); XCTAssertEqual(same.withoutLinks, same); XCTAssertTrue(same.apart.files.isEmpty) }
+        XCTAssertEqual("One\n\(a)\nTwo\n\(a)".apart().words, "One\nTwo"); XCTAssertEqual("One\n\(a)\nTwo\n\(a)".apart().files.count, 1)
+        for same in ["Just words", "Look: https://drive.google.com/file/d/x2/view", "📎 a page\nhttps://example.com/a", "📎 Call Mom\nToday", "📎 menu.pdf", "A 📎 in the middle"] { XCTAssertEqual(same.apart().words, same); XCTAssertEqual(same.withoutLinks, same); XCTAssertTrue(same.apart().files.isEmpty) }
+        XCTAssertEqual("📎 Call Mom".apart(own: true).words, "📎 Call Mom") // Also in the made-up data: no file is called that.
     }
     func testLookingAtAPhoto() async throws {
         let f = try await sent("Photo.jpg", 1000); try await google.save([f])

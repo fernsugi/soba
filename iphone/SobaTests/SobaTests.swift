@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import XCTest
 @testable import Soba
 
@@ -1409,6 +1410,17 @@ final class SobaTests: XCTestCase {
         XCTAssertTrue(store.typing); XCTAssertTrue(lands(), "stuck while typing")
         Store.hideKeyboard(); try await Task.sleep(for: .milliseconds(600))
         XCTAssertFalse(store.typing); XCTAssertTrue(lands())
+    }
+    /// The phone's own windows can't be tried here. But what comes after them can.
+    func testOpeningAFileAndAPhotoYouCopied() async throws {
+        let place = FileManager.default.temporaryDirectory.appendingPathComponent("plan \(UUID().uuidString).txt"), words = Data("made up".utf8)
+        try words.write(to: place); defer { try? FileManager.default.removeItem(at: place) }
+        let plan = try await Opening.read(place, .plainText)
+        XCTAssertEqual(plan.data, words); XCTAssertEqual(plan.type, "text/plain"); XCTAssertNil(plan.small)
+        do { _ = try await Opening.read(place.appendingPathExtension("gone"), nil); XCTFail("It isn't there.") } catch { XCTAssertTrue(error is SobaError) }
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 60, height: 40)).image { $0.cgContext.fill(CGRect(x: 0, y: 0, width: 60, height: 40)) }
+        let copied = try await Opening.pasted(photo)
+        XCTAssertEqual(copied.type, "image/jpeg"); XCTAssertEqual(copied.name, Opening.name); XCTAssertNotNil(copied.small); XCTAssertNotNil(UIImage(data: copied.data))
     }
     /// You tapped Send, a photo was still going up, and meanwhile you opened the page again. So its box is a new one, and it must show what's true.
     @MainActor func testANewBoxKnowsWhatWentOut() async throws {
