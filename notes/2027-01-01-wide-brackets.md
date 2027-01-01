@@ -1,0 +1,2 @@
+- Japanese brackets: “はい（メモ — Pip）” keeps its last bracket now, also when another helper answers below it. Before, it was cut off, or two answers ran together under one name.
+- A list that starts with ▪️, 1️⃣, ① or ・ and has a name on each line stays in one piece now.

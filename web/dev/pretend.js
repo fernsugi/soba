@@ -2,12 +2,12 @@
 import { language, speak } from '../js/words.js';
 import { madeUp } from './pretend-words.js';
 
-/** ?lang=ko shows your new list lang/ko.json. ?words=long shows a made-up language with very long words, for the tests. */
+/** ?story opens the small story in “Just look around”, like the real page. ?lang=ko shows your new list lang/ko.json. ?words=long shows a made-up language with very long words, for the tests. */
 const [kind, lang] = ['words', 'lang'].map((name) => new URLSearchParams(location.search).get(name));
 if (lang) await speak([lang], [lang]);
 if (kind) { const list = await (await fetch('../lang/en.json')).json(), code = kind === 'signs' ? 'ja' : 'de'; await speak([code], [code], async () => Object.fromEntries(Object.keys(list).map((s) => [s, madeUp[kind](s)]))); }
 document.documentElement.lang = language;
-const [{ start }, { DemoSheet }, { GoogleSheets, makeSheet }, { SobaError }, { memory, Store }] = await Promise.all([import('../js/app.js'), import('../js/demo.js'), import('../js/google.js'), import('../js/sheet.js'), import('../js/store.js')]);
+const [{ start }, { DemoSheet }, { LookAround }, { GoogleSheets, makeSheet }, { SobaError }, { memory, Store }] = await Promise.all([import('../js/app.js'), import('../js/demo.js'), import('../js/friends.js'), import('../js/google.js'), import('../js/sheet.js'), import('../js/store.js')]);
 
 /** A plain little window: [words on the button, answer]. */
 function ask(title, choices) {
@@ -50,7 +50,7 @@ class PretendGoogle {
   signOut() { this.#round += 1; this.who = ''; }
 }
 
-const google = new PretendGoogle(), store = new Store({ google, demo: () => new DemoSheet(), memory: memory() });
+const google = new PretendGoogle(), store = new Store({ google, demo: () => (new URLSearchParams(location.search).has('story') ? new LookAround(() => store.isDemo && store.quietRefresh()) : new DemoSheet()), memory: memory() });
 start(store, document.getElementById('soba'));
 if (new URLSearchParams(location.search).has('test')) Object.assign(window, { store, google });
 

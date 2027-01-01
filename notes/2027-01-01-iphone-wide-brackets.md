@@ -1,0 +1,1 @@
+- iPhone: Japanese brackets like “はい（メモ — Pip）” keep their end, and lists with ▪️, 1️⃣, ① or ・ stay in one piece, too. Just like in the browser.

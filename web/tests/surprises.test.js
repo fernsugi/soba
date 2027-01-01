@@ -185,7 +185,7 @@ test('signing out in another tab closes this one, too', { skip }, async () => {
   const p = await signedIn();
   // The other tab clears everything, and this one writes nothing back.
   await p.run(() => { for (const k of ['soba.words', 'soba.unsent', 'soba.sheet', 'soba.since']) localStorage.removeItem(k); dispatchEvent(new StorageEvent('storage', { key: 'soba.sheet', newValue: null })); });
-  await p.sees('one warm bowl'); await p.wait(300); assert.equal(await p.run(() => localStorage.length), 0);
+  await p.sees('Your AI team'); await p.wait(300); assert.equal(await p.run(() => localStorage.length), 0);
 });
 test('what you type for a draft belongs to that draft', { skip }, async () => {
   const p = await signedIn(), friend = async (row, value) => { await tell('friend', { tab: 'Draft', row, col: 3, value }); await p.run(() => { document.activeElement.blur(); return store.refresh(); }); };

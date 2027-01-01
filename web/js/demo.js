@@ -1,4 +1,4 @@
-// Made-up data for “Just look around” and for the tests. It never touches a real sheet.
+// A made-up sheet, with long words for the tests. “Just look around” tells its own small story in it, see story.js. It never touches a real sheet.
 import { SobaError, stamp } from './sheet.js';
 
 /** Works like a sheet, but only lives in this page. The tests can also break it on purpose. */
