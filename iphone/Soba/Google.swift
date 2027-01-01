@@ -10,7 +10,8 @@ struct GoogleSheets: Backend {
     let auth: GoogleAuth
     /// The sign-in this page was opened with. Late work from here never uses another one.
     private let mine: SignIn
-    init(sheetID: String, auth: GoogleAuth) { self.sheetID = sheetID; self.auth = auth; mine = auth.current }
+    private let drive: Drive
+    init(sheetID: String, auth: GoogleAuth) { self.sheetID = sheetID; self.auth = auth; mine = auth.current; drive = Drive(auth: auth, mine: mine) }
     private var base: String { "https://sheets.googleapis.com/v4/spreadsheets/\(sheetID)/values" }
 
     func read(_ areas: [Area]) async throws -> [Grid] {
@@ -39,6 +40,16 @@ struct GoogleSheets: Backend {
         struct Reply: Decodable { struct S: Decodable { var properties: P }; struct P: Decodable { var title: String; var gridProperties: G? }; struct G: Decodable { var rowCount: Int? }; var sheets: [S]? }
         let data = try await send("GET", "https://sheets.googleapis.com/v4/spreadsheets/\(sheetID)?fields=" + Self.escape("sheets.properties(title,gridProperties.rowCount)"))
         return try JSONDecoder().decode(Reply.self, from: data).sheets?.first { $0.properties.title == tab }?.properties.gridProperties?.rowCount ?? 0
+    }
+
+    func bring(_ file: Attached) async throws { try await drive.bring(file) }
+    /// All of them at the same time. Does one not get there? The others still do.
+    func save(_ files: [Attached]) async throws {
+        let no = await withTaskGroup(of: Error?.self) { [drive] all in
+            for f in files { all.addTask { do { try await drive.save(f); return nil } catch { return error } } }
+            return await all.reduce(nil) { $0 ?? $1 }
+        }
+        if let no { throw no }
     }
 
     static func escape(_ s: String) -> String {
