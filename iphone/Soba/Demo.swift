@@ -1,6 +1,6 @@
 import Foundation
 
-/// Made-up data for "Try it with made-up data" and the tests. Never touches the real sheet.
+/// A made-up sheet in memory, for the tests and under “Try it with made-up data” (its story is in Story.swift, its helpers are in LookAround.swift). Never touches the real sheet.
 actor DemoSheet: Backend {
     private(set) var tabs: [String: Grid]
     var failReads = false

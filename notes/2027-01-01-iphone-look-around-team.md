@@ -1,0 +1,2 @@
+- iPhone: “Try it with made-up data” feels alive now, just like “Just look around” in the browser. Write a wish, like “Dinner with eggs?”, or tap an answer, and made-up helpers pick it up, talk in Hall, and bring something back to Home.
+- iPhone: they have the names of AIs you know, ChatGPT, Claude and Gemini, and one small story, in English, Japanese or Korean. They are only made up, and the small label under the title says so.
