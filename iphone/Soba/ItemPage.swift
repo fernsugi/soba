@@ -20,7 +20,8 @@ extension Item {
     }
     var title: String {
         let t = tab == .draft ? (cells[1].filled ? say("To \(cells[1])") : cells[2]) : cells[0]
-        return t.filled ? t.withoutLinks.trimmed : say("(no words yet)")
+        guard t.filled else { return say("(no words yet)") }
+        return (tab == .out ? t.withoutLinks : t).trimmed // Your own files are on small cards, on the page of this one.
     }
     /// The title on one row. Who gets your draft is shown just as it stands there.
     @MainActor var named: String { tab == .draft ? title : Looks.bare(title) }

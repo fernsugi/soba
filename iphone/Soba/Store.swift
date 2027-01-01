@@ -161,7 +161,7 @@ import SwiftUI
     func putBack(_ text: String, _ key: String, _ version: String, files: [Attached] = []) {
         guard !left else { return }
         words[key] = text; versions[key] = version
-        if !files.isEmpty { shelf(key).putBack(files, for: version) }
+        shelf(key).putBack(files, for: version)
         freeWords()
     }
     /// Half words whose box is gone, because someone changed, answered or moved that item. They come back as a note, so they never get stuck.
@@ -469,13 +469,13 @@ import SwiftUI
         commit() // The one before is decided now.
         uploading[key] = Shelf.together(typed, shelf.files, sent: false); remember()
         show(note, for: 600)
-        let there = await Self.awake { await shelf.ready() }
+        await Self.awake { await shelf.wait() }
         if toast?.text == note { toast = nil }
         guard uploading.removeValue(forKey: key) != nil else { return nil } // The card went away, or you signed out. Then it's in a note now, or forgotten.
         let same = shelf.files.count == all && (words[key] ?? start) == typed
-        if there, same { return shelf.take() }
+        if same, shelf.there { words[key] = nil; return shelf.take() }
         remember()
-        if !same { show(say("You changed something. Tap the send button once more."), for: 5) }
+        if !same, toast == nil { show(say("You changed something. Tap the send button once more."), for: 5) } // Is another note there? Then that one says why.
         return nil
     }
     /// A small copy of a photo that Soba saved. You just sent it? Then it's here already. Else it comes from your Drive.

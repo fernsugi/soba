@@ -32,11 +32,12 @@ import Foundation
     /// You tapped Send: the last piece goes up, and now it's a file in your own Drive.
     func save(_ file: Attached) async throws {
         guard !file.saved else { return }
-        let way = file.way, all = file.data.count
-        file.way = nil // The pieces get one try. After that the whole file goes up.
-        if let way {
+        let all = file.data.count
+        if let way = file.way {
+            // No net right now? Then the way stays good, and next time only this last piece has to go.
             do { file.saved = try await put(way, file, file.got..<all).said.id != nil } catch let e as SobaError where e.code != nil {}
             if file.saved { return }
+            file.way = nil // Google said no to it, so the whole file goes up.
         }
         do {
             if all > Self.big, let way = try await start(file) { file.saved = try await put(way, file, 0..<all).said.id != nil }

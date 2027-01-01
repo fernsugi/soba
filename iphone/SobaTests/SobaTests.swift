@@ -1410,6 +1410,24 @@ final class SobaTests: XCTestCase {
         Store.hideKeyboard(); try await Task.sleep(for: .milliseconds(600))
         XCTAssertFalse(store.typing); XCTAssertTrue(lands())
     }
+    /// You tapped Send, a photo was still going up, and meanwhile you opened the page again. So its box is a new one, and it must show what's true.
+    @MainActor func testANewBoxKnowsWhatWentOut() async throws {
+        let store = Store(info: [:], memory: Self.memory()); await store.openDemo()
+        store.words["ask"] = "Look!"
+        let window = UIWindow(windowScene: UIApplication.shared.connectedScenes.first as! UIWindowScene)
+        window.rootViewController = UIHostingController(rootView: TalkBar(key: "ask", hint: "What do you need?") { _, _ in true }.environment(store)); window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        func box(_ v: UIView) -> UIView? { v is UITextView || v is UITextField ? v : v.subviews.lazy.compactMap(box).first }
+        func shows(_ words: String, _ line: UInt = #line) async {
+            func now() -> String? { box(window).flatMap { ($0 as? UITextView)?.text ?? ($0 as? UITextField)?.text } }
+            for _ in 0..<60 where now() != words { try? await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertEqual(now(), words, line: line)
+        }
+        await shows("Look!")
+        let files = await store.files(for: "ask", "Look!")
+        XCTAssertEqual(files?.count, 0); await shows("")
+        store.putBack("Look!", "ask", ""); await shows("Look!")
+    }
     /// Home works like ping-pong: a ready answer is on top, also when older parts of it have a ⏳.
     func testAReadyAnswerIsOnTop() {
         func out(_ answer: String, _ said: String = "") -> Item { Item(tab: .out, col: 3, cells: ["Hall?", answer, said]) }
