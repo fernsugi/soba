@@ -20,7 +20,7 @@ extension Item {
     }
     var title: String {
         let t = tab == .draft ? (cells[1].filled ? say("To \(cells[1])") : cells[2]) : cells[0]
-        return t.filled ? t.trimmed : say("(no words yet)")
+        return t.filled ? t.withoutLinks.trimmed : say("(no words yet)")
     }
     /// The title on one row. Who gets your draft is shown just as it stands there.
     @MainActor var named: String { tab == .draft ? title : Looks.bare(title) }
@@ -63,11 +63,11 @@ extension Store {
         guard fresh(item) else { return }
         soon(say("You said “\(words)”"), show: { $0.said(item, words) }) { try await $0.reply(item, words); self.watch(words, to: item); self.settled(item) }
     }
-    func answer(_ item: Item, _ words: String) async -> Bool {
+    func answer(_ item: Item, _ words: String, _ files: [Attached] = []) async -> Bool {
         // Typing “send” is the same as the button: the same checks, and the same time to undo.
         if item.tab == .draft, Soba.saysSend(words) { sendDraft(item); return item.canSend && self.toast?.undo == true }
         let changing = item.said.filled
-        return await save(say("Reply: \(words)"), done: changing ? say("Reply changed 💛") : item.tab == .draft ? say("Changes requested ✍️") : say("Reply saved 💛"),
+        return await save(say("Reply: \(words)"), done: changing ? say("Reply changed 💛") : item.tab == .draft ? say("Changes requested ✍️") : say("Reply saved 💛"), files: files,
                           show: { $0.said(item, words.trimmed) }) { try await $0.reply(item, words); self.watch(words, to: item) }
     }
 }
@@ -288,6 +288,9 @@ struct ItemPage: View {
     @State private var item: Item
     @State private var edit: Edit?
     private let typing: Bool
+    /// Do you see this page right now?
+    private final class Screen { var on = false }
+    @State private var screen = Screen()
 
     init(item: Item, typing: Bool = false) { _item = State(initialValue: item); self.typing = typing }
     private var live: Item? { store.data?[item.tab].first { $0.id == item.id } }
@@ -305,7 +308,7 @@ struct ItemPage: View {
                     VStack(alignment: .leading, spacing: 12) {
                         StateTag(item: item)
                         YouBox {
-                            Asked(text: item.title)
+                            Mine(text: item.cells[0].filled ? item.cells[0].trimmed : item.title, big: true)
                             if !item.answered, live != nil, edit == nil { small(say("Edit"), "pencil") { edit = .request } }
                         }
                     }
@@ -328,6 +331,7 @@ struct ItemPage: View {
             }.padding(.horizontal, 4)
         } bar: { bar }
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { screen.on = true }.onDisappear { screen.on = false }
         .toolbar {
             if live != nil {
                 Menu { Button("Move to Bin", systemImage: "archivebox") { bin() } } label: { Label("More", systemImage: "ellipsis") }
@@ -353,7 +357,7 @@ struct ItemPage: View {
 
     private var reply: some View {
         YouBox {
-            Linked(item.said, pick: true)
+            Mine(text: item.said)
             if live != nil, !item.sending { small(say("Edit"), "pencil") { edit = .reply }.disabled(edit != nil) }
         }
     }
@@ -421,22 +425,22 @@ struct ItemPage: View {
                 if let mine = store.words[it.id], mine.filled { Text("Your words: “\(mine.trimmed)”").textSelection(.enabled) }
             }.font(.subheadline).frame(maxWidth: .infinity).padding(16).background(Theme.bg)
         } else if edit == .reply {
-            TalkBar(key: "edit-reply-\(it.id)", hint: say("Your reply"), start: it.said, version: it.fullVersion, editing: say("Change your reply"), cancel: { edit = nil }) { words in
+            TalkBar(key: "edit-reply-\(it.id)", hint: say("Your reply"), start: it.said, version: it.fullVersion, editing: say("Change your reply"), cancel: { edit = nil }) { words, files in
                 edit = nil
-                return await store.answer(it, words)
+                return await store.answer(it, words, files)
             }.id("edit-reply")
         } else if edit == .request {
-            TalkBar(key: "edit-request-\(it.id)", hint: say("Your request"), start: it.cells[0], editing: say("Change your request"), cancel: { edit = nil }) { words in
+            TalkBar(key: "edit-request-\(it.id)", hint: say("Your request"), start: it.cells[0], editing: say("Change your request"), cancel: { edit = nil }) { words, files in
                 edit = nil
                 item.cells[0] = words.trimmed // Same page, new words.
-                let ok = await store.save(say("Your request: \(words)"), done: say("Request changed 📮"), show: { $0.change(it) { $0.cells[0] = words.trimmed } }) { try await $0.rewrite(it, words); store.watch(words, instead: it.cells[0]) }
+                let ok = await store.save(say("Your request: \(words)"), done: say("Request changed 📮"), files: files, show: { $0.change(it) { $0.cells[0] = words.trimmed } }) { try await $0.rewrite(it, words); store.watch(words, instead: it.cells[0]) }
                 if !ok { item = it }
                 return ok
             }.id("edit-request")
         } else if it.tab != .task, !it.said.filled, it.tab != .out || it.answered {
-            TalkBar(key: it.id, hint: it.tab == .draft ? say("Ask for a change") : say("Your reply"), version: it.version, focus: typing) { words in
-                dismiss() // Back to what's next. The words come back here if saving fails.
-                return await store.answer(it, words)
+            TalkBar(key: it.id, hint: it.tab == .draft ? say("Ask for a change") : say("Your reply"), version: it.version, focus: typing) { words, files in
+                if screen.on { dismiss() } // Back to what's next. The words come back here if saving fails. Did a photo take a while, and you went back already? Then the page you're on stays.
+                return await store.answer(it, words, files)
             }.id("reply")
         }
     }
