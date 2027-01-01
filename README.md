@@ -29,6 +29,7 @@ No sign-in, and nothing to install. Everything in there is made up, and nothing 
 - **One calm place.** Home shows what needs you. The rest happens quietly.
 - **One team.** Your AIs share the work, help each other, and check each other’s answers.
 - **You decide.** House rule: before a mail, a post, a delete or a payment, they ask you first.
+- **Photos and files, too.** Tap the **+**, paste, or drop. They go to your own Google Drive, and “Files” shows all of them in one place.
 - **It remembers.** Ask for your Book, and they write down the good parts.
 - **It’s yours.** Free and open source. No ads, no tracking, and no server of ours. Your Soba lives in your own Google Sheet.
 
