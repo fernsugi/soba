@@ -38,7 +38,7 @@ test('every language: known sentences only, and the same things in curly bracket
   }
 });
 test('Korean and Japanese have every sentence, in their own letters', () => {
-  const NAMES = /\b(My Soba|Soba|Google Sheets API|Google Sheets(?=[(（])|Google|AI|Claude|ChatGPT|Excel|Freezer|OK)(?![a-z])/gi;
+  const NAMES = /\b(My Soba|Soba|Google Sheets API|Google Sheets(?=[(（])|Google|AI|Claude|ChatGPT|Gemini|OpenAI|Anthropic|Excel|Freezer|OK)(?![a-z])/gi;
   for (const [code, letter] of [['ko', /\p{Script=Hangul}/u], ['ja', /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u]]) {
     assert.deepEqual(Object.keys(LISTS[code]), Object.keys(written()), code);
     for (const mine of Object.values(LISTS[code])) {
@@ -111,9 +111,9 @@ const SHEET = [...Object.values(new DemoSheet().tabs).flat(2), invite('x'), NOTE
 await speak([], []);
 const MOMENT = 60, SCHIFF = 'Donaudampfschifffahrtsgesellschaft', NOTICE = 'Benachrichtigungseinstellungen';
 /** Opens Soba in a real or a made-up language and goes from page to page. Everything that looks wrong comes back in one list. */
-async function walk([width, height, size, phone], kind, steps, look = wrong) {
-  const real = LISTS[kind], p = await browser.page({ width, height, scale: 1, phone }), w = real ? (s) => real[s] : madeUp[kind], found = [];
-  await p.go(`${address}/dev/pretend.html?test&${real ? 'lang' : 'words'}=${kind}`);
+async function walk([width, height, size, phone], kind, steps, look = wrong, more = '') {
+  const real = LISTS[kind] ?? (kind === 'en' && written()), p = await browser.page({ width, height, scale: 1, phone }), w = real ? (s) => real[s] : madeUp[kind], found = [];
+  await p.go(`${address}/dev/pretend.html?test${more}&${real ? 'lang' : 'words'}=${kind}`);
   await p.run((s) => { document.documentElement.style.fontSize = `${s}px`; document.querySelector('#pretend').remove(); }, size);
   const back = async () => { if (await p.run((t) => !!document.querySelector(`.page [aria-label="${CSS.escape(t)}"]`), w('Back'))) { await p.tap(w('Back')); await p.wait(MOMENT); } };
   const menu = async (name) => {
@@ -124,7 +124,7 @@ async function walk([width, height, size, phone], kind, steps, look = wrong) {
   };
   for (const [name, step] of steps) {
     await step(p, w, menu); await p.wait(MOMENT);
-    found.push(...(await p.run(look, SHEET, !!real)).map((x) => `${name}: ${x}`));
+    found.push(...(await p.run(look, SHEET, !!LISTS[kind])).map((x) => `${name}: ${x}`));
   }
   found.push(...p.errors); await p.close();
   return found;
@@ -164,6 +164,10 @@ test('the search in Bin knows the words you see, and the ones in the sheet', { s
     }
     assert.deepEqual(p.errors, []); await p.close();
   }
+});
+const STORY = [...PAGES.slice(1, 8), ...['Which bowls for the noodle party?', 'Give me two easy lunch ideas.', 'Emma'].map((title) => [title, async (p, w, menu) => { await menu('Home'); await p.tap(w(title), '.page'); }])];
+test('the small story in “Just look around” fits on every page, too', { skip, concurrency: 4 }, async (all) => {
+  await Promise.all(['en', 'ko', 'ja'].flatMap((code) => [0, 1, 3, 7].map((i) => all.test(`${code}, ${SIZES[i].slice(0, 3).join(' × ')}`, async () => assert.deepEqual(await walk(SIZES[i], code, STORY, wrong, '&story'), [])))));
 });
 test('very big letters: the box you type in leaves room for the cards', { skip, concurrency: 3 }, async (all) => {
   await Promise.all(['en', 'ko', 'ja'].map((code) => all.test(code, async () => {

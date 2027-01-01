@@ -72,6 +72,8 @@ import SwiftUI
     /// Your real words, kept safe while you look at the made-up data.
     private var realWords: [String: String] = [:]
     var undoTime: Duration = .seconds(5)
+    /// So long we look closely for what you just sent. See `lookForSent`.
+    var lookTime: TimeInterval = 120
     /// See `Soba.onlyNewest`.
     var onlyNewest = false
     /// When the phone first saw the words of a card. See `withTeam`.
@@ -168,54 +170,112 @@ import SwiftUI
         noteLost(); remember()
     }
 
-    /// What you sent in the last two minutes. A sheet has no lock: two phones can write into the same box in the same second, and the first words would be gone without a sound.
-    private struct Sent { let id = UUID(); var words: String; var item: Item?; var visit: Int; var turn: Int; var old: Set<Binned>; var until = Date().addingTimeInterval(120) }
+    /// What you sent. A sheet has no lock: two phones can write into the same box in the same second, and the first words would be gone without a sound.
+    /// We look for a request for two minutes. A reply counts until a bro has taken it, also when your phone was asleep.
+    private struct Sent {
+        let id = UUID()
+        var words: String
+        var item: Item?
+        var visit: Int, turn: Int, until: Date
+        /// All that the box said before these words. At first it was empty.
+        var before: [String] = []
+        /// The other cards you saw then. Maybe you asked for the same thing two times.
+        var others: [Item] = []
+        /// What Bin had already, as short numbers. An older copy of something alike proves nothing.
+        var old: Set<Int>
+    }
     @ObservationIgnored private var sent: [Sent] = []
     /// Keeps an eye on a request you just sent. `old` are the words it takes the place of.
     func watch(_ words: String, instead old: String? = nil) {
         sent.removeAll { $0.item == nil && $0.words == old?.trimmed }
-        if !isDemo { sent.append(Sent(words: words.trimmed, visit: visit, turn: turn, old: Set(real?.bin ?? []))) }
+        if !isDemo { sent.append(Sent(words: words.trimmed, visit: visit, turn: turn, until: Date() + lookTime, old: Set((real?.bin ?? []).map(Self.code)))) }
     }
     /// The same for a reply in a gold box.
     func watch(_ words: String, to item: Item) {
+        let last = sent.first { $0.item?.id == item.id }
         sent.removeAll { $0.item?.id == item.id }
         doubts.removeAll { $0.item.tab == item.tab && $0.item.col == item.col } // You read it again and decided.
-        if !isDemo { sent.append(Sent(words: words.trimmed, item: item, visit: visit, turn: turn, old: Set(real?.bin ?? []))) }
+        guard !isDemo else { return }
+        let before = (last?.before ?? [""]) + [Self.flat(item.said)], ago = Soba.stamp(Date() - 600)
+        // Is this very card in Bin since a few minutes, without your new words? Then a bro is tidying it right now, so that copy isn't old.
+        func tidying(_ b: Binned) -> Bool { b.when >= ago && b.item.map { copy in Self.same(copy, item) && before.contains { Self.says(copy, $0) } } == true }
+        // You changed your reply? Then Bin counts as it was before your first one.
+        let old = last?.old ?? Set((real?.bin ?? []).filter { !tidying($0) }.map(Self.code))
+        let others = (last?.others ?? []) + (real?[item.tab] ?? []).filter { $0.col != item.col && !Self.same($0, item) }
+        sent.append(Sent(words: words.trimmed, item: item, visit: visit, turn: turn, until: Date() + lookTime, before: before, others: others, old: old))
     }
-    /// Is a request still in Out, or in Bin already? Does a gold box still have your reply, or did a bro clear it? If other words are there, you get a note with yours.
-    /// Only a reading that began after you sent it counts.
-    private func lookForSent(in fresh: Snapshot, from reading: Int) {
-        func flat(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
-        sent.removeAll { $0.visit != visit || $0.until < Date() }
-        // An empty gold box means a bro has read it. That's settled, also when the item goes to Bin a moment later.
-        sent.removeAll { s in s.item.map { i in reading > s.turn && fresh[i.tab].contains { $0.id == i.id && !$0.said.filled } } ?? false }
-        let gone = sent.filter { s in
-            guard reading > s.turn else { return false }
-            let mine = flat(s.words), bin = fresh.bin.filter { !s.old.contains($0) } // An older copy of something alike proves nothing.
-            if let item = s.item {
-                if let now = fresh[item.tab].first(where: { $0.id == item.id }) { return flat(now.said) != mine }
-                if fresh[item.tab].contains(where: { $0.col == item.col && flat($0.said) == mine }) { return false }
-                // It went to Bin. Is your reply in its copy? If not, a bro tidied a moment too fast and never saw it.
-                func name(_ i: Item) -> [String] { i.cells.prefix(i.tab == .draft ? 2 : 1).map(flat) }
-                return !bin.contains { b in
-                    b.item.map { $0.tab == item.tab && name($0) == name(item) && flat($0.said).contains(mine) }
-                        ?? (flat(b.text).contains(mine) && name(item).allSatisfy(flat(b.text).contains))
-                }
-            }
-            if fresh[.out].contains(where: { flat($0.cells[0]) == mine }) { return false }
+    private static func code(_ row: Binned) -> Int { [row.when, row.text].hashValue }
+    /// The words alone. Spaces and line breaks can come out in another way.
+    private static func flat(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+    /// Does the box in this copy have just these words? A bro's note in brackets behind them changes nothing. But “(Yes) or no” isn't an empty box.
+    private static func says(_ copy: Item, _ words: String) -> Bool {
+        let said = flat(copy.said), words = words.filled || !said.hasPrefix("(blank)") ? words : "(blank)"
+        return said == words || words.filled && said.hasPrefix(words) && said.dropFirst(words.count).trimmingPrefix(" ").first.map("(（[".contains) == true
+    }
+    /// Are your words in this text? “No” isn't in “Nobody”. And “Rice” is in “Rice and soup”, too, so the other words you know go out first, the longest ones at the very first.
+    private static func has(_ text: String, _ mine: String, besides others: [String]) -> Bool {
+        let rest = others.filter { $0 != mine && $0.contains(mine) }.sorted { $0.count > $1.count }.reduce(flat(text)) { $0.replacingOccurrences(of: $1, with: " ") }
+        let letter = #"[\p{Latin}\p{N}]"#
+        return rest.range(of: "(?<!\(letter))\(NSRegularExpression.escapedPattern(for: mine))(?!\(letter))", options: .regularExpression) != nil
+    }
+    /// Is this copy the very card you replied to, with nothing new in it?
+    private static func same(_ copy: Item, _ card: Item) -> Bool { copy.tab == card.tab && copy.cells.dropLast().map(flat) == card.cells.dropLast().map(flat) }
+
+    private enum Fate { case there, settled, lost }
+    /// Is a request still in Out, or in Bin already? Does a gold box still have your reply, or did a bro clear it? If other words are there, yours are lost.
+    /// The browser has the same rules, #lookFor in web/js/store.js.
+    private func fate(of s: Sent, in fresh: Snapshot) -> Fate {
+        let mine = Self.flat(s.words), soon = s.until > Date()
+        func bin() -> [Binned] { fresh.bin.filter { !s.old.contains(Self.code($0)) } }
+        guard let item = s.item else {
+            if !soon { return .settled }
+            if fresh[.out].contains(where: { Self.flat($0.cells[0]) == mine }) { return .there }
             // A short “Hi” is inside many old rows, so a copy in Bin has to be this very request. Did a bro save it in another way? Then the words are enough.
-            return !bin.contains { b in b.item.map { $0.tab == .out && flat($0.cells[0]) == mine } ?? flat(b.text).contains(mine) }
+            return bin().contains { b in b.item.map { $0.tab == .out && Self.flat($0.cells[0]) == mine } ?? Self.flat(b.text).contains(mine) } ? .there : .lost
+        }
+        if let now = fresh[item.tab].first(where: { $0.id == item.id }) {
+            // An empty gold box means a bro has read it. That's settled, also when the item goes to Bin a moment later.
+            // Much later, or under a newer answer, other words can be your own, from your computer.
+            return !now.said.filled ? .settled : Self.flat(now.said) == mine ? .there : soon && Self.same(now, item) ? .lost : .settled
+        }
+        if fresh[item.tab].contains(where: { $0.col == item.col && Self.flat($0.said) == mine }) { return .there } // Only the question has other words now.
+        // It went to Bin. Is there a copy of the very card you replied to? Then look for your words only there. The other ones have a newer answer, or they're just another card with the same question.
+        func name(_ i: Item) -> [String] { i.cells.prefix(i.tab == .draft ? 2 : 1).map(Self.flat) }
+        let new = bin(), copies = new.compactMap(\.item).filter { c in c.tab == item.tab && name(c) == name(item) && !s.others.contains { Self.same($0, c) } }
+        let very = copies.filter { Self.same($0, item) }, near = very.isEmpty ? copies : very
+        // Your words are in it, maybe with a bro's note behind them? All is well. Some bros save a card in their own way, with the whole question. So its words don't count as yours.
+        let question = item.cells.dropLast().flatMap { [$0] + $0.split(separator: "\n").map(String.init) }.map(Self.flat)
+        func inside(_ b: Binned) -> Bool { b.item == nil && name(item).allSatisfy(Self.flat(b.text).contains) && Self.has(b.text, mine, besides: s.before + question) }
+        if near.contains(where: { Self.has($0.said, mine, besides: s.before) }) || new.contains(where: inside) { return .settled }
+        func old(_ c: Item) -> Bool { s.before.contains { $0 != mine && Self.says(c, $0) } }
+        // A newer answer, and your old words aren't under it? Whoever wrote that one had read you.
+        if item.tab != .inbox, copies.contains(where: { !Self.same($0, item) && (Self.says($0, "") || !old($0)) }) { return .settled }
+        // Only what the box said before? Then nobody saw your new words. An empty box proves that only under the very same answer.
+        if !near.isEmpty, near.allSatisfy({ old($0) && (!very.isEmpty || !Self.says($0, "")) }) { return .lost }
+        // Nothing to go by. Right after your words that's a note. Much later you may have changed them somewhere else, or Bin was tidied, so nobody knows.
+        return soon ? .lost : .settled
+    }
+    /// Are your words gone? Then you get a note with them. Only a reading that began after you sent them counts.
+    private func lookForSent(in fresh: Snapshot, from reading: Int) {
+        sent.removeAll { $0.visit != visit }
+        var gone: [Sent] = []
+        sent.removeAll { s in
+            guard reading > s.turn else { return false }
+            let fate = fate(of: s, in: fresh)
+            if fate == .lost { gone.append(s) }
+            return fate != .there
         }
         guard !gone.isEmpty else { return }
-        sent.removeAll { s in gone.contains { $0.id == s.id } }
         lostOnes += gone.map { ($0.item == nil ? say("Your request: \($0.words)") : say("Your reply: \($0.words)")) }
         notice = Self.lost(lostOnes.joined(separator: "\n")); remember()
     }
-    func openDemo() async {
+    /// The made-up helpers in there do something by themselves, so the page looks again after every step.
+    func openDemo(step: Duration = LookAround.step) async {
         if !isDemo { realWords = words; words = [:] }
         isDemo = true
-        await open(DemoSheet())
+        await open(LookAround(step: step) { [weak self] in await self?.helperNews() })
     }
+    private func helperNews() async { if isDemo { await quietRefresh() } }
     var realSheet: Backend? { auth.ready && auth.signedIn ? GoogleSheets(sheetID: sheetID, auth: auth) : nil }
     private func openReal() async {
         isDemo = false
@@ -308,6 +368,7 @@ import SwiftUI
         guard typing != on else { return }
         typing = on
         if !on, let fresh = held { held = nil; real = fresh; draw(); lookForSent(in: fresh, from: heldTurn); freeWords() }
+        if !on, isDemo { Task { await helperNews() } } // A made-up helper may have answered while you were typing.
     }
     private func draw() {
         guard var s = real else { return }

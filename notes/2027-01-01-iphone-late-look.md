@@ -1,0 +1,2 @@
+- iPhone: you change a reply and put your phone away, and your AI tidies the card at the same moment, still with your old words? Now Soba tells you when you come back, as long as the app is still open in the background.
+- iPhone: you ask for another try on your phone, and tap “All done” on your computer when the new answer is there? No more false alarm on your phone.

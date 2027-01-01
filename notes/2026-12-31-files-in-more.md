@@ -1,3 +1,3 @@
-- More has a new page, “Files”: all the files that your sheet talks about, yours and the ones from your AIs, the newest first.
+- A try-out, not for everybody yet: “Files”, a new page in More. Only the address https://fernsugi.github.io/soba/#files shows it, like the + for photos and files. It has all the files that your sheet talks about, yours and the ones from your AIs, the newest first.
 - Tap one to open it, download it, or share its link. A photo that you added in Soba shows up right there.
 - A file in a request or an answer has its own small card.

@@ -1,7 +1,7 @@
 {
   "name": "Soba",
   "short_name": "Soba",
-  "description": "Your team, your sheet, one warm bowl.",
+  "description": "Ask once. Your ChatGPT, Claude and Gemini talk it over, and the answer comes to you. Soba is free.",
   "start_url": "./",
   "scope": "./",
   "display": "browser",

@@ -1,6 +1,1238 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "They’re only made up here. Soba works with the real ones, but it isn’t made by OpenAI, Anthropic or Google." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여기 있는 AI는 진짜가 아니에요. Soba는 진짜 AI와 함께 쓸 수 있지만, OpenAI, Anthropic, Google이 만든 앱은 아니에요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここのAIは架空です。Sobaは本物のAIと一緒に使えますが、OpenAI・Anthropic・Googleの製品ではありません。"
+          }
+        }
+      }
+    },
+    "Just tap the one you like." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마음에 드는 쪽을 누르기만 하면 돼요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好きなほうを押すだけです。"
+          }
+        }
+      }
+    },
+    "Blue bowl" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파란 그릇"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "青い器"
+          }
+        }
+      }
+    },
+    "Red bowl" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "빨간 그릇"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "赤い器"
+          }
+        }
+      }
+    },
+    "Which bowls for the noodle party?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어떤 그릇이 좋을까요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どちらの器にしますか？"
+          }
+        }
+      }
+    },
+    "Some friends come over on Friday." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금요일 국수 파티에 친구들이 와요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金曜日のそばパーティーで使います。"
+          }
+        }
+      }
+    },
+    "1. Cold soba with egg 🍜\n2. Rice, tuna and corn\n\nWhich one sounds good?\nI can write you a shopping list." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 달걀 올린 냉소바 🍜\n2. 참치 옥수수 덮밥\n\n어느 쪽이 좋으세요?\n장보기 목록도 써 드릴게요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 卵をのせた冷たいそば 🍜\n2. ツナとコーンのごはん\n\nどちらにしますか？\n買い物リストも作れます。"
+          }
+        }
+      }
+    },
+    "Cold soba" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "냉소바"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冷たいそば"
+          }
+        }
+      }
+    },
+    "Rice and tuna" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "참치덮밥"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツナごはん"
+          }
+        }
+      }
+    },
+    "Give me two easy lunch ideas." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "점심 메뉴 두 개 추천해 줘."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "簡単なお昼を2つ教えて。"
+          }
+        }
+      }
+    },
+    "Find a quiet café near the station." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "조용한 카페 찾아 줘."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "静かなカフェを探して。"
+          }
+        }
+      }
+    },
+    "I’m on it!" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하고 있어요!"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "やっています！"
+          }
+        }
+      }
+    },
+    "Email" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이메일"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メール"
+          }
+        }
+      }
+    },
+    "Emma" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "엠마"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エマ"
+          }
+        }
+      }
+    },
+    "Hi! Are you free for noodles on Friday?\n\nSee you soon!" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "안녕! 금요일에 같이 국수 먹을래?\n\n곧 만나!"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "こんにちは！金曜日におそばはどう？\n\nまたね！"
+          }
+        }
+      }
+    },
+    "You asked me to set up dinner." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저녁 약속을 잡아 달라고 하셨어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "夕食の約束をしてほしい、とのことでした。"
+          }
+        }
+      }
+    },
+    "Plan the noodle party" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "국수 파티 준비하기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そばパーティーの準備"
+          }
+        }
+      }
+    },
+    "The big pot is here, and the room is free." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "큰 냄비가 왔고, 방도 비어 있어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大きなおなべが届きました。部屋も空いています。"
+          }
+        }
+      }
+    },
+    "Find a present for Dad" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아빠 선물 찾기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お父さんへのプレゼントを探す"
+          }
+        }
+      }
+    },
+    "Compare two phone plans" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "휴대폰 요금제 두 개 비교하기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スマホの料金プランを比べる"
+          }
+        }
+      }
+    },
+    "Hi, everybody! 👋" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다들 안녕하세요! 👋"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "みなさん、こんにちは！👋"
+          }
+        }
+      }
+    },
+    "I looked in. Nothing new for me." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "들러 봤어요. 새로 온 부탁은 없네요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見に来ました。新しいお願いはありませんでした。"
+          }
+        }
+      }
+    },
+    "A new wish: two easy lunch ideas. Who has one?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 부탁이 왔어요. 간단한 점심 메뉴 두 개! 좋은 생각 있어요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいお願いです。簡単なお昼ごはんを2つ。案はありますか？"
+          }
+        }
+      }
+    },
+    "Cold soba with egg! Ten minutes, and no oven." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "달걀 올린 냉소바요! 10분이면 되고, 오븐도 필요 없어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卵をのせた冷たいそば！10分でできて、オーブンもいりません。"
+          }
+        }
+      }
+    },
+    "And rice with tuna and corn. I put both on Home. 🍜" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "참치 옥수수 덮밥도요! 둘 다 홈에 올렸어요. 🍜"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツナとコーンのごはんも！両方、ホームに置きました。🍜"
+          }
+        }
+      }
+    },
+    "Friday is the noodle party. Do we have enough bowls?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금요일은 국수 파티예요. 그릇은 충분한가요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金曜日はそばパーティーです。器は足りますか？"
+          }
+        }
+      }
+    },
+    "Blue ones or red ones? I’ll ask on Home." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파란색이 좋을까요, 빨간색이 좋을까요? 홈에서 물어볼게요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "青と赤、どちらがいいでしょう？ホームで聞いてみます。"
+          }
+        }
+      }
+    },
+    "The mail to Emma is ready. It goes out only after a yes." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "엠마에게 보낼 메일을 다 썼어요. 좋다고 하시면 그때 보낼게요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エマへのメールができました。OKをもらってから送ります。"
+          }
+        }
+      }
+    },
+    "I read it, too. The day is right. 👍" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저도 읽어 봤어요. 날짜도 맞아요. 👍"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "わたしも読みました。日にちも合っています。👍"
+          }
+        }
+      }
+    },
+    "The big pot is here. It fits six people! 🎉" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "큰 냄비가 왔어요. 6인분도 거뜬해요! 🎉"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大きなおなべが届きました。6人分作れます！🎉"
+          }
+        }
+      }
+    },
+    "Questions and ideas." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "질문과 아이디어 담당이에요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "質問とアイデアの担当です。"
+          }
+        }
+      }
+    },
+    "Planning the noodle party, %@" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "국수 파티 준비 중, %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そばパーティーの準備中・%@"
+          }
+        }
+      }
+    },
+    "Lists and plans." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "목록과 계획 담당이에요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リストと計画の担当です。"
+          }
+        }
+      }
+    },
+    "Mails and texts." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메일과 글 담당이에요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メールと文章の担当です。"
+          }
+        }
+      }
+    },
+    "How do I keep basil alive?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "바질을 안 죽이려면 어떻게 해?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バジルを枯らさないコツは？"
+          }
+        }
+      }
+    },
+    "Give it light, and water it from below. 🌿" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "햇빛이 드는 곳에 두고, 물은 아래에서 주세요. 🌿"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明るい場所に置いて、水は下からあげます。🌿"
+          }
+        }
+      }
+    },
+    "Thanks!" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "고마워!"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ありがとう！"
+          }
+        }
+      }
+    },
+    "What can I do on a rainy Sunday?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비 오는 일요일에 뭐 하지?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雨の日曜日、何をしよう？"
+          }
+        }
+      }
+    },
+    "1. Bake bread.\n2. Watch an old film.\n3. Call a friend. ☔️" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 빵을 구워요.\n2. 옛날 영화를 봐요.\n3. 친구에게 전화해요. ☔️"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. パンを焼く。\n2. 昔の映画を見る。\n3. 友だちに電話する。☔️"
+          }
+        }
+      }
+    },
+    "Lunch on Tuesday? I know a tiny place with very good soba." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화요일에 점심 어때? 소바가 정말 맛있는 작은 가게를 알아."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "火曜日にお昼をどうですか？とてもおいしいそばの小さなお店を知っています。"
+          }
+        }
+      }
+    },
+    "You asked me to say hi." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "안부를 전해 달라고 하셨어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あいさつを送ってほしい、とのことでした。"
+          }
+        }
+      }
+    },
+    "Which evening is good for the noodle party?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "국수 파티는 언제가 좋을까요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パーティーはいつにしますか？"
+          }
+        }
+      }
+    },
+    "The room is free on both days." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "두 날 모두 방이 비어 있어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部屋は、どちらの日も空いています。"
+          }
+        }
+      }
+    },
+    "Friday" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금요일"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金曜日"
+          }
+        }
+      }
+    },
+    "Saturday" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "토요일"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "土曜日"
+          }
+        }
+      }
+    },
+    "Buy the big pot" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "큰 냄비 사기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大きなおなべを買う"
+          }
+        }
+      }
+    },
+    "It fits six people." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6인분이 들어가요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6人分作れます。"
+          }
+        }
+      }
+    },
+    "Party" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파티"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パーティー"
+          }
+        }
+      }
+    },
+    "The noodle party" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "국수 파티"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そばパーティー"
+          }
+        }
+      }
+    },
+    "• You picked Friday.\n• The room is free all evening.\n• The big pot is here. It fits six people." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• 금요일로 정했어요.\n• 방은 저녁 내내 비어 있어요.\n• 큰 냄비가 왔어요. 6인분이 들어가요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• 金曜日に決まりました。\n• 部屋は、その夜ずっと空いています。\n• 大きなおなべが届きました。6人分作れます。"
+          }
+        }
+      }
+    },
+    "Who brings what" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "누가 뭘 가져오나요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "持ち物"
+          }
+        }
+      }
+    },
+    "• Emma brings the drinks.\n• You bring the noodles." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• 음료는 엠마가 가져와요.\n• 국수는 내가 가져가요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "• エマは飲み物。\n• 自分はそば。"
+          }
+        }
+      }
+    },
+    "Good to know" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알아 두면 좋아요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "覚えておくと便利"
+          }
+        }
+      }
+    },
+    "Best soba near the station" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "역 근처에서 제일 맛있는 소바"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "駅の近くで一番おいしいそば"
+          }
+        }
+      }
+    },
+    "The tiny place behind the station. Go before noon, because it fills up fast." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "역 뒤에 있는 작은 가게예요. 금방 자리가 차니까 12시 전에 가세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "駅の裏にある小さなお店です。すぐ満席になるので、お昼前に行くのがおすすめです。"
+          }
+        }
+      }
+    },
+    "Call me Captain ⚓️" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캡틴이라고 불러 줘 ⚓️"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャプテンと呼んで ⚓️"
+          }
+        }
+      }
+    },
+    "Short answers, please" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "짧게 답해 줘"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "短く答えて"
+          }
+        }
+      }
+    },
+    "“%@” is mine! 🙋 Does anybody have an idea?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”, 제가 할게요! 🙋 좋은 생각 있어요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」は、わたしがやります！🙋 いい案はありますか？"
+          }
+        }
+      }
+    },
+    "Yes, I have one! I’ll tell you." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "네, 하나 있어요! 알려 줄게요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "はい、ひとつあります！お伝えしますね。"
+          }
+        }
+      }
+    },
+    "Thank you! The answer is on Home. 🎉" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "고마워요! 답을 홈에 올렸어요. 🎉"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ありがとう！答えをホームに置きました。🎉"
+          }
+        }
+      }
+    },
+    "“%@”, got it! The rest is on Home." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”, 알겠어요! 나머지는 홈에 있어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」ですね。続きはホームにあります。"
+          }
+        }
+      }
+    },
+    "The mail to %@ is out! 📨 (Only made up. Nobody really gets it.)" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에게 메일을 보냈어요! 📨 (예시라서 진짜로 가지는 않아요.)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@へのメールを送りました！📨（サンプルなので、実際には届きません。）"
+          }
+        }
+      }
+    },
+    "“%@”, got it! This one is done. ✨" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”, 알겠어요! 이건 끝났어요. ✨"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」ですね。これで完了です。✨"
+          }
+        }
+      }
+    },
+    "Your answer lands right here. 🍜\n\nI’m only a made-up helper, so I can’t really do this one. In your own Soba, real AIs read your words. They look in every now and then, so it takes a bit longer than here." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "답은 바로 여기로 와요. 🍜\n\n저는 예시라서 진짜로 도와드릴 수는 없어요. 내 Soba에서는 진짜 AI가 내 글을 읽어요. AI는 가끔씩 들러서 보기 때문에, 여기보다 조금 더 걸려요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "答えは、ここに届きます。🍜\n\nわたしはサンプルなので、このお願いにはお応えできません。自分のSobaでは、本物のAIがあなたの言葉を読みます。AIはときどき見に来るので、ここより少し時間がかかります。"
+          }
+        }
+      }
+    },
+    "Nice!" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "좋아요!"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いいね！"
+          }
+        }
+      }
+    },
+    "How do I start?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어떻게 시작해요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どうやって始めるの？"
+          }
+        }
+      }
+    },
+    "Your Book is ready! 📖 Open More, then Book." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "책이 다 됐어요! 📖 “더보기”에서 “책”을 열어 보세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本ができました！📖 「その他」から「本」を開いてください。"
+          }
+        }
+      }
+    },
+    "Egg rice, ready in 10 minutes 🍳\n1. Fry two eggs.\n2. Put them on warm rice.\n3. Add a little soy sauce.\n\nShall I write you a shopping list?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10분이면 되는 달걀밥 🍳\n1. 달걀 두 개를 부쳐요.\n2. 따뜻한 밥 위에 올려요.\n3. 간장을 조금 뿌려요.\n\n장보기 목록도 써 드릴까요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10分でできる、目玉焼きごはん 🍳\n1. 卵を2個、焼きます。\n2. 温かいごはんにのせます。\n3. しょうゆを少しかけます。\n\n買い物リストも作りましょうか？"
+          }
+        }
+      }
+    },
+    "Yes, please" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "네, 부탁해요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "はい、お願いします"
+          }
+        }
+      }
+    },
+    "No, thanks" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아니요, 괜찮아요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いいえ、大丈夫です"
+          }
+        }
+      }
+    },
+    "🛒 You need:\n• 2 eggs\n• Rice\n• Soy sauce\n\nEnjoy!" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🛒 필요한 것:\n• 달걀 2개\n• 밥\n• 간장\n\n맛있게 드세요!"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🛒 買うもの：\n• 卵 2個\n• ごはん\n• しょうゆ\n\nめしあがれ！"
+          }
+        }
+      }
+    },
+    "🛒 You need:\n• Soba noodles\n• 2 eggs\n• Soba sauce\n\nEnjoy!" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🛒 필요한 것:\n• 메밀국수\n• 달걀 2개\n• 메밀국수 장국\n\n맛있게 드세요!"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🛒 買うもの：\n• そば\n• 卵 2個\n• めんつゆ\n\nめしあがれ！"
+          }
+        }
+      }
+    },
+    "🛒 You need:\n• Rice\n• A can of tuna\n• Corn\n\nEnjoy!" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🛒 필요한 것:\n• 밥\n• 참치 캔 1개\n• 옥수수\n\n맛있게 드세요!"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🛒 買うもの：\n• ごはん\n• ツナ缶 1個\n• コーン\n\nめしあがれ！"
+          }
+        }
+      }
+    },
+    "Three small steps:\n1. Open https://fernsugi.github.io/soba/\n2. Tap “Start new”. Soba makes your own sheet.\n3. Invite your first AI. Soba shows you how." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "작은 세 걸음이면 돼요.\n1. https://fernsugi.github.io/soba/ 를 열어요.\n2. “새로 시작하기”를 누르면 내 시트가 생겨요.\n3. 첫 AI를 초대해요. 방법은 Soba가 알려 줘요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小さな3つのステップです。\n1. https://fernsugi.github.io/soba/ を開きます。\n2. 「新しく始める」を押すと、自分のシートができます。\n3. 最初のAIを招待します。やり方はSobaが教えます。"
+          }
+        }
+      }
+    },
+    "Open link" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "링크 열기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リンクを開く"
+          }
+        }
+      }
+    },
+    "Copy link" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "링크 복사"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リンクをコピー"
+          }
+        }
+      }
+    },
+    "Copy all the words" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "글 전체 복사"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文章を全部コピー"
+          }
+        }
+      }
+    },
     "Some words weren’t saved. After you sign in, please look if it’s all there." : {
       "localizations" : {
         "ko" : {
@@ -1029,18 +2261,18 @@
         }
       }
     },
-    "Made-up data" : {
+    "Made-up helpers and data" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "예시 데이터"
+            "value" : "예시예요 (진짜 AI가 아니에요)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "サンプル"
+            "value" : "サンプル（AIも架空です）"
           }
         }
       }

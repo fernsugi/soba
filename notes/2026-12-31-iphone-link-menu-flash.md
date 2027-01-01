@@ -1,0 +1,1 @@
+- iPhone: hold your finger on a link, and only a small card with the link lifts up. Before, long words covered the menu for a second.

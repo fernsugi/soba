@@ -10,20 +10,20 @@ before(async () => { if (chrome) [{ server, address, google }, browser] = await 
 after(async () => { await browser?.close(); server?.close(); server?.closeAllConnections(); });
 
 export const PHONE = {}, HALF = { phone: false, scale: 1, width: 860, height: 760 }, WIDE = { phone: false, scale: 1, width: 1440, height: 860 };
-/** The page with made-up data, open and ready. */
-export async function demo(options) {
+/** “Just look around”, open and ready: with the long made-up sheet, or as the real page with its small story. `end` comes at the end of the address, like #files. */
+export async function demo({ real, end = '', ...options } = {}) {
   const p = await browser.page(options);
-  await p.go(`${address}/`);
+  await p.go(`${address}/${real ? '' : 'dev/pretend.html?test'}${end}`);
   await p.tap('Just look around');
   await p.sees('3 things for you');
   await p.wait(650); // The card waits a moment, so a double tap never answers the next one.
   return p;
 }
 /** The page with a pretend Google, signed in. Only one of these at a time: they share one pretend sheet. */
-export async function signedIn(options) {
+export async function signedIn({ end = '', ...options } = {}) {
   const p = await browser.page(options);
   await tell('again', {});
-  await p.go(`${address}/dev/pretend.html?test`);
+  await p.go(`${address}/dev/pretend.html?test${end}`);
   await p.tap('Open my Soba'); await p.tap('Miso'); await p.tap('My Soba');
   await p.sees('3 things for you');
   await p.wait(650);

@@ -24,8 +24,10 @@ export function fileShelf(area, kept, { changed, tell }) {
   async function painter(file) {
     if (!file.type.startsWith('image/') || file.type.includes('svg')) return undefined;
     try {
-      const pic = await createImageBitmap(file), k = 144 / Math.min(pic.width, pic.height);
-      return (canvas) => { canvas.width = canvas.height = 144; canvas.getContext('2d').drawImage(pic, (144 - pic.width * k) / 2, (144 - pic.height * k) / 2, pic.width * k, pic.height * k); };
+      const pic = await createImageBitmap(file), k = 144 / Math.min(pic.width, pic.height), small = Object.assign(document.createElement('canvas'), { width: 144, height: 144 });
+      small.getContext('2d').drawImage(pic, (144 - pic.width * k) / 2, (144 - pic.height * k) / 2, pic.width * k, pic.height * k);
+      pic.close(); // Only the small one stays. A big photo needs about 100 MB, and a phone may close the page for five of them.
+      return (canvas) => { canvas.width = canvas.height = 144; canvas.getContext('2d').drawImage(small, 0, 0); };
     } catch { return undefined; } // Not a picture that this browser knows: then you see its name.
   }
   async function add(list) {

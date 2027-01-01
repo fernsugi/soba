@@ -11,7 +11,7 @@ You need a Mac with Xcode (we used 26.3) and XcodeGen (`brew install xcodegen`).
 1. Copy `Config.example.xcconfig` and name the copy `Config.xcconfig`.
 2. In this folder, run `xcodegen generate`.
 3. Open `Soba.xcodeproj`, pick an iPhone simulator, and press Run.
-4. Tap “Try it with made-up data”.
+4. Tap “Try it with made-up data”. Then write a wish, like “Dinner with eggs?”, or tap an answer: made-up helpers bring something back in a few seconds.
 
 ## Use it with your own Soba 🥢
 

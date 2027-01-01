@@ -159,15 +159,55 @@ extension Store { static var undoFirst: String { say("5 seconds to undo, if you 
 
 /// Words from the sheet, the way they're meant: **bold**, lists, and web links you can tap.
 struct Linked: View {
-    private let text: Text
+    private let text: AttributedString
+    private let links: [URL]
     private let pick: Bool
     /// Words you can select are slower to draw, so long lists leave `pick` off.
     init(_ s: String, pick: Bool = false, cut: Bool = false, exact: Bool = false, size: Font.TextStyle = .body, weight: Font.Weight = .regular) {
-        text = Looks.text(s, .init(heads: pick, cut: cut, exact: exact, size: size, weight: weight)); self.pick = pick
+        text = Looks.words(s, .init(heads: pick, cut: cut, exact: exact, size: size, weight: weight)); links = text.links; self.pick = pick
     }
     var body: some View {
-        let t = text.fontDesign(nil).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-        if pick { t.textSelection(.enabled) } else { t }
+        let t = Text(text).fontDesign(nil).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+        if !links.isEmpty { t.linkMenu(links, all: text) } else if pick { t.textSelection(.enabled) } else { t }
+    }
+}
+extension AttributedString {
+    /// Every web link in here, each one once.
+    var links: [URL] { runs.compactMap(\.link).reduce(into: []) { if !$0.contains($1) { $0.append($1) } } }
+}
+extension View {
+    /// Hold your finger on words with a link: the phone's own way copies all the words, so here you get the link alone, too.
+    func linkMenu(_ links: [URL], all: AttributedString) -> some View { modifier(LinkMenu(links: links, all: all)) }
+}
+private struct LinkMenu: ViewModifier {
+    @Environment(\.openURL) private var openURL
+    var links: [URL]
+    var all: AttributedString
+    func body(content: Content) -> some View {
+        if links.isEmpty { content } else {
+            content.contextMenu {
+                if links.count == 1 { buttons(links[0]) } else {
+                    ForEach(links, id: \.self) { link in Menu(Self.name(link)) { buttons(link) } }
+                }
+                Button("Copy all the words", systemImage: "doc.on.doc") { UIPasteboard.general.string = String(all.characters) }
+            } preview: { small }
+        }
+    }
+    /// What lifts up under your finger. Without this the phone lifts all the words, and long ones cover the menu for a second.
+    private var small: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(links.prefix(3), id: \.self) { link in Label(Self.name(link), systemImage: "link").lineLimit(1) }
+        }
+        .font(.system(.body, design: .rounded, weight: .semibold)).foregroundStyle(Theme.word).padding(18).background(Theme.card)
+    }
+    @ViewBuilder private func buttons(_ link: URL) -> some View {
+        Button("Open link", systemImage: "arrow.up.forward.app") { openURL(link) }
+        Button("Copy link", systemImage: "link") { UIPasteboard.general.url = link }
+    }
+    /// Short enough for a menu: the place and the last part, like “github.com … 53”.
+    static func name(_ link: URL) -> String {
+        let last = link.lastPathComponent, place = link.host() ?? link.absoluteString
+        return last.isEmpty || last == "/" ? place : "\(place) … \(last.suffix(24))"
     }
 }
 /// Every piece brings its own letters. So the view around it needs `.fontDesign(nil)`: else the round letters of the app win, and code and slanted words look like all the others.
@@ -231,8 +271,9 @@ struct Fold: View {
         if let short = text.short(260, lines: 5) {
             let more = Text(open ? "\nShow less" : "\nShow more").font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(Theme.word)
             // One text instead of a text and a button: that draws much faster in long lists.
-            Text("\(Looks.text(open ? text : short, .init(cut: !open, size: size)))\(more)").fontDesign(nil).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
-                .contentShape(.rect).onTapGesture { open.toggle() }
+            let words = Looks.words(open ? text : short, .init(cut: !open, size: size))
+            Text("\(Text(words))\(more)").fontDesign(nil).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                .linkMenu(words.links, all: Looks.words(text, .init(size: size))).contentShape(.rect).onTapGesture { open.toggle() }
                 .accessibilityAction(named: open ? "Show less" : "Show more") { open.toggle() }
         } else {
             Linked(text, size: size)
@@ -352,8 +393,8 @@ private struct StatusLine: View {
         let off = store.data != nil && !store.problem.isEmpty
         HStack(spacing: 6) {
             Circle().fill(off || store.saving ? Theme.gold : Theme.word).frame(width: 7, height: 7).accessibilityHidden(true)
-            Text(store.isDemo ? "Made-up data" : store.data == nil ? "Opening the sheet" : store.saving ? "Saving…" : off ? "Offline, from \(time)" : "Up to date, \(time)")
-                .lineLimit(1)
+            Text(store.isDemo ? "Made-up helpers and data" : store.data == nil ? "Opening the sheet" : store.saving ? "Saving…" : off ? "Offline, from \(time)" : "Up to date, \(time)")
+                .lineLimit(1).minimumScaleFactor(0.45)
         }
         .font(.footnote).foregroundStyle(Theme.soft)
     }

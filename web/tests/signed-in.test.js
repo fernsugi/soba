@@ -14,11 +14,11 @@ test('typed words are still there after you close the page, and gone after signi
   const p = await signedIn();
   await p.tap('What do you need?'); await p.type('Buy more eggs');
   await p.go(`${address}/dev/pretend.html?test`);
-  await p.sees('It opens the sheet from last time.');
+  await p.sees('Pick another sheet');
   await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('3 things for you');
   assert.equal(await typed(p), 'Buy more eggs');
   await p.tap('More', '.tabs'); await p.tap('Sign out'); await p.sees('You didn’t send this yet'); await p.sees('Buy more eggs');
-  await p.tap('Sign out'); await p.sees('one warm bowl');
+  await p.tap('Sign out'); await p.sees('Your AI team');
   assert.equal(await p.run(() => localStorage.length), 0);
   assert.ok(!(await p.run(() => document.documentElement.outerHTML)).includes('eggs'));
 });
@@ -66,7 +66,7 @@ test('Custom shows your wishes in the order of the sheet, and nothing there can 
 test('“Start new” makes a fresh sheet, opens it, and shows how to invite the first AI', { skip }, async () => {
   const p = await browser.page();
   await tell('again', {}); await p.go(`${address}/dev/pretend.html?test`);
-  await p.tap('Start new'); await p.tap('Close this window'); await p.sees('one warm bowl');
+  await p.tap('Start new'); await p.tap('Close this window'); await p.sees('Your AI team');
   await p.tap('Start new'); await p.tap('Miso'); await p.sees('Your sheet is ready! 🎉');
   await p.tell('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: address }).catch(() => {});
   await p.run(() => { const real = navigator.clipboard.writeText.bind(navigator.clipboard); navigator.clipboard.writeText = (words) => { window.copied = words; return window.broken ? Promise.reject(new Error('no')) : real(words); }; });
