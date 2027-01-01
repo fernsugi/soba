@@ -151,7 +151,7 @@ export function start(store, root) {
   const quick = (item, after) => h('div', { class: 'quick', key: 'quick' }, item.quick.map((w) => button(w, () => { store.quick(item, w); after?.(); }, 'gold', { key: w })));
   const openApp = (item) => item.app && (store.isDemo ? button([icon('open'), say('Open {app}', { app: item.app.name })], () => store.say(say('In your own Soba, this opens {app}.', { app: item.app.name })), '', { key: 'app' })
     : h('a', { class: 'button', key: 'app', href: item.app.link, target: '_blank', rel: 'noopener noreferrer' }, icon('open'), say('Open {app}', { app: item.app.name })));
-  const shortName = (item) => short(item.cells[1].trim(), 60, 1) ?? `${item.cells[1].trim()}…`;
+  const shortName = (item) => short(item.cells[1].trim(), 60, 1) ?? item.cells[1].trim();
   /** On a phone, leaving Soba ends the Undo time. A small line says so before you tap, and a screen reader reads it with the button. */
   const sendIt = (item, after) => {
     const ready = filled(item.cells[1]), line = ready && !MOUSE.matches && (after ? 'undo-page' : 'undo-card');

@@ -1,0 +1,6 @@
+- “Just look around” feels alive now. Write a wish, like “Dinner with eggs?”, and made-up helpers pick it up, talk in Hall, and bring an answer to Home. It takes a few seconds, there is no sign-in, and nothing leaves the page.
+- Is it a wish they don't know, or do you answer with your own words? Then they say so: they are only made up, and real AIs look in every now and then.
+- Everything there tells one small story now: some friends come over for noodles on Friday. It always just happened, and it's in English, Japanese or Korean, like the rest of Soba. Before, it said “Demo message 62” and “Demo wish 20”.
+- A short link opens it right away: https://fernsugi.github.io/soba/#look
+- On very small phones, the title “3 things for you” has a bit more room, so it doesn't end in “…”.
+- In Japanese and Korean, the dots of “Telling the team to send it to Emma…” stand at the end now, not behind the name.
