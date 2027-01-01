@@ -256,6 +256,15 @@ test('the time is your own time', () => {
   assert.equal(stamp(new Date('2026-12-26T15:00:00Z'), 'Asia/Tokyo'), '2026-12-27 00:00 JST', 'midnight is 00, not 24');
   for (const zone of ['Asia/Tokyo', 'Europe/Paris', 'America/New_York', 'Asia/Kolkata', 'UTC']) assert.equal(when(stamp(moment, zone), stamp(moment, zone).slice(0, 10)).length, 5, stamp(moment, zone));
 });
+test('today is the day on your own clock, and a long Hall gets it quickly', () => {
+  const zone = process.env.TZ, real = Intl.DateTimeFormat; let made = 0;
+  try {
+    for (const tz of ['Asia/Tokyo', 'America/Los_Angeles', 'Pacific/Kiritimati', 'America/St_Johns', 'UTC']) { process.env.TZ = tz; assert.match(when(stamp()), /^\d\d:\d\d$/, `${tz}: a message from now shows only its time`); }
+    Intl.DateTimeFormat = function (...x) { made += 1; return new real(...x); };
+    for (let i = 0; i < 300; i++) when('2025-12-26 21:10 JST');
+  } finally { Intl.DateTimeFormat = real; if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
+  assert.equal(made, 0, 'asking Intl each time takes longer than drawing the message');
+});
 test('task choices', async () => {
   const [sheet, soba] = make();
   await soba.setTask((await soba.load()).items.Task[0], { status: 'Waiting' });
