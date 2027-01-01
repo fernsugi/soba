@@ -61,7 +61,7 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
 .header > div:first-child:not(.menu) { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .header h1 { font-size: min(2rem, 8.7vw, 12vh); font-weight: 700; line-height: max(42px, 1.15em); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header.over { justify-content: space-between; padding: calc(4px + env(safe-area-inset-top)) 16px 8px; }
-.status { display: flex; align-items: center; gap: 6px; font-size: .765rem; color: var(--soft); }
+.status { display: flex; align-items: center; gap: 6px; font-size: min(.765rem, 7vw); color: var(--soft); }
 .status::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--word); }
 .status.gold::before { background: var(--gold); }
 .mood { flex: none; width: 52px; transition: opacity .2s; }

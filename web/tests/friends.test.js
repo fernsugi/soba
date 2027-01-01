@@ -6,7 +6,7 @@ import { LookAround } from '../js/friends.js';
 import { BOOK_WISH, Soba } from '../js/sheet.js';
 import { story } from '../js/story.js';
 import { speak } from '../js/words.js';
-import { address, browser, skip, texts } from './kitchen.mjs';
+import { address, browser, demo, signedIn, skip, texts } from './kitchen.mjs';
 
 const honest = /only a made-up helper/;
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), STEP = 20;
@@ -82,6 +82,13 @@ test('the short link opens “Just look around” right away, and a wish gets it
   await p.tap('You: Dinner with eggs?'); await p.sees('Shall I write you a shopping list?'); assert.deepEqual(await texts(p, '.quick button'), ['Yes, please', 'No, thanks']);
   assert.deepEqual([p.errors, p.asked.filter((u) => !u.startsWith(address)), await p.run(() => localStorage.length)], [[], [], 0], 'nothing leaves the page, and nothing is kept');
   await p.go(`${address}/?again`); await p.sees('Just look around'); await p.close();
+});
+test('the small label says that the helpers are made up, and your own sheet never does', { skip }, async () => {
+  const p = await demo({ real: true });
+  for (const tab of ['Home', 'Hall', 'Tasks', 'More']) { await p.tap(tab, '.tabs'); assert.deepEqual(await texts(p, '.status'), ['Made-up helpers and data'], tab); }
+  await p.tap('The bros'); await p.sees('it isn’t made by OpenAI, Anthropic or Google'); await p.close();
+  const mine = await signedIn(); await mine.tap('More', '.tabs'); await mine.tap('The bros'); await mine.sees('Invite an AI');
+  assert.doesNotMatch(await mine.run(() => document.querySelector('.app').innerText), /made.up|OpenAI/i); await mine.close();
 });
 test('the story is in your language, it always just happened, and everything in it works', async () => {
   for (const [code, pick, thanks] of [['en', 'The cold soba, please', 'Thanks!'], ['ja', '冷たいそばをお願いします', 'ありがとうございます！'], ['ko', '냉소바로 부탁해요', '고마워요 😊']]) {
