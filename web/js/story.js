@@ -19,7 +19,7 @@ export function story() {
     In: put(empty.In, 2, [[say('Which bowls for the noodle party?'), say('Some friends come over on Friday.'), `${choose(say('Just tap the one you like.'), say('Blue bowl'), say('Red bowl'))}\n— Tofu`]]),
     Out: put(empty.Out, 2, [
       [say('Give me two easy lunch ideas.'), `${choose(say('1. Cold soba with egg 🍜\n2. Rice, tuna and corn\n\nWhich one sounds good?\nI can write you a shopping list.'), say('Cold soba'), say('Rice and tuna'))}\n— Pipi`],
-      [say('Find a quiet café near the station.')],
+      [say('Find a quiet café near the station.'), `⏳ ${say('I’m on it!')}\n— Mochi`],
     ]),
     Draft: put(empty.Draft, 2, [[say('Email'), say('Emma'), say('Hi! Are you free for noodles on Friday?\n\nSee you soon!'), `${say('You asked me to set up dinner.')}\n— Pipi`]]),
     Task: put(empty.Task, 2, [

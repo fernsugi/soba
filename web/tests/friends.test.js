@@ -8,6 +8,7 @@ import { story } from '../js/story.js';
 import { speak } from '../js/words.js';
 import { address, browser, skip, texts } from './kitchen.mjs';
 
+const honest = /only a made-up helper/;
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), STEP = 20;
 function make() {
   let news = 0;
@@ -27,17 +28,35 @@ test('a wish: one takes it, they talk in Hall, the answer comes, and your reply 
   assert.deepEqual([c.state, c.quick, c.said], ['Your answer is here', [], ''], 'no question any more, so Home shows “All done”'); assert.match(c.cells[1], /2 eggs/);
 });
 test('they can’t understand every wish, and then they say so', async () => {
-  for (const [wish, words] of [['Write me a poem', /only a made-up helper/], ['Dinner without eggs, please', /only a made-up helper/], ['卵なしの夕食', /only a made-up helper/], ['Breakfast? I’m allergic to eggs', /only a made-up helper/], ['夕食は何がいい？', /Fry two eggs/], ['저녁 뭐 먹지?', /Fry two eggs/], [BOOK_WISH, /Your Book is ready/]]) {
-    const { soba, card, more } = make(); await soba.ask(wish); await more(3); assert.match((await card(wish)).cells[1], words, wish);
-  }
+  const eggs = /Fry two eggs/;
+  for (const [words, ...wishes] of [
+    [honest, 'Write me a poem', 'Dinner without eggs, please', '卵なしの夕食', 'Breakfast? I’m allergic to eggs', 'Book a table for dinner', 'Cancel my lunch with Ann', 'What time is dinner?', 'アンとの昼食をキャンセルして', '저녁 약속 취소해 줘'],
+    [eggs, 'Eggs, please', 'What’s for dinner?', 'An easy lunch idea', '夕食は何がいい？', '今夜、何食べよう？', '저녁 뭐 먹지?', '오늘 저녁 뭐 먹지?'], // The first page asks “What’s for dinner?”, in every language.
+    [/Your Book is ready/, BOOK_WISH],
+  ]) await Promise.all(wishes.map(async (wish) => { const { soba, card, more } = make(); await soba.ask(wish); await more(3); assert.match((await card(wish)).cells[1], words, wish); }));
 });
 test('your reply to a card that was there from the start: it goes to Bin, or the shopping list comes', async () => {
   const { soba, card, more, bin, hall, news } = make();
   await soba.reply(await card('Which bowls', 'In'), 'Blue bowl'); await more(1); assert.equal(await card('Which bowls', 'In'), undefined);
   assert.match(JSON.stringify(await bin()), /Which bowls for the noodle party\?[^]*Blue bowl/); assert.deepEqual((await hall()).at(-1), ['Tofu', 'Everyone', '“Blue bowl”, got it! This one is done. ✨']);
-  await soba.reply(await card('Email', 'Draft'), 'Shorter, please'); await wait(STEP * 3); assert.deepEqual([news(), (await card('Email', 'Draft')).said], [1, 'Shorter, please'], 'they can’t write you a new letter, so it waits');
+  const mail = await card('Email', 'Draft'); await soba.reply(mail, 'Shorter, please'); await more(1); const same = await card('Email', 'Draft');
+  assert.deepEqual([same.cells.slice(0, 3), same.said, same.needsYou, news()], [mail.cells.slice(0, 3), '', true, 2], 'they can’t write you a new mail, so the same one comes back'); assert.match(same.cells[3], /only a made-up helper[^]*\n— Pipi$/);
   await soba.reply(await card('Email', 'Draft'), 'send'); await more(1); assert.equal(await card('Email', 'Draft'), undefined); assert.match((await hall()).at(-1)[2], /The mail to Emma is out! .*Nobody really gets it/);
   await soba.reply(await card('Give me two'), 'Cold soba'); await more(1); const c = await card('Give me two'); assert.match(c.cells[1], /Soba noodles[^]*\n— Pipi$/); assert.equal(c.said, '');
+});
+test('your own words: a question never gets a goodbye, and a button also counts when you write it yourself', async () => {
+  const list = /Soba noodles/, gone = undefined;
+  for (const [tab, start, result, ...replies] of [
+    ['Out', 'Give me two', honest, 'Can I do it without soy sauce?', 'Cold soba, but without egg', 'Nice idea, and for five people?', 'Something warm', 'Thanks! How long does it take?', '???'],
+    ['Out', 'Give me two', list, 'cold soba, please!', 'Cold', 'I’d love the cold soba 🙏', 'COLD SOBA sounds good', '👍', 'Yes', 'Thank you so much!'], ['Out', 'Give me two', /can of tuna/, 'rice', 'Rice and tuna, thanks'],
+    ['In', 'Which bowls', gone, 'red', 'Green ones', 'Blue bowl, please', '💛'], ['In', 'Which bowls', honest, 'Do we have green ones?', '緑のはある？'],
+  ]) await Promise.all(replies.map(async (words) => {
+    const { soba, card, more, bin } = make(), was = await card(start, tab); await soba.reply(was, words); await more(1); const now = await card(start, tab);
+    if (!result) { assert.equal(now, undefined, words); assert.ok(JSON.stringify(await bin()).includes(words), words); return; }
+    assert.match(now.cells.at(tab === 'In' ? 2 : 1), result, words); assert.deepEqual([now.cells[0], now.said, now.needsYou], [was.cells[0], '', true], words); if (result === honest) assert.deepEqual(now.quick, ['Nice!', 'How do I start?'], words);
+  }));
+  const { soba, card, more } = make(), write = async (words) => { await soba.reply(await card('Give me two'), words); await more(1); return card('Give me two'); };
+  assert.match((await write('Hm, not today')).cells[1], honest); assert.match((await write('how do i start')).cells[1], /Start new/); assert.match((await write('And then?')).cells[1], honest); assert.equal(await write('nice, thank you'), undefined);
 });
 test('you change your wish or put it away: your newest words count, and nothing comes back', async () => {
   const { sheet, soba, card, more, news } = make();
@@ -56,17 +75,18 @@ test('the short link opens “Just look around” right away, and a wish gets it
   await p.go(`${address}/?again`); await p.sees('Just look around'); await p.close();
 });
 test('the story is in your language, it always just happened, and everything in it works', async () => {
-  for (const code of ['en', 'ja', 'ko']) {
+  for (const [code, pick, thanks] of [['en', 'The cold soba, please', 'Thanks!'], ['ja', '冷たいそばをお願いします', 'ありがとうございます！'], ['ko', '냉소바로 부탁해요', '고마워요 😊']]) {
     const list = JSON.parse(readFileSync(new URL(`../lang/${code}.json`, import.meta.url), 'utf8')), w = (words) => list[words] ?? assert.fail(words); await speak([code], ['ja', 'ko'], async () => list);
     const { soba, more, bin } = make(), s = await soba.load(), all = [s.items.In[0], s.items.Draft[0], s.items.Out[0]];
-    assert.deepEqual(all.map((i) => i.quick), [[w('Blue bowl'), w('Red bowl')], [], [w('Cold soba'), w('Rice and tuna')]], code); assert.equal(s.needs, 3); assert.equal(s.items.Out[1].state, w('Waiting for the team'));
+    assert.deepEqual(all.map((i) => i.quick), [[w('Blue bowl'), w('Red bowl')], [], [w('Cold soba'), w('Rice and tuna')]], code); assert.equal(s.needs, 3); assert.equal(s.items.Out[1].state, w('The team is on it'));
     assert.deepEqual(s.openTasks.map((i) => i.title), [w('Plan the noodle party'), w('Find a present for Dad'), w('Compare two phone plans')]); assert.deepEqual(s.bros.map((b) => b.name), ['Mochi', 'Tofu', 'Pipi']);
     assert.deepEqual(s.book.map((p) => [p.chapter, p.title]), [['Party', 'The noodle party'], ['Party', 'Who brings what'], ['Good to know', 'Best soba near the station']].map((p) => p.map(w)));
     assert.deepEqual(s.bin.map((b) => b.item.tab), ['Out', 'Out', 'Draft', 'In', 'Task']); assert.equal(s.custom.length, 2);
     const times = s.hall.map((m) => m.time); assert.ok(times.every((t) => Date.now() - Date.parse(t.replace(/ \S+$/, '')) < 2 * 864e5)); assert.deepEqual(times, times.toSorted());
     // Everything the helpers can say there is in your language, too.
     const mine = new Set(Object.values(list).flatMap((x) => x.split('\n')));
-    await soba.reply(all[2], w('Cold soba')); await more(1); const answer = (await soba.load()).items.Out[0].cells[1]; assert.equal(answer.split('\n— ')[0], w('🛒 You need:\n• Soba noodles\n• 2 eggs\n• Soba sauce\n\nEnjoy!')); assert.ok(answer.split('\n').every((l) => !l || mine.has(l) || l === '— Pipi'));
+    await soba.reply(all[2], pick); await more(1); const answer = (await soba.load()).items.Out[0].cells[1]; assert.equal(answer.split('\n— ')[0], w('🛒 You need:\n• Soba noodles\n• 2 eggs\n• Soba sauce\n\nEnjoy!')); assert.ok(answer.split('\n').every((l) => !l || mine.has(l) || l === '— Pipi'));
+    await soba.reply((await soba.load()).items.Out[0], thanks); await more(1); assert.ok(JSON.stringify(await bin()).includes(thanks), 'a thank you is enough, so the card is done');
     await soba.reply(all[1], 'send'); await more(1); assert.match(JSON.stringify(await bin()), new RegExp(w('Emma')));
   }
   await speak([], []);
