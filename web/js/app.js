@@ -593,17 +593,24 @@ export function start(store, root) {
   /** Three doors: your own sheet, a fresh one, or made-up words. */
   function welcome() {
     const again = store.sheetID, google = store.google.ready, off = store.signingIn || store.leaving;
-    const inside = (picture, name, words) => [h('span', { class: 'pic', 'aria-hidden': 'true' }, picture), h('span', { class: 'lines' }, h('strong', {}, name), h('span', {}, words))];
-    const door = (picture, name, words, onclick, look = '', disabled = false) => h('button', { type: 'button', key: name, class: `door ${look}`, disabled, onclick }, inside(picture, name, words));
-    return h('main', { class: 'welcome', key: 'welcome' }, h('div', { class: 'hello' }, bowl('happy', 'cream'), h('h1', { tabindex: -1 }, 'Soba'), h('p', {}, say('Your team, your sheet,\none warm bowl.')), google && h('p', { class: 'what' }, say('You ask, your AI helpers answer, all in your own Google Sheet.'))),
-      h('div', { class: 'start' }, store.problem && h('p', { class: 'problem', role: 'alert' }, store.problem),
-        google && door('🍜', off ? say('One moment…') : say('Open my Soba'), again ? say('Sign in with Google. It opens the sheet from last time.') : say('Sign in with Google, then pick your sheet.'), () => store.signIn(), 'gold', off),
-        google && again && h('button', { type: 'button', key: 'another', class: 'plain light', disabled: off, onclick: () => store.signIn({ another: true }) }, say('Pick another sheet')),
-        google && door('🌱', say('Start new'), say('New here? Soba makes a fresh sheet in your Google Drive.'), () => store.signIn({ fresh: true }), '', off),
-        door('👀', say('Just look around'), say('Made-up words. No sign-in, and nothing is saved.'), () => store.openDemo(), google ? '' : 'gold', store.leaving),
-        // Not set up yet? Then there is no shut door, but a way that works today.
-        !google && h('a', { key: 'by hand', class: 'door', href: 'https://github.com/fernsugi/soba#like-it-make-it-yours-in-three-bites-' }, inside('🌱', say('Start by hand'), say('Put the blank sheet in your own Google Drive.'))),
-        h('p', { class: 'soft' }, google ? say('Soba can open only the sheet you pick or start here, to show it and save your words. You can take that back anytime.') : say('Signing in with Google isn’t open here yet.'), ' ', h('a', { href: 'privacy.html' }, say('Your privacy')))));
+    const inside = (picture, name, words) => [h('span', { class: 'pic', 'aria-hidden': 'true' }, picture), h('span', { class: 'lines' }, h('strong', {}, name), words && h('span', {}, words))];
+    const door = (picture, name, onclick, { gold, disabled = false, words } = {}) => h('button', { type: 'button', key: name, class: gold ? 'door gold' : 'door', disabled, onclick }, inside(picture, name, words));
+    const look = (more) => door('👀', say('Just look around'), () => store.openDemo(), { disabled: store.leaving, ...more });
+    const privacy = () => h('a', { href: 'privacy.html' }, say('Your privacy'));
+    const problem = store.problem && h('p', { class: 'problem', role: 'alert' }, store.problem);
+    // Not set up yet? Then there is no shut door, but a way that works today.
+    if (!google) return h('main', { class: 'welcome', key: 'welcome' }, h('div', { class: 'hello' }, bowl('happy', 'cream'), h('h1', { tabindex: -1 }, 'Soba'), h('p', {}, say('Your team, your sheet,\none warm bowl.'))),
+      h('div', { class: 'start' }, problem, look({ gold: true, words: say('Made-up words. No sign-in, and nothing is saved.') }),
+        h('a', { key: 'by hand', class: 'door', href: 'https://github.com/fernsugi/soba#like-it-make-it-yours-in-three-bites-' }, inside('🌱', say('Start by hand'), say('Put the blank sheet in your own Google Drive.'))),
+        h('p', { class: 'soft' }, say('Signing in with Google isn’t open here yet.'), ' ', privacy())));
+    const mine = door('🍜', off ? say('One moment…') : say('Open my Soba'), () => store.signIn(), { gold: again, disabled: off });
+    // Few words: one made-up question with its answer shows what your helpers do. Google wants to read here what Soba is, and why it needs a sheet.
+    return h('main', { class: 'welcome', key: 'welcome' }, h('div', { class: 'hello' }, bowl('happy', 'cream'), h('h1', { tabindex: -1 }, 'Soba'), h('p', { class: 'what' }, say('Your AI team, in your Google Sheet')),
+      h('figure', { class: 'sample', 'aria-label': say('An example') }, h('p', { class: 'mine' }, say('What’s for dinner?')), h('p', { class: 'theirs' }, face(0), h('span', {}, say('Fried rice! 🍳 10 minutes.'))))),
+    h('div', { class: 'start' }, problem, again ? mine : look({ gold: true }),
+      again && h('button', { type: 'button', key: 'another', class: 'plain light', disabled: off, onclick: () => store.signIn({ another: true }) }, say('Pick another sheet')),
+      door('🌱', say('Start new'), () => store.signIn({ fresh: true }), { disabled: off }), again ? look() : mine,
+      h('p', { class: 'soft' }, h('strong', {}, say('Soba is free. Your AI app may cost money.')), h('br'), say('Soba opens only your own sheet, to show it and save your words.'), ' ', privacy())));
   }
 
   /** Little windows that ask or tell one thing. */
