@@ -54,6 +54,9 @@ test('“Make my Book” is on its way until a helper is done', async () => {
   sheet.set('Out', 3, 5, BOOK_WISH); assert.equal(await way(), true);
   sheet.set('Out', 4, 5, '⏳ On it! — Mochi'); assert.equal(await way(), true);
   sheet.set('Out', 4, 5, 'Your Book is ready 📖 — Mochi'); assert.equal(await way(), false);
+  sheet.set('Out', 4, 5, '');
+  for (const words of ['Please make my Book', ' please make my book!\n', 'Make my Book.', 'Please make my Book 📖 Write the good parts of Bin in it.']) { sheet.set('Out', 3, 5, words); assert.equal(await way(), true, words); }
+  for (const words of ['Please make my booking for Friday', 'Please make my Book page about food shorter', 'Who can make my Book?']) { sheet.set('Out', 3, 5, words); assert.equal(await way(), false, words); }
 });
 test('⏳ in the newest words means: not done yet, so there’s no “All done”', () => {
   const going = (answer) => new Item('Out', 3, ['A demo wish', answer, '']).stillGoing;
@@ -253,6 +256,15 @@ test('the time is your own time', () => {
   assert.equal(stamp(new Date('2026-12-26T15:00:00Z'), 'Asia/Tokyo'), '2026-12-27 00:00 JST', 'midnight is 00, not 24');
   for (const zone of ['Asia/Tokyo', 'Europe/Paris', 'America/New_York', 'Asia/Kolkata', 'UTC']) assert.equal(when(stamp(moment, zone), stamp(moment, zone).slice(0, 10)).length, 5, stamp(moment, zone));
 });
+test('today is the day on your own clock, and a long Hall gets it quickly', () => {
+  const zone = process.env.TZ, real = Intl.DateTimeFormat; let made = 0;
+  try {
+    for (const tz of ['Asia/Tokyo', 'America/Los_Angeles', 'Pacific/Kiritimati', 'America/St_Johns', 'UTC']) { process.env.TZ = tz; assert.match(when(stamp()), /^\d\d:\d\d$/, `${tz}: a message from now shows only its time`); }
+    Intl.DateTimeFormat = function (...x) { made += 1; return new real(...x); };
+    for (let i = 0; i < 300; i++) when('2025-12-26 21:10 JST');
+  } finally { Intl.DateTimeFormat = real; if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
+  assert.equal(made, 0, 'asking Intl each time takes longer than drawing the message');
+});
 test('task choices', async () => {
   const [sheet, soba] = make();
   await soba.setTask((await soba.load()).items.Task[0], { status: 'Waiting' });
@@ -375,6 +387,69 @@ test('who wrote it: only a name from Role counts, and nobody is ever guessed', (
   same(who('Which?\n— Nyx\nPick one: a / b'), [['Nyx', 'Which?\n\nPick one: a / b']]);
   same(who('x\n— C++ (x)'), [['C++ (x)', 'x']], 'odd letters in a name are only letters');
   same([who('x\n— Mochi', []), who('— Mochi'), who(' \n ')], [[[null, 'x\n— Mochi']], [], []]);
+});
+test('a sign at the end of one answer stays with it when another helper adds an answer', () => {
+  const read = (text) => voices(text, ['Pip', 'Momo']);
+  const first = { name: 'Pip', text: 'Sheet: yes. (Note: see you soon)' }, second = { name: 'Momo', text: 'Sheet: yes.' };
+  same(read('Sheet: yes. (Note: see you soon — Pip)\n\nSheet: yes.\n— Momo'), [first, second]);
+  same(read(first.text + '\n— Pip\n\nSheet: yes.\n— Momo'), [first, second]);
+  const note = 'Sheet: yes. (Note:\n' + 'A long line. '.repeat(30) + 'See you soon';
+  same(read(note + ' — Pip)\n\nSheet: yes.\n— Momo\n\nPick one: a / b'), [
+    { name: 'Pip', text: note + ')' }, { name: 'Momo', text: 'Sheet: yes.\n\nPick one: a / b' },
+  ]);
+  same(read('Yes — Pip 🍜\r\n\r\nSheet: yes.\r\n— Momo'), [{ name: 'Pip', text: 'Yes' }, second]);
+  same(read('One.\n\nTwo.\nThree. — **pip**\n  \nFour.\nFive. – Momo'), [
+    { name: 'Pip', text: 'One.\n\nTwo.\nThree.' }, { name: 'Momo', text: 'Four.\nFive.' },
+  ]);
+});
+test('a name in the middle of an answer is still part of the words', () => {
+  const mention = 'I asked — Pip';
+  same(voices(mention + '\n\n— Momo', ['Pip', 'Momo']), [{ name: 'Momo', text: mention }]);
+  const unsigned = mention + '\n\nAnd then?';
+  same(voices(unsigned, ['Pip', 'Momo']), [{ name: null, text: unsigned }]);
+  for (const words of ['I asked — Pip said yes.', 'I asked — Pip\nsaid yes.', 'Who was it — Pip?', 'Thanks — Somebody']) {
+    const text = words + '\n\nHere is the rest.';
+    same(voices(text + '\n— Momo', ['Pip', 'Momo']), [{ name: 'Momo', text }], words);
+  }
+});
+test('names on list items stay in the answer above a standalone sign', () => {
+  const read = (text) => voices(text, ['Pip', 'Momo']);
+  const menu = '• Soup — Pip\n\n• Tea — Momo';
+  for (const gap of ['\n', '\n\n']) {
+    const text = menu + gap + 'All good.';
+    same(read(text + '\n— Momo'), [{ name: 'Momo', text }]);
+  }
+  for (const start of ['- ', '* ', '+ ', '– ', '— ', '1. ', '12) ', '  - [x] ', '> * ', '▪ ', '▪\uFE0F ', '1\uFE0F\u20E3 ', '2\u20E3', '🔟 ', '① ', '⑳', '・', '> ・ ']) {
+    const text = 'Menu:\n' + start + 'Soup — **Pip**\n\nAll good.';
+    same(read(text + '\n— Momo\n\nAnother idea.\n— Pip'), [
+      { name: 'Momo', text }, { name: 'Pip', text: 'Another idea.' },
+    ], start);
+  }
+});
+test('names on emoji list items stay put, while other emoji can start a signed answer', () => {
+  const read = (text) => voices(text, ['Pip', 'Momo']);
+  for (const marker of ['✅', '⬜', '👉']) for (const variant of ['', '\uFE0F']) {
+    const text = marker + variant + ' Soup — Pip\n\nOk';
+    same(read(text + '\n— Momo'), [{ name: 'Momo', text }]);
+  }
+  same(read('🍜 Soup — Pip\n\nOk\n— Momo'), [{ name: 'Pip', text: '🍜 Soup' }, { name: 'Momo', text: 'Ok' }]);
+});
+test('a smiley before a signed note keeps its closing parenthesis', () => {
+  for (const [line, text] of [
+    ['Fine :) (see — Pip)', 'Fine :) (see)'],
+    ['Fine (see (details) — Pip)', 'Fine (see (details))'],
+    ['Fine :) (see (details — Pip))', 'Fine :) (see (details))'],
+    ['Fine (done) — Pip)', 'Fine (done)'],
+    ['はい（メモ — Pip）', 'はい（メモ）'],
+    ['はい（メモ（一つ）と、 — Pip）🍜', 'はい（メモ（一つ）と、）'],
+    ['はい（済み） — Pip）', 'はい（済み）'],
+    ['はい（メモ (note — Pip)）', 'はい（メモ (note)）'],
+    ['はい（メモ — Pip)', 'はい（メモ)'],
+  ]) {
+    const first = { name: 'Pip', text };
+    same(voices(line, ['Pip']), [first], line);
+    same(voices(line + '\n\nAll good.\n— Momo', ['Pip', 'Momo']), [first, { name: 'Momo', text: 'All good.' }], line);
+  }
 });
 test('the sign goes away once the name shows, and a draft’s own words are never touched', () => {
   const team = ['Mochi', 'Nyx'], ask = inbox('Look at both.\n👉 Pick one: Blue / Red\n— Mochi');

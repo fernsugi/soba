@@ -1,0 +1,1 @@
+- “Just look around” starts with an everyday question now: which bowls for the noodle party? Before, it asked you to open Claude Code and look at pictures that weren’t there.

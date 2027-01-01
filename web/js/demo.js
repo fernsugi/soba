@@ -1,4 +1,4 @@
-// Made-up data for “Just look around” and for the tests. It never touches a real sheet.
+// A made-up sheet, with long words for the tests. “Just look around” tells its own small story in it, see story.js. It never touches a real sheet.
 import { SobaError, stamp } from './sheet.js';
 
 /** Works like a sheet, but only lives in this page. The tests can also break it on purpose. */
@@ -43,6 +43,10 @@ export class DemoSheet {
     await this.trouble?.('takeOut');
     if (this.get(tab, row, col) === words) this.set(tab, row, col, '');
   }
+  /** Nothing gets saved here, so there is no link. */
+  async photo() { return null; }
+  async bringFile(file) { file.link = ''; }
+  async saveFile() { await this.trouble?.('saveFile'); }
   async clear({ tab, row, col, rows, cols }) {
     await this.trouble?.('clear');
     for (let r = 0; r < rows; r += 1) for (let c = 0; c < cols; c += 1) this.set(tab, row + r, col + c, '');
@@ -54,8 +58,8 @@ const LONG = 'I help with questions, ideas, writing and small jobs. I check in e
 const two = (n) => String(n).padStart(2, '0');
 
 export const sample = () => ({
-  In: [[], ['', '🍜  In'], ['', '💡  What?', 'Which cover should the demo use?'], ['', '🌱  Why?', 'The upload needs one picture.'],
-    ['', '🛠️  How?', 'Open Claude Code and look at both pictures.\n👉 Pick one: Blue bowl / Red bowl'], ['', '💛  Your reply']],
+  In: [[], ['', '🍜  In'], ['', '💡  What?', 'Which bowls for the noodle party?'], ['', '🌱  Why?', 'Some friends come over on Friday.'],
+    ['', '🛠️  How?', 'Just tap the one you like.\n👉 Pick one: Blue bowl / Red bowl'], ['', '💛  Your reply']],
   Out: [[], ['', '🍜  Out'], ['', '📝  Your request', 'Give me two easy lunch ideas.', 'Find a quiet café near the station.'],
     ['', '🤖  Agent’s answer', '1. Cold soba with egg 🍜\n2. Rice, tuna and corn\n\nWhich one sounds good? I can write you a shopping list.\nPick one: Cold soba / Rice and tuna\n— Pipi'], ['', '💛  Your reply']],
   Draft: [[], ['', '🍜  Draft'], ['', '📍  Where?', 'Email'], ['', '👋  Who?', 'Demo Friend'],

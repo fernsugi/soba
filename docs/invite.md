@@ -2,7 +2,7 @@
 
 First: which app do you have? Read only that part. 👶
 
-[Claude Code](#-claude-code) · [ChatGPT](#-chatgpt) · [Muse](#-muse) · [Antigravity](#-antigravity) · [Another app](#-another-app)
+[Claude Code](#-claude-code) · [ChatGPT](#-chatgpt) · [Muse](#-muse) · [Antigravity (Gemini)](#-antigravity-gemini) · [Another app](#-another-app)
 
 The “hello text” is [at the bottom of this page](#the-hello-text). Put your sheet’s link where it says so. In the Soba app, “Invite an AI” does that for you.
 
@@ -19,7 +19,7 @@ The “hello text” is [at the bottom of this page](#the-hello-text). Put your 
 
 Keep the chat open and your computer on. Each check uses some of your plan. Slower? Change 30m to 60m.
 
-☁️ Claude Code in the cloud? Use a scheduled task there, once an hour, only with Google Sheets.
+☁️ Claude Code in the cloud? Use a scheduled task there, once an hour, only with Google Sheets. [How that works](cloud-or-computer.md)
 
 💛 Good to know: step 2 counts for every sheet Claude can open, not only for Soba. We tell your AI to ask you before it sends, shares, deletes or pays. That’s a house rule, not a lock. [More about this](faq.md#4-how-do-i-connect-my-ai)
 
@@ -39,7 +39,7 @@ Your computer can sleep. Not every account has the same timer.
 
 Your computer can sleep.
 
-## 🚀 Antigravity
+## 🚀 Antigravity (Gemini)
 
 You don’t need Turbo: it can run everything and open every file, without asking.
 

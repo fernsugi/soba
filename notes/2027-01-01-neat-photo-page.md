@@ -1,0 +1,1 @@
+- You open a photo? It comes first now, with its name and three small buttons below it: Open, Download and Share. All of it fits on one screen.

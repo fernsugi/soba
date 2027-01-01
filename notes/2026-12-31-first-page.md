@@ -1,0 +1,3 @@
+- The first page has far fewer words. One small example shows what your AI helpers do.
+- New here? “Just look around” is the first button now. Were you here before? Then it's still “Open my Soba”.
+- It also says what it costs: Soba is free, and your AI app may cost money.

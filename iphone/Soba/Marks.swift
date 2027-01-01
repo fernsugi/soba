@@ -9,6 +9,19 @@ struct Mark: Equatable {
     var url: URL?
 }
 
+/// What stands together on the page. A list line and a quote get a row of their own, so a long line goes on under its words and not under the dot.
+struct Row: Equatable {
+    /// “• ”, “1. ” or “✅ ”, with the space in front for a list inside a list. Plain lines and quotes have none.
+    var sign = Mark()
+    /// The longest sign of the same list, so all words start at the same place.
+    var wide = ""
+    /// The row before belongs to the list, too. So there is a little air in between.
+    var next = false
+    var quote = false
+    var marks: [Mark] = []
+    var plain: Bool { sign.words.isEmpty && !quote }
+}
+
 /// A small Markdown reader. Helpers like to write **bold**, lists and [links](https://…), and Soba shows them the way they're meant.
 /// The browser version has the same one, web/js/marks.js. Both follow the same examples: web/tests/markdown.json. Changed something here? Change it there, too.
 /// Everything in here counts letters like the browser does (UTF-16), so both cut a text in the same places.
@@ -219,6 +232,53 @@ struct Marks {
             read(rest, look, last)
         }
         if cut { for sign in ["***", "**", "___", "__", "~~"] { shut(sign) } }
+    }
+    private static let listed = find(#"^\x{2003}*(?:[•⬜✅]|[0-9]{1,3}[.)])\s+"#)
+    /// The same pieces again, row by row. All plain lines that follow each other stay together, with their empty lines.
+    static func rows(_ marks: [Mark]) -> [Row] {
+        var lines: [(before: Mark, marks: [Mark])] = [(Mark(), [])]
+        for m in marks {
+            for (n, part) in m.words.components(separatedBy: "\n").enumerated() {
+                var bit = m
+                if n > 0 { bit.words = "\n"; lines.append((bit, [])) }
+                if !part.isEmpty { bit.words = part; lines[lines.count - 1].marks.append(bit) }
+            }
+        }
+        var rows: [Row] = []
+        for var (before, line) in lines {
+            if let one = line.first, one.soft, one.words.hasPrefix("▎ ") {
+                line[0].words.removeFirst(2)
+                if line[0].words.isEmpty { line.removeFirst() }
+                before.soft = true
+                if rows.last?.quote == true { rows[rows.count - 1].marks += [before] + line } else { rows.append(Row(quote: true, marks: line)) }
+                continue
+            }
+            if let one = line.first, !one.big, !one.code, one.url == nil, let m = listed.firstMatch(in: one.words, range: NSRange(location: 0, length: one.words.utf16.count)) {
+                let words = one.words as NSString
+                line[0].words = words.substring(from: m.range.length)
+                if line[0].words.isEmpty { line.removeFirst() }
+                if !line.isEmpty {
+                    var sign = one
+                    sign.words = words.substring(to: m.range.length)
+                    rows.append(Row(sign: sign, next: rows.last?.sign.words.isEmpty == false, marks: line))
+                    continue
+                }
+                line = [one] // Only a sign and no words: that's no list.
+            }
+            if rows.last?.plain == true { rows[rows.count - 1].marks += [before] + line } else { rows.append(Row(marks: line)) }
+        }
+        // Each list, and each list inside it, has its own longest sign.
+        func deep(_ row: Row) -> Int { row.sign.words.prefix { $0 == "\u{2003}" }.count }
+        var from = 0
+        while from < rows.count {
+            var to = from + 1
+            if !rows[from].sign.words.isEmpty { while to < rows.count, rows[to].next { to += 1 } }
+            for i in from..<to where !rows[i].sign.words.isEmpty {
+                rows[i].wide = rows[from..<to].filter { deep($0) == deep(rows[i]) }.map(\.sign.words).max { $0.count < $1.count } ?? ""
+            }
+            from = to
+        }
+        return rows
     }
     /// Pieces that look the same become one.
     private func tidy() -> [Mark] {

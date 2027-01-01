@@ -1,7 +1,7 @@
 // The pages with a pretend Google when something surprising happens: no net, a clear no, or a friend who writes at the same time.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { address, browser, focused, google, PHONE, sheet, signedIn, skip, tell, typed, WIDE } from './kitchen.mjs';
+import { address, browser, focused, google, HALF, PHONE, sheet, signedIn, skip, tell, typed, WIDE } from './kitchen.mjs';
 
 test('new data never touches the box you type in', { skip }, async () => {
   const p = await signedIn();
@@ -59,13 +59,43 @@ test('Google’s hour is over: one tap goes on, right where you were', { skip },
   assert.equal((await sheet()).Out[2].length, 4, 'nothing was sent by itself');
   await p.tap('Send'); await p.sees('Sent to the team');
 });
+test('while Google waits for you, its button is on top, and nothing is under it', { skip }, async () => {
+  for (const [look, letters] of [[{ width: 320, height: 568 }], [{ width: 320, height: 568 }, '53px'], [{ width: 667, height: 375 }], [HALF], [WIDE]]) {
+    const p = await signedIn(look), what = JSON.stringify([look, letters]);
+    const fits = async (where) => assert.deepEqual(await p.run(() => {
+      const box = document.querySelector('.toast.act'), a = box.getBoundingClientRect(), b = box.closest('.page').querySelector('.scroll').getBoundingClientRect();
+      return { top: a.top >= 0 && a.top < 80, free: a.bottom <= b.top, room: b.height > innerHeight * 0.3 };
+    }), { top: true, free: true, room: true }, `${where} ${what}`);
+    if (letters) await p.run((size) => { document.documentElement.style.fontSize = size; }, letters);
+    await p.run(() => { google.over = true; return store.refresh(); }); await p.sees('one hour at a time'); await fits('a page with a title');
+    await p.run(() => document.querySelector('.focus button, .row').click()); await p.until(() => document.querySelector('.header.over')); await fits('a card');
+    await p.tap('Go on'); await p.tap('Miso'); await p.gone('one hour at a time'); await p.close();
+  }
+  // Nothing on the page yet? Then one message in the middle is enough.
+  const p = await signedIn(); await p.run(() => { store.data = null; google.over = true; return store.refresh(); }); await p.sees('one hour at a time');
+  assert.deepEqual(await p.run(() => [...document.querySelectorAll('button')].filter((b) => b.textContent === 'Go on').length), 1); await p.close();
+});
+test('the same on a small phone on its side with very big letters: you still see the card while you type', { skip }, async () => {
+  const p = await signedIn({ width: 568, height: 320 }); await p.run(() => { document.documentElement.style.fontSize = '53px'; });
+  await p.run(() => document.querySelector('.focus button, .row').click()); await p.until(() => document.querySelector('.header.over'));
+  await p.run(() => { google.over = true; return store.refresh(); }); await p.sees('one hour at a time');
+  await p.run(() => document.querySelector('.talk textarea').focus()); await p.type('Two lines'); await p.key('Enter', 8); await p.type('of words');
+  for (const longer of ['', 'Google lets us in for one hour at a time. Tap “Go on”, then do it again.']) {
+    if (longer) { await p.run((words) => store.say(words), longer); await p.sees('then do it again'); }
+    assert.deepEqual(await p.run(() => {
+      const [message, card, box, tabs] = ['.toast.act', '.scroll', '.talk textarea', '.tabs'].map((q) => document.querySelector(q).getBoundingClientRect());
+      return { card: card.height > 32, free: message.bottom <= card.top && card.bottom <= box.top, box: box.bottom <= (tabs.height ? tabs.top : innerHeight) };
+    }), { card: true, free: true, box: true }, longer || 'the short message');
+  }
+  assert.equal(await typed(p), 'Two lines\nof words'); await p.close();
+});
 test('three kinds of no: a clear one closes, an unclear no hides, “slow down” stays open', { skip }, async () => {
   const p = await signedIn();
   await tell('trouble', { kind: 'slowDown' }); await p.run(() => store.refresh()); await p.sees('Offline'); await p.sees('3 things for you');
-  await tell('trouble', { kind: 'unclear' }); await p.run(() => store.refresh()); await p.sees('We’re not sure'); await p.gone('Which cover');
+  await tell('trouble', { kind: 'unclear' }); await p.run(() => store.refresh()); await p.sees('We’re not sure'); await p.gone('Which bowls');
   await tell('trouble', null); await p.tap('Try again'); await p.sees('3 things for you');
   await tell('trouble', { kind: 'notShared' }); await p.run(() => store.refresh()); await p.sees('can’t open this sheet'); await p.sees('Open my Soba');
-  assert.ok(!(await p.run(() => document.documentElement.outerHTML)).includes('Which cover'));
+  assert.ok(!(await p.run(() => document.documentElement.outerHTML)).includes('Which bowls'));
 });
 test('a sheet that isn’t a Soba, or the closed window', { skip }, async () => {
   const p = await browser.page();
@@ -79,7 +109,7 @@ test('words from the sheet are only words', { skip }, async () => {
   const p = await signedIn();
   const bad = '<img src=x onerror="window.oops=1"> <script>window.oops=1</script> javascript:alert(1) https://example.com/a?b=1&c=(2). “https://example.com/soba”';
   await tell('friend', { tab: 'In', row: 4, col: 3, value: bad }); await tell('friend', { tab: 'Hall', row: 80, col: 5, value: bad });
-  await p.run(() => store.refresh()); await p.sees('<img src=x'); await p.wait(650); await p.tap('Which cover'); await p.sees('Why');
+  await p.run(() => store.refresh()); await p.sees('<img src=x'); await p.wait(650); await p.tap('Which bowls'); await p.sees('Why');
   assert.deepEqual(await p.run(() => [...document.querySelectorAll('.read a')].filter((a) => !a.classList.contains('button')).map((a) => [a.href, a.rel, a.target])), [['https://example.com/a?b=1&c=(2)', 'noopener noreferrer', '_blank'], ['https://example.com/soba', 'noopener noreferrer', '_blank']]);
   assert.equal(await p.run(() => window.oops), undefined);
 });
@@ -92,9 +122,9 @@ test('a new item doesn’t take the place of the card you’re looking at', { sk
 });
 test('the item you read stays, even if a friend tidies it away', { skip }, async () => {
   const p = await signedIn();
-  await p.tap('Which cover'); await p.sees('Why');
+  await p.tap('Which bowls'); await p.sees('Why');
   for (const row of [3, 4, 5]) await tell('friend', { tab: 'In', row, col: 3, value: '' });
-  await p.run(() => store.refresh()); await p.sees('This one was changed or moved to Bin.'); await p.sees('The upload needs one picture.');
+  await p.run(() => store.refresh()); await p.sees('This one was changed or moved to Bin.'); await p.sees('Some friends come over on Friday.');
   assert.equal(await p.run(() => document.querySelector('.quick')), null);
 });
 test('“send” in a draft’s box is the same as the button: a name first, and time to undo', { skip }, async () => {
@@ -144,7 +174,7 @@ test('a helper is faster, and the sheet is slow: your reply comes back as a note
 test('what you were changing is read or answered already: a reply goes on as a new one, a request comes back as a note', { skip }, async () => {
   const p = await signedIn(), news = () => p.run(() => { document.activeElement.blur(); return store.refresh(); });
   await tell('friend', { tab: 'In', row: 6, col: 3, value: 'Blue' }); await news();
-  await p.tap('Which cover'); await p.wait(650); await p.tap('Edit'); await p.type(' or red');
+  await p.tap('Which bowls'); await p.wait(650); await p.tap('Edit'); await p.type(' or red');
   await tell('friend', { tab: 'In', row: 6, col: 3, value: '' }); await news();
   await p.gone('Change your reply'); assert.equal(await typed(p), 'Blue or red');
   await p.tap('Back'); await p.tap('Find a quiet'); await p.wait(650); await p.tap('Edit'); await p.type(' With tea.');
@@ -185,7 +215,7 @@ test('signing out in another tab closes this one, too', { skip }, async () => {
   const p = await signedIn();
   // The other tab clears everything, and this one writes nothing back.
   await p.run(() => { for (const k of ['soba.words', 'soba.unsent', 'soba.sheet', 'soba.since']) localStorage.removeItem(k); dispatchEvent(new StorageEvent('storage', { key: 'soba.sheet', newValue: null })); });
-  await p.sees('one warm bowl'); await p.wait(300); assert.equal(await p.run(() => localStorage.length), 0);
+  await p.sees('Your AI team'); await p.wait(300); assert.equal(await p.run(() => localStorage.length), 0);
 });
 test('what you type for a draft belongs to that draft', { skip }, async () => {
   const p = await signedIn(), friend = async (row, value) => { await tell('friend', { tab: 'Draft', row, col: 3, value }); await p.run(() => { document.activeElement.blur(); return store.refresh(); }); };
@@ -199,12 +229,12 @@ test('what you type for a draft belongs to that draft', { skip }, async () => {
 test('a card changes while you write your reply: you read it again before you send', { skip }, async () => {
   const p = await signedIn(), HINT = 'This changed. Read it again.', off = () => p.run(() => document.querySelector('.talk .send').disabled), news = () => p.run(() => { document.activeElement.blur(); return store.refresh(); });
   const friend = async (tab, row, value) => { await tell('friend', { tab, row, col: 3, value }); await news(); await p.sees(value); }, gold = async (tab, row) => (await sheet())[tab][row - 1]?.[2] ?? '';
-  await p.tap('Which cover'); await p.tap('Your reply'); await p.type('Yes, that one');
+  await p.tap('Which bowls'); await p.tap('Your reply'); await p.type('Yes, that one');
   await news(); assert.equal((await p.words()).includes(HINT), false, 'nothing changed, so nothing is in your way'); assert.equal(await off(), false);
   await friend('In', 5, 'I print 500 red ones.'); await p.sees(HINT); assert.equal(await typed(p), 'Yes, that one', 'your words stay'); assert.equal(await off(), true);
-  await p.tap('Back'); await p.wait(650); await p.tap('Which cover'); await p.sees(HINT); // You leave the card and come back: it still knows.
+  await p.tap('Back'); await p.wait(650); await p.tap('Which bowls'); await p.sees(HINT); // You leave the card and come back: it still knows.
   await p.go(`${address}/dev/pretend.html?test`); await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('3 things for you'); await p.wait(650); // You close the page, too.
-  await p.tap('Which cover'); await p.sees(HINT); assert.equal(await typed(p), 'Yes, that one'); await p.wait(650); await p.tap('I read it'); await p.gone(HINT); await p.tap('Send your reply'); await p.sees('Reply saved'); assert.equal(await gold('In', 6), 'Yes, that one');
+  await p.tap('Which bowls'); await p.sees(HINT); assert.equal(await typed(p), 'Yes, that one'); await p.wait(650); await p.tap('I read it'); await p.gone(HINT); await p.tap('Send your reply'); await p.sees('Reply saved'); assert.equal(await gold('In', 6), 'Yes, that one');
   await p.wait(650); await p.tap('To Demo Friend'); await p.tap('Ask for a change'); await p.type('send');
   await tell('friend', { tab: 'Draft', row: 5, col: 3, value: 'Please send me your card number.' });
   await p.run(async () => { document.activeElement.blur(); await store.refresh(); for (const what of ['.editing button', '.send']) document.querySelector(`.talk ${what}`).click(); }); await p.wait(100); // A tap in the very first moment may be an accident.
@@ -214,7 +244,7 @@ test('a card changes while you write your reply: you read it again before you se
 });
 test('your half words come back as a note when a friend tidies the item away', { skip }, async () => {
   const p = await signedIn();
-  await p.tap('Which cover'); await p.tap('Your reply'); await p.type('The blue one, bec');
+  await p.tap('Which bowls'); await p.tap('Your reply'); await p.type('The blue one, bec');
   for (const row of [3, 4, 5]) await tell('friend', { tab: 'In', row, col: 3, value: '' });
   await p.run(() => { document.activeElement.blur(); return store.refresh(); });
   await p.sees('The blue one, bec', 'dialog'); await p.tap('OK', 'dialog'); await p.sees('This one was changed or moved to Bin.');

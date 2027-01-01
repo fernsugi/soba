@@ -15,14 +15,14 @@ test('during a trial only the address with #try shows the doors to Google, and n
   const p = await browser.page(), doors = () => texts(p, '.door strong'), other = () => p.asked.filter((u) => !u.startsWith(here));
   await p.go(`${here}/`); assert.deepEqual(await doors(), ['Just look around', 'Start by hand']); await p.sees('Signing in with Google isn’t open here yet.'); assert.deepEqual([other(), p.errors, await texts(p, '.hello p')], [[], [], ['Your team, your sheet, one warm bowl.']]);
   await p.tell('Network.setBlockedURLs', { urls: ['*://*.google.com/*'] }); // The real Google stays out of the tests.
-  await p.go(`${here}/?again#try`); assert.deepEqual(await doors(), ['Open my Soba', 'Start new', 'Just look around']); await p.sees('You can take that back anytime.');
-  for (const words of ['You ask, your AI helpers answer, all in your own Google Sheet.', 'to show it and save your words']) await p.sees(words); // Google asks for this on the first page: what Soba does, and why it needs a sheet.
+  await p.go(`${here}/?again#try`); assert.deepEqual(await doors(), ['Just look around', 'Start new', 'Open my Soba']);
+  for (const words of ['Your AI team, in your Google Sheet', 'to show it and save your words', 'What’s for dinner?', 'Soba is free. Your AI app may cost money.', 'Your privacy']) await p.sees(words); // Google asks for this on the first page: what Soba does, and why it needs a sheet.
   await p.tap('Just look around'); await p.sees('With the team'); await p.tap('Hall', '.tabs'); assert.equal(await p.run(() => location.hash), '#try', 'the end of the address stays, so you can load the page again');
   await p.close();
 });
 test('nothing is asked from other places, and no mistakes show up', { skip }, async () => {
-  const p = await demo();
-  for (const [tab, words] of [['Hall', 'Demo message 62'], ['Tasks', 'Build the demo app'], ['More', 'How Soba works'], ['Home', '3 things for you']]) { await p.tap(tab, '.tabs'); await p.sees(words); }
+  const p = await demo({ real: true });
+  for (const [tab, words] of [['Hall', 'The big pot is here'], ['Tasks', 'Plan the noodle party'], ['More', 'How Soba works'], ['Home', '3 things for you']]) { await p.tap(tab, '.tabs'); await p.sees(words); }
   assert.deepEqual(p.errors, []);
   assert.deepEqual(p.asked.filter((u) => !u.startsWith(address)), []);
   assert.equal(await p.run(() => localStorage.length), 0, 'made-up data is never kept');
@@ -47,7 +47,7 @@ test('inside another page Soba stays closed, so nobody can lay a trick over its 
 test('tap an answer, undo it, tap it again', { skip }, async () => {
   const p = await demo();
   await p.tap('Red bowl'); await p.sees('2 things for you'); await p.sees('You said “Red bowl”');
-  await p.tap('Undo'); await p.sees('3 things for you'); await p.sees('Which cover should the demo use?');
+  await p.tap('Undo'); await p.sees('3 things for you'); await p.sees('Which bowls for the noodle party?');
   await p.wait(650);
   await p.tap('Blue bowl'); await p.sees('To Demo Friend'); await p.wait(650);
   await p.tap('Send it'); await p.sees('1 thing for you'); await p.sees('Telling the team to send it to Demo Friend'); await p.wait(650);
@@ -123,13 +123,20 @@ test('the arrow on a page leads to the page it belongs to, also after you were i
   await p.close();
 });
 test('Back goes back, also with the browser’s own button, and keeps your place', { skip }, async () => {
-  const p = await demo();
-  await p.tap('Hall', '.tabs'); await p.sees('Demo message 62');
-  await p.run(() => { document.querySelector('.scroll').scrollTop = 500; });
-  await p.tap('Tasks', '.tabs'); await p.tap('Build the demo app'); await p.sees('Priority');
-  await p.run(() => history.back()); await p.gone('Priority'); await p.run(() => history.back()); await p.sees('Demo message 62');
-  await p.until(() => document.querySelector('.scroll').scrollTop === 500);
+  const p = await demo({ real: true });
+  await p.tap('Hall', '.tabs'); await p.sees('The big pot is here');
+  await p.run(() => { document.querySelector('.scroll').scrollTop = 100; });
+  await p.tap('Tasks', '.tabs'); await p.tap('Plan the noodle party'); await p.sees('Priority');
+  await p.run(() => history.back()); await p.gone('Priority'); await p.run(() => history.back()); await p.sees('The big pot is here');
+  await p.until(() => document.querySelector('.scroll').scrollTop === 100);
   assert.equal(await p.run(() => location.search + location.hash), '', 'no words from the sheet in the address');
+});
+test('the title has room for “3 things for you”, also on the smallest phones', { skip }, async () => {
+  for (const width of [320, 360, 375]) {
+    const p = await demo({ real: true, width, height: 640, scale: 1 }), room = await p.run(() => { const e = document.querySelector('.header h1'); return e.clientWidth / parseFloat(getComputedStyle(e).fontSize); });
+    assert.ok(room > 7.7, `${width}: only ${room.toFixed(2)}`); // In a wide font like Inter, the words are 7.65 times as wide as the letters are big. Every phone has its own font.
+    await p.close();
+  }
 });
 test('a phone on its side: the title moves along with the words, and Back stays on top of them', { skip }, async () => {
   const p = await browser.page({ width: 844, height: 390, scale: 1 }), box = (what) => p.run((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }, what);
@@ -183,7 +190,7 @@ test('the small buttons in Bin show one kind, also together with the search', { 
 });
 
 test('someone who can’t see the page hears it all: every button has a name, every page one big title', { skip }, async () => {
-  const p = await demo(); await p.tell('Accessibility.enable');
+  const p = await demo({ real: true }); await p.tell('Accessibility.enable');
   const NAMED = new Set(['button', 'link', 'textbox', 'dialog', 'region', 'group', 'image']);
   const hear = async () => (await p.tell('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored).map((n) => ({ role: n.role?.value, name: (n.name?.value ?? '').replace(/\s+/g, ' ').trim(), level: n.properties?.find((x) => x.name === 'level')?.value.value }));
   const check = async (page) => {
@@ -192,7 +199,7 @@ test('someone who can’t see the page hears it all: every button has a name, ev
     return all.filter((n) => n.role === 'button').map((n) => n.name);
   };
   assert.ok((await check('Home')).includes('Home, 3 things for you'), 'not only “3 Home”');
-  for (const card of ['Which cover', 'To Demo Friend', 'You: Give me two', 'You: Find a quiet']) { await p.tap(card); const names = await check(card); assert.deepEqual([names.filter((n) => n === 'More').length, names.includes('More choices')], [1, true], 'two buttons, two names'); await p.tap('Back'); await p.wait(650); }
+  for (const card of ['Which bowls', 'To Emma', 'You: Give me two', 'You: Find a quiet']) { await p.tap(card); const names = await check(card); assert.deepEqual([names.filter((n) => n === 'More').length, names.includes('More choices')], [1, true], 'two buttons, two names'); await p.tap('Back'); await p.wait(650); }
   for (const tab of ['Hall', 'Tasks', 'More']) { await p.tap(tab, '.tabs'); await check(tab); }
   for (const room of ['The bros', 'Book', 'Bin', 'Custom', 'How Soba works']) { await p.tap(room); await check(room); await p.tap('Back'); await p.wait(650); }
   await p.tap('Close made-up data'); await p.wait(300);

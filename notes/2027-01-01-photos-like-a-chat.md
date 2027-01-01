@@ -1,0 +1,5 @@
+- Photos and files, still a try-out at https://fernsugi.github.io/soba/#files: now they work like in other chats. A photo is on its way the moment you pick it, and a ring shows how far it is. So Send is fast.
+- It becomes a file in your Drive only after you tap Send. You take it out before that? Then it never was there. Soba deletes nothing in your Drive. Your file got there, but your words didn’t, and you take it out? Then Soba says that it’s still in your Drive. Google’s answer got lost? Then Soba says that it may be there.
+- You tap Send a bit early? Everything stays in the box, you read “Uploading…” on top, and then it goes out by itself. You take the photo out meanwhile? Then nothing goes out. The page closes before your photo is up? Then a note tells you next time, and a computer asks first.
+- You can send a photo as a reply, too, and when you change your reply or your request.
+- The + is inside the box now, on the left. So the box is wide again, and its hint fits on one line, also with big letters.

@@ -1,0 +1,1 @@
+- Do you share the link to Soba in a chat or a post? It has a new picture and new words: ChatGPT, Claude and Gemini in one group chat. You ask once, they sort it out, you tap yes.

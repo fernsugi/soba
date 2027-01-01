@@ -1,0 +1,192 @@
+// “Files” in More: every file that somebody mentions in the sheet. Every file in here is made up.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { allFiles, fileAt, filesIn, withoutFiles } from '../js/filelist.js';
+import { GoogleSheets } from '../js/google.js';
+import { Binned, Item, Snapshot } from '../js/sheet.js';
+import { demo, sheet, signedIn, skip, tell, WIDE } from './kitchen.mjs';
+
+const D = 'https://drive.google.com/file/d/', DOC = 'https://docs.google.com/document/d/abcdef';
+
+test('a link to a file counts, a folder or a web page doesn’t', () => {
+  for (const [url, id, kind] of [[`${D}a_1-b/view?usp=sharing`, 'a_1-b', 'other'], ['https://drive.google.com/open?id=a1', 'a1', 'other'], [`${DOC}/edit#gid=0`, 'abcdef', 'words'], ['https://docs.google.com/spreadsheets/u/0/d/abcdef/edit', 'abcdef', 'table'], ['https://food.example/menu%20one.pdf?x=1', 'https://food.example/menu%20one.pdf?x=1', 'paper']]) {
+    const f = fileAt(url); assert.deepEqual([f?.id, f?.kind], [id, kind], url);
+  }
+  for (const url of ['https://drive.google.com/drive/folders/abc', 'https://food.example/', 'https://food.example/a.html', 'http://food.example/a.pdf', 'https://docs.google.com/document/d/e/2PACX/pub', 'https://drive.google.com.bad.example/file/d/a1/view', 'https://drive.google.com/open?id=%3Cb%3E', 'no link']) assert.equal(fileAt(url), null, url);
+});
+test('the name comes from the words around the link, and each file is there once', () => {
+  const list = filesIn(`Look:\n📎 park.jpg\n${D}a1/view\nand [**Trip** plan.docx](${D}b2/view), again ${D}a1/view\n${DOC}/edit`);
+  assert.deepEqual(list.map((f) => [f.id, f.name, f.kind]), [['a1', 'park.jpg', 'photo'], ['b2', 'Trip plan.docx', 'words'], ['abcdef', '', 'words']]);
+  assert.deepEqual(filesIn(`[https://bank.example/x.pdf](https://bad.example/y.pdf)`).map((f) => [f.name, f.site]), [['y.pdf', 'bad.example']], 'a false name never hides the real place');
+  assert.deepEqual(filesIn(`1) cat.wav (voice, 3 MB): ${D}c1/view\n“tea.mp3”、${D}c2/view\nSee v1.2 of it: ${D}c3/view\nlist.pdf is not here: ${DOC}/edit`).map((f) => [f.name, f.kind]), [['cat.wav', 'sound'], ['tea.mp3', 'sound'], ['', 'other'], ['list.pdf', 'paper']]);
+  assert.deepEqual(filesIn(`See https://x.example/y.pdf and ${D}a1/view\n猫の写真.jpg：${D}a2/view\nmenu.pdf ${D}a3/view, tea.mp3 ${D}a4/view、${D}a5/view`).map((f) => f.name), ['y.pdf', '', '猫の写真.jpg', 'menu.pdf', 'tea.mp3', ''], 'a name belongs to one link only');
+  assert.deepEqual(filesIn('📎 Mochi, look at 52', { own: true }), []);
+  assert.deepEqual(filesIn('📎 lake.txt', { own: true }).map((f) => [f.name, f.url]), [['lake.txt', '']]);
+  assert.deepEqual(filesIn('📎 lake.txt'), []);
+});
+test('your words stand alone, and the file has its own card', () => {
+  assert.equal(withoutFiles(`Which one?\n📎 park.jpg\n${D}a1/view`), 'Which one?');
+  assert.equal(withoutFiles(`📎 park.jpg\n${D}a1/view`), '📎 park.jpg'); assert.equal(withoutFiles(`📎 park.jpg\n${D}a1/view`, false), '', 'a reply needs no title'); assert.equal(withoutFiles(`Blue\n📎 park.jpg\n${D}a1/view`, false), 'Blue');
+  assert.equal(withoutFiles(`See ${D}a1/view`), `See ${D}a1/view`);
+  for (const [text, rest] of [[`Here you go:\n\n📎 park.jpg\n${D}a1/view\n\nDo you like it?`, 'Here you go:\n\nDo you like it?'], [`One\n📎 park.jpg\n${D}a1/view\n📎 lake.jpg\n${D}b1/view\nTwo`, 'One\nTwo'], ['One\n\n\nTwo', 'One\n\n\nTwo'], [`📎 Call Mom\nSee ${D}a1/view`, `📎 Call Mom\nSee ${D}a1/view`]]) assert.equal(withoutFiles(text, false), rest);
+  const own = '📎 Our sheet\nhttps://docs.google.com/spreadsheets/d/my-soba/edit'; assert.equal(withoutFiles(own, false, 'my-soba'), own, 'your own sheet has no card, so its link stays'); assert.equal(withoutFiles(own, false, 'another'), '');
+});
+test('all files: open things first, then the newest, with who and when', () => {
+  const s = new Snapshot();
+  s.bros = [{ name: 'Mochi' }, { name: 'Pipi' }];
+  s.items.Out = [new Item('Out', 3, [`Nice?\n📎 park.jpg\n${D}a1/view`, `Yes!\n${D}m1/view\n— Mochi\n\n[List.pdf](${D}p1/view)\n— Pipi`, ''])];
+  s.hall = [{ time: '2030-01-02 09:00 JST', from: 'Pipi', to: 'Mochi', text: `Old one ${D}h1/view` }, { time: '2030-01-04 09:00 JST', from: 'Pipi', to: 'Mochi', text: `[Card.png](${D}h2/view), and ${D}a1/view, and the sheet https://docs.google.com/spreadsheets/d/my-soba/edit` }];
+  s.bin = [new Binned(2, '2030-01-03 10:00 JST', `Out | Your request: Tea?\n📎 tea.txt\n${D}t1/view | Agent’s answer: Fine | Your reply: `)];
+  assert.deepEqual(allFiles(s, 'my-soba', 'You').map((f) => [f.id, f.name, f.from, f.time.slice(0, 10)]), [['a1', 'park.jpg', 'You', '2030-01-04'], ['m1', '', 'Mochi', ''], ['p1', 'List.pdf', 'Pipi', ''], ['h2', 'Card.png', 'Pipi', '2030-01-04'], ['t1', 'tea.txt', 'You', '2030-01-03'], ['h1', '', 'Pipi', '2030-01-02']]);
+});
+test('only a photo of a normal size is loaded, and only with your own key', async () => {
+  for (const [about, calls] of [[{ mimeType: 'image/png', size: '9' }, 2], [{ mimeType: 'image/svg+xml', size: '9' }, 1], [{ mimeType: 'text/html', size: '9' }, 1], [{ mimeType: 'image/png', size: '99999999' }, 1], [{ mimeType: 'image/png' }, 1], [{ mimeType: 'image/png', size: '9', trashed: true }, 1], [null, 1]]) {
+    const asked = [], g = new GoogleSheets('one', () => 'made-up', async (url, more) => { asked.push([url, more]); return { ok: !!about, status: about ? 200 : 404, json: async () => about, blob: async () => 'a photo' }; });
+    assert.equal(await g.photo('a/1'), calls === 2 ? 'a photo' : null); assert.equal(asked.length, calls);
+    assert.ok(asked.every(([url, more]) => url.startsWith('https://www.googleapis.com/drive/v3/files/a%2F1?') && more.method === 'GET' && more.headers.Authorization === 'Bearer made-up'));
+  }
+});
+test('a big photo has enough time, also on a very slow net', async (t) => {
+  const times = []; t.mock.method(AbortSignal, 'timeout', (ms) => { times.push(Math.round(ms / 1000)); return new AbortController().signal; });
+  for (const size of ['40000', '2400000', '10000000']) await new GoogleSheets('one', () => 'made-up', async () => ({ ok: true, status: 200, json: async () => ({ mimeType: 'image/jpeg', size }), blob: async () => 'a photo' })).photo('a1');
+  assert.deepEqual(times, [60, 62, 60, 180, 60, 560], 'the first one only asks about the photo');
+});
+
+const count = (p, n) => p.until((k) => document.querySelectorAll('.file').length === k, n);
+const send = (p) => p.run(() => document.querySelector('.talk .send').click());
+test('not Soba’s photo means no photo, but a bad moment means: ask again', async () => {
+  const g = (status) => new GoogleSheets('one', () => 'made-up', async () => ({ ok: false, status }));
+  for (const status of [403, 404]) assert.equal(await g(status).photo('a1'), null);
+  for (const status of [401, 429, 500]) await assert.rejects(g(status).photo('a1'));
+});
+const photo = (p) => p.run(async () => {
+  const c = Object.assign(document.createElement('canvas'), { width: 40, height: 30 }), x = c.getContext('2d'); x.fillStyle = '#0a0'; x.fillRect(0, 0, 40, 30);
+  const blob = await new Promise((ok) => { c.toBlob(ok, 'image/png'); }), t = new DataTransfer(); t.items.add(new File([blob], 'park.png', { type: 'image/png' }));
+  document.querySelector('.talk').dispatchEvent(new DragEvent('drop', { dataTransfer: t, bubbles: true, cancelable: true }));
+});
+
+test('a photo you sent is in Files, and its page shows the photo itself', { skip }, async () => {
+  const p = await signedIn();
+  await photo(p); await count(p, 1); await p.tap('What do you need?'); await p.type('Is this a good place?'); await send(p); await count(p, 0);
+  await p.tap('More', '.tabs'); await p.tap('Files'); await p.sees('park.png'); await p.tap('park.png');
+  await p.until(() => { const c = document.querySelector('.onefile canvas'); return c?.width === 40 && c.getContext('2d').getImageData(20, 15, 1, 1).data[1] > 150; });
+  const links = await p.run(() => [...document.querySelectorAll('.acts a')].map((a) => [a.innerText, a.href, a.rel]));
+  assert.match(links[0][1], /^https:\/\/drive\.google\.com\/file\/d\/file-[\w-]+\/view$/); assert.equal(links[1][0], 'Download'); assert.ok(links.every((l) => l[2] === 'noopener noreferrer'));
+});
+for (const [where, how] of [['a phone', {}], ['a small phone', { width: 375, height: 667 }], ['a computer', WIDE]]) test(`a tall photo on ${where}: its name and every button fit on the screen, too`, { skip }, async () => {
+  const p = await signedIn(how), now = await sheet(), col = 1 + now.Out[2].findIndex((x, i) => i > 1 && x);
+  await p.run(() => { store.photo = () => new Promise((ok) => { const c = Object.assign(document.createElement('canvas'), { width: 900, height: 1600 }); c.getContext('2d').fillRect(0, 0, 900, 1600); c.toBlob(ok); }); });
+  await tell('friend', { tab: 'Out', row: 4, col, value: 'Here it is.\n📎 tower.jpg\nhttps://drive.google.com/file/d/tower/view\n— Pipi' }); await p.run(() => store.refresh());
+  if (how !== WIDE) await p.tap('More', '.tabs');
+  await p.tap('Files'); await p.tap('tower.jpg'); await p.until(() => document.querySelector('.onefile canvas')); await p.wait(400);
+  const { photo, name, acts, end } = await p.run(() => { const at = (x) => { const r = document.querySelector(x)?.getBoundingClientRect(); return r && [r.top, r.bottom]; }; return { photo: at('.onefile canvas'), name: at('.onefile h1'), acts: at('.acts'), end: at('.tabs')?.[0] ?? innerHeight }; });
+  assert.ok(photo[1] - photo[0] >= 200 && photo[1] <= name[0] && name[1] < acts[0], 'the photo, its name, the buttons');
+  assert.ok(acts[1] < end, `the buttons end at ${acts[1]}, and there's room until ${end}`);
+  const looks = await p.run(() => [...document.querySelectorAll('.act')].map((a) => [a.offsetWidth, a.offsetHeight, a.offsetTop].join())); assert.equal(looks.length, 3); assert.equal(new Set(looks).size, 1, 'next to each other, and all alike');
+});
+for (const [where, how] of [['on a phone', {}], ['on a computer', WIDE]]) test(`${where}: a file in an answer has a small card, it opens the file’s page, and Back leads to the answer`, { skip }, async () => {
+  const p = await signedIn(how);
+  const row = (await sheet()).Out, col = 1 + row[2].findIndex((x, i) => i > 1 && x), at = (r, value) => tell('friend', { tab: 'Out', row: r, col, value });
+  await at(3, `Which list?\n📎 park.png\n${D}a1/view`); await at(4, `Here you go.\n[Shopping list.pdf](${D}s1/view)\n— Pipi`); await at(5, '');
+  await p.run(() => store.refresh()); await p.tap('Which list?'); await p.sees('Here you go.');
+  assert.deepEqual(await p.run(() => [...document.querySelectorAll('.filecard')].map((e) => e.innerText.trim())), ['park.png', 'Shopping list.pdf']);
+  assert.equal(await p.run(() => document.querySelector('.you').innerText.includes('drive.google')), false, 'the card says it already');
+  await p.wait(650); // A fresh page waits a moment, so a double tap never opens something.
+  await p.run(() => [...document.querySelectorAll('.filecard')].at(-1).click()); await p.sees('Download'); assert.ok(await p.run(() => document.querySelector('.onefile svg')), 'not a photo, so a small sign');
+  await p.tap('Back'); await p.sees('Here you go.'); assert.equal(await p.run(() => document.querySelector('.onefile')), null);
+});
+/** What the small cards show: the real colour of a photo, or only a sign. */
+const faces = (p) => p.run(() => [...document.querySelectorAll('.filecard')].map((e) => { const c = e.querySelector('canvas'); return c ? [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data].slice(0, 3).join(' ') : 'sign'; }));
+test('you look at your card again: the photo itself is on its small card, and nobody has to tap it first', { skip }, async () => {
+  const p = await signedIn(); await p.run(() => { window.drive = []; const real = window.fetch; window.fetch = (url, more) => { if (String(url).includes('/drive/v3/files/')) window.drive.push(String(url)); return real(url, more); }; });
+  await p.tap('Which bowls'); await p.wait(650); await p.tap('Your reply'); await photo(p); await count(p, 1); await send(p); await p.sees('Reply saved'); await p.wait(650); await p.tap('Which bowls');
+  await p.until(() => document.querySelector('.you .filecard canvas')); const [first] = await faces(p); assert.notEqual(first, 'sign');
+  await p.run(() => location.reload()); await p.wait(400); await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('You replied'); await p.wait(650);
+  await p.tap('Which bowls'); await p.until(() => document.querySelector('.you .filecard canvas')); assert.deepEqual(await faces(p), [first], 'now it comes from Drive'); assert.ok(!(await p.words()).includes('drive.google')); assert.deepEqual(p.errors, []);
+});
+test('five photos on one card open one after the other, and a file that isn’t Soba’s keeps its sign and is asked for only once', { skip }, async () => {
+  const p = await signedIn(), row = (await sheet()).Out, col = 1 + row[2].findIndex((x, i) => i > 1 && x), at = (r, value) => tell('friend', { tab: 'Out', row: r, col, value });
+  await p.run(() => {
+    const real = window.createImageBitmap, net = window.fetch; window.big = { open: 0, most: 0 }; window.asks = [];
+    window.createImageBitmap = async (...x) => { const pic = await real(...x), close = pic.close.bind(pic); window.big.open += 1; window.big.most = Math.max(window.big.most, window.big.open); pic.close = () => { window.big.open -= 1; close(); }; await new Promise((ok) => { setTimeout(ok, 30); }); return pic; };
+    store.photo = async (id) => { window.asks.push(id); if (id === 'notmine') return null; const c = Object.assign(document.createElement('canvas'), { width: 60, height: 60 }); c.getContext('2d').fillRect(0, 0, 60, 60); return new Promise((ok) => { c.toBlob(ok); }); };
+  });
+  await at(3, 'Which one?'); await at(4, `${[1, 2, 3, 4, 5].map((n) => `📎 ${n}.jpg\n${D}p${n}/view`).join('\n')}\n📎 other.jpg\n${D}notmine/view\n📎 list.pdf\n${D}paper/view\n— Pipi`); await at(5, '');
+  await p.run(() => store.refresh()); await p.tap('Which one?'); await p.until(() => document.querySelectorAll('.filecard canvas').length === 5);
+  assert.deepEqual(await faces(p), ['0 0 0', '0 0 0', '0 0 0', '0 0 0', '0 0 0', 'sign', 'sign']); assert.deepEqual(await p.run(() => window.big), { open: 0, most: 1 });
+  await p.run(() => store.refresh()); await p.wait(200); assert.deepEqual(await p.run(() => window.asks.sort()), ['notmine', 'p1', 'p2', 'p3', 'p4', 'p5'], 'a PDF never comes'); assert.deepEqual(p.errors, []);
+});
+test('photos on one card come one after the other, so a slow net is never asked for all of them at once, and one that doesn’t open never stops the next one', { skip }, async () => {
+  const p = await signedIn(), row = (await sheet()).Out, col = 1 + row[2].findIndex((x, i) => i > 1 && x), at = (r, value) => tell('friend', { tab: 'Out', row: r, col, value });
+  await p.run(() => {
+    const real = window.createImageBitmap; let n = 0; window.net = { now: 0, most: 0, asks: [] };
+    window.createImageBitmap = async (...x) => { const pic = await real(...x); n += 1; if (n === 2) pic.close(); return pic; }; // Like a phone without any memory left: this one can't be drawn.
+    store.photo = async (id) => { window.net.asks.push(id); window.net.now += 1; window.net.most = Math.max(window.net.most, window.net.now); await new Promise((ok) => { setTimeout(ok, 30); }); window.net.now -= 1; const c = Object.assign(document.createElement('canvas'), { width: 60, height: 60 }); c.getContext('2d').fillRect(0, 0, 60, 60); return new Promise((ok) => { c.toBlob(ok); }); };
+  });
+  await at(3, 'Which one?'); await at(4, `${[1, 2, 3, 4].map((n) => `📎 ${n}.jpg\n${D}p${n}/view`).join('\n')}\n— Pipi`); await at(5, '');
+  await p.run(() => store.refresh()); await p.tap('Which one?'); await p.until(() => document.querySelectorAll('.filecard canvas').length === 3);
+  assert.deepEqual(await faces(p), ['0 0 0', 'sign', '0 0 0', '0 0 0']); assert.deepEqual(await p.run(() => window.net), { now: 0, most: 1, asks: ['p1', 'p2', 'p3', 'p4'] }); assert.deepEqual(p.errors, []);
+});
+test('you go to another card: its photo comes next, and the ones of the closed card wait until you are back', { skip }, async () => {
+  const p = await signedIn(), row = (await sheet()).Out, col = 1 + row[2].findIndex((x, i) => i > 1 && x), at = (c, r, value) => tell('friend', { tab: 'Out', row: r, col: c, value });
+  await p.run(() => {
+    window.asks = []; store.photo = async (id) => { window.asks.push(id); await new Promise((ok) => { window.next = ok; }); const c = Object.assign(document.createElement('canvas'), { width: 60, height: 60 }); c.getContext('2d').fillRect(0, 0, 60, 60); return new Promise((ok) => { c.toBlob(ok); }); };
+  });
+  const go = async (n) => { await p.until((k) => window.asks.length === k, n); await p.run(() => window.next()); }, asks = () => p.run(() => window.asks.join(' '));
+  await at(col, 3, `Which one?\n${[1, 2, 3].map((n) => `📎 ${n}.jpg\n${D}p${n}/view`).join('\n')}`); await at(col, 4, ''); await at(col, 5, ''); await at(col + 3, 3, `And here?\n📎 lake.jpg\n${D}lake/view`);
+  await p.run(() => store.refresh()); await p.tap('Which one?'); await p.until(() => window.asks.length === 1); await p.tap('Back'); await p.wait(650); await p.tap('And here?'); await p.sees('lake.jpg');
+  await go(1); await go(2); await p.until(() => document.querySelector('.filecard canvas')); assert.equal(await asks(), 'p1 lake', 'nobody waits for photos that you don’t see');
+  await p.tap('Back'); await p.wait(650); await p.tap('Which one?'); await go(3); await go(4); await p.until(() => document.querySelectorAll('.filecard canvas').length === 3); assert.equal(await asks(), 'p1 lake p2 p3', 'each one comes only once'); assert.deepEqual(p.errors, []);
+});
+test('an answer, and an old card in Bin: your photo is on its small card, the long link is gone, and all words around it stay', { skip }, async () => {
+  const p = await signedIn(), now = await sheet(), col = 1 + now.Out[2].findIndex((x, i) => i > 1 && x), file = (n) => `📎 ${n}.jpg\n${D}${n}/view`, at = (r, value) => tell('friend', { tab: 'Out', row: r, col, value });
+  await p.run(() => { store.photo = async () => { const c = Object.assign(document.createElement('canvas'), { width: 60, height: 60 }); c.getContext('2d').fillRect(0, 0, 60, 60); return new Promise((ok) => { c.toBlob(ok); }); }; });
+  await at(3, 'Draw a bowl'); await at(4, `Here it is:\n\n${file('bowl')}\n\nDo you like it?\n— Pipi`); await at(5, '');
+  await tell('friend', { tab: 'Bin', row: now.Bin.length + 1, col: 1, value: '2099-01-01 10:00 JST' }); await tell('friend', { tab: 'Bin', row: now.Bin.length + 1, col: 2, value: `Out | Your request: Where is it?\n${file('park')} | Agent’s answer: At the lake.\n${file('lake')}\n— Pipi | Your reply: ${file('tree')}` });
+  await p.run(() => store.refresh()); await p.tap('Draw a bowl'); await p.until(() => document.querySelectorAll('.filecard canvas').length === 1);
+  let words = await p.run(() => document.querySelector('.read').innerText); assert.ok(!/drive\.google|https/.test(words), words); assert.ok(words.includes('Here it is:\n\nDo you like it?'), words); assert.ok(words.includes('Pipi') && words.split('bowl.jpg').length === 2, 'the card says the name, and nothing else does');
+  await p.tap('Back'); await p.wait(650); await p.tap('More', '.tabs'); await p.tap('Bin'); await p.wait(650); await p.tap('Where is it?'); await p.until(() => document.querySelectorAll('.filecard canvas').length === 3);
+  words = await p.run(() => document.querySelector('.read').innerText); assert.ok(!/drive\.google|https/.test(words), words); assert.ok(words.includes('Where is it?') && words.includes('At the lake.'), words); assert.deepEqual(p.errors, []);
+});
+test('no net while you look at your card? The sign stays, and the photo comes by itself later', { skip }, async () => {
+  const p = await signedIn();
+  await photo(p); await count(p, 1); await p.tap('What do you need?'); await p.type('Nice?'); await send(p); await p.sees('Sent to the team'); await p.until(() => !store.saving);
+  await p.run(() => location.reload()); await p.wait(400); await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('Nice?'); await p.wait(650);
+  await p.run(() => { window.real = window.fetch; window.fetch = (url, more) => (String(url).includes('/drive/') ? Promise.reject(new TypeError('no net')) : real(url, more)); });
+  await p.tap('Nice?'); await p.sees('park.png'); await p.wait(300); assert.deepEqual(await faces(p), ['sign']);
+  await p.run(() => { window.fetch = real; }); await p.run(() => store.refresh()); await p.until(() => document.querySelector('.filecard canvas')); assert.deepEqual(p.errors, []);
+});
+test('no net for a moment? The photo comes the next time you open it', { skip }, async () => {
+  const p = await signedIn();
+  await photo(p); await count(p, 1); await p.tap('What do you need?'); await p.type('Nice?'); await send(p); await count(p, 0); await p.sees('Sent to the team');
+  await p.run(() => { window.real = window.fetch; window.fetch = (url, more) => (String(url).includes('/drive/') ? Promise.reject(new TypeError('no net')) : real(url, more)); });
+  await p.tap('More', '.tabs'); await p.tap('Files'); await p.tap('park.png'); await p.sees('Download'); await p.wait(300);
+  assert.equal(await p.run(() => document.querySelector('.onefile canvas')), null);
+  await p.run(() => { window.fetch = real; }); await p.tap('Back'); await p.wait(300); await p.tap('park.png');
+  await p.until(() => document.querySelector('.onefile canvas')?.width === 40);
+});
+test('you sign out while a photo is still coming: then nothing of it stays open', { skip }, async () => {
+  const p = await signedIn();
+  await photo(p); await count(p, 1); await send(p); await count(p, 0); await p.tap('More', '.tabs'); await p.tap('Files'); await p.sees('park.png');
+  await p.run(() => { // It counts the big pictures, and the next one takes its time.
+    const real = window.createImageBitmap; window.big = { made: 0, open: 0 };
+    window.createImageBitmap = async (...x) => { const pic = await real(...x), close = pic.close.bind(pic); window.big.made += 1; window.big.open += 1; pic.close = () => { window.big.open -= 1; close(); }; await new Promise((ok) => { window.ready = ok; }); return pic; };
+  });
+  await p.tap('park.png'); await p.until(() => window.big.made === 1); await p.run(() => store.leave()); await p.sees('Just look around');
+  await p.run(() => window.ready()); await p.wait(200); assert.deepEqual(await p.run(() => window.big), { made: 1, open: 0 }); assert.deepEqual(p.errors, []);
+});
+test('a real sheet: no card without a link, and none for your own sheet', { skip }, async () => {
+  const p = await signedIn(), row = (await sheet()).Out, col = 1 + row[2].findIndex((x, i) => i > 1 && x), at = (r, value) => tell('friend', { tab: 'Out', row: r, col, value });
+  await at(3, 'What’s on it?\n📎 menu.pdf'); await at(4, `Look in https://docs.google.com/spreadsheets/d/my-soba/edit and ${D}s1/view\n— Pipi`); await at(5, '');
+  await p.run(() => store.refresh()); await p.tap('What’s on it?'); await p.sees('Look in');
+  assert.deepEqual(await p.run(() => [document.querySelectorAll('.filecard').length, document.querySelector('.you').innerText.includes('menu.pdf')]), [1, true]);
+});
+test('looking around: no files yet, then the one you added, without a link', { skip }, async () => {
+  const p = await demo();
+  await p.tap('More', '.tabs'); await p.tap('Files'); await p.sees('No files yet!');
+  await p.tap('Home', '.tabs');
+  await p.run(() => { const t = new DataTransfer(); t.items.add(new File(['made up'], 'lake.txt', { type: 'text/plain' })); document.querySelector('.talk').dispatchEvent(new DragEvent('drop', { dataTransfer: t, bubbles: true, cancelable: true })); });
+  await count(p, 1); await send(p); await count(p, 0);
+  await p.tap('More', '.tabs'); await p.tap('lake.txt'); await p.sees('This is made-up data, so the file isn’t saved.');
+  assert.equal(await p.run(() => document.querySelectorAll('.onefile ~ * a').length), 0);
+});

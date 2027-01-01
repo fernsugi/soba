@@ -12,7 +12,7 @@ async function second(first, person = 'Miso') {
 }
 async function signOut(p) {
   await p.tap('More', '.tabs'); await p.tap('Sign out'); await p.tap('Sign out');
-  await p.sees('one warm bowl');
+  await p.sees('Your AI team');
 }
 
 test('a picker opened before sign-out cannot reopen the sheet', { skip }, async () => {
@@ -31,7 +31,7 @@ test('sign-out forgets only the person who confirmed it', { skip }, async () => 
   await a.tap('More', '.tabs'); await a.tap('Sign out');
   assert.match(await a.words(), /Miso’s own words/);
   assert.doesNotMatch(await a.words(), /Taro’s own words/);
-  await a.tap('Sign out'); await b.sees('one warm bowl');
+  await a.tap('Sign out'); await b.sees('Your AI team');
   await b.tap('Open my Soba'); await b.tap('Taro'); await b.tap('My Soba'); await b.sees('3 things for you');
   assert.equal(await typed(b), 'Taro’s own words');
   assert.doesNotMatch(await b.run(() => localStorage.getItem('soba.words')), /Miso’s own words/);
@@ -41,7 +41,7 @@ test('sign-out forgets only the person who confirmed it', { skip }, async () => 
 test('another tab signing out during Undo cancels Send it', { skip }, async () => {
   const a = await signedIn(), b = await second(a);
   await a.tap('To Demo Friend'); await a.wait(650); await a.tap('Send it'); await a.sees('Undo');
-  await signOut(b); await a.sees('one warm bowl');
+  await signOut(b); await a.sees('Your AI team');
   assert.equal((await sheet()).Draft[6][2] ?? '', '');
   await a.wait(5100);
   assert.equal((await sheet()).Draft[6][2] ?? '', '');
@@ -57,7 +57,7 @@ test('one tab is still reading while you sign out there: the other one stops its
   await b.run(() => { store.ask('Tea?'); }); await b.until(async () => !store.unsaved);
   assert.equal((await sheet()).Out[2][4], 'Tea?');
   await a.tap('To Demo Friend'); await a.wait(650); await a.tap('Send it');
-  await signOut(b); await a.sees('one warm bowl'); await a.wait(1600);
+  await signOut(b); await a.sees('Your AI team'); await a.wait(1600);
   assert.equal((await sheet()).Draft[6][2] ?? '', '');
   assert.deepEqual([...a.errors, ...b.errors], []);
 });
@@ -72,7 +72,7 @@ test('someone else is in already while a request is still on its way: nothing pr
   assert.equal(await a.run(() => store.unsaved), true, 'Google still works on it');
   for (const late of [false, true]) {
     if (late) await a.until(() => !store.unsaved && !store.leaving);
-    assert.match(await a.words(), /one warm bowl/); assert.doesNotMatch(await a.words(), /Miso’s own|things for you|may not be saved|You signed out/);
+    assert.match(await a.words(), /Your AI team/); assert.doesNotMatch(await a.words(), /Miso’s own|things for you|may not be saved|You signed out/);
   }
   assert.equal((await sheet()).Out[2][4], 'Miso’s own request');
   assert.deepEqual([...a.errors, ...b.errors], []);
@@ -82,14 +82,14 @@ test('a card that is just sliding away is gone, too, when another tab signs out'
   const p = await signedIn({ still: false }), slides = () => p.run(() => document.querySelectorAll('.ghost').length);
   await p.run(() => { store.quick(store.data.forYou[0], 'Blue bowl'); }); assert.equal(await slides(), 1);
   await p.run(() => { document.getAnimations().forEach((x) => x.pause()); localStorage.removeItem('soba.sheet'); store.elsewhere(true); }); // As if another tab did it.
-  assert.equal(await slides(), 0); assert.doesNotMatch(await p.words(), /Which cover/);
+  assert.equal(await slides(), 0); assert.doesNotMatch(await p.words(), /Which bowls/);
   assert.deepEqual(p.errors, []);
 });
 
 test('a tap that signing out stopped is told once, right where you signed out, and without a name', { skip }, async () => {
   const a = await signedIn(), b = await second(a);
   await a.tap('To Demo Friend'); await a.wait(650); await a.tap('Send it'); await a.sees('Undo');
-  await signOut(b); await a.sees('one warm bowl');
+  await signOut(b); await a.sees('Your AI team');
   assert.match(await b.words(), /You signed out before everything was saved/);
   assert.doesNotMatch(await b.words(), /Demo Friend|draft/);
   assert.doesNotMatch(await a.words(), /You signed out|Demo Friend|Undo/);

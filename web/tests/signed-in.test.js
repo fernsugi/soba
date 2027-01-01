@@ -14,11 +14,13 @@ test('typed words are still there after you close the page, and gone after signi
   const p = await signedIn();
   await p.tap('What do you need?'); await p.type('Buy more eggs');
   await p.go(`${address}/dev/pretend.html?test`);
-  await p.sees('It opens the sheet from last time.');
+  await p.sees('Pick another sheet');
+  // Every choice is a real button, and they all look alike.
+  assert.deepEqual(await p.run(() => [...document.querySelectorAll('.start button')].map((b) => [b.className, b.innerText.replace(/\s+/g, ' ')])), [['door gold', '🍜 Open my Soba'], ['door', '📄 Pick another sheet'], ['door', '🌱 Start new'], ['door', '👀 Just look around']]);
   await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('3 things for you');
   assert.equal(await typed(p), 'Buy more eggs');
   await p.tap('More', '.tabs'); await p.tap('Sign out'); await p.sees('You didn’t send this yet'); await p.sees('Buy more eggs');
-  await p.tap('Sign out'); await p.sees('one warm bowl');
+  await p.tap('Sign out'); await p.sees('Your AI team');
   assert.equal(await p.run(() => localStorage.length), 0);
   assert.ok(!(await p.run(() => document.documentElement.outerHTML)).includes('eggs'));
 });
@@ -41,7 +43,7 @@ test('reply to an item, then change the reply', { skip }, async () => {
   await p.tap('Write a reply'); await p.sees('Why');
   assert.equal(await focused(p), 'TEXTAREA', 'the box is ready to type');
   await p.type('Green, please'); await p.tap('Send'); await p.sees('2 things for you'); await p.sees('Reply saved');
-  await p.tap('Which cover'); await p.sees('You replied'); await p.wait(650); assert.match(await p.run(() => document.querySelector('.you').innerText), /^You\s+Green, please\s+Edit$/); await p.tap('Edit');
+  await p.tap('Which bowls'); await p.sees('You replied'); await p.wait(650); assert.match(await p.run(() => document.querySelector('.you').innerText), /^You\s+Green, please\s+Edit$/); await p.tap('Edit');
   assert.equal(await typed(p), 'Green, please');
   await p.type(' 💚'); await p.tap('Save'); await p.sees('Reply changed');
   assert.equal((await sheet()).In[5][2], 'Green, please 💚');
@@ -49,22 +51,24 @@ test('reply to an item, then change the reply', { skip }, async () => {
   assert.equal((await sheet()).In[5][2], 'Green, please 💚');
   assert.deepEqual(p.errors, []);
 });
-test('Custom shows your wishes, newest first, and nothing there can be changed', { skip }, async () => {
+test('Custom shows your wishes in the order of the sheet, and nothing there can be changed', { skip }, async () => {
   const p = await signedIn();
   await p.tap('More', '.tabs'); await p.tap('Custom'); await p.sees('Call me Captain');
-  assert.deepEqual(await texts(p, '.wish h2'), ['Short answers, please', 'Call me Captain ⚓️']);
+  assert.deepEqual(await texts(p, '.wish h2'), ['Call me Captain ⚓️', 'Short answers, please']);
   const cards = await p.run(() => [...document.querySelectorAll('.card.wish')].map((e) => [e.querySelector('.topping').innerHTML, e.getBoundingClientRect().top, e.getBoundingClientRect().bottom]));
   assert.equal(cards.length, 2); assert.notEqual(cards[0][0], cards[1][0], 'every wish has its own topping'); assert.ok(cards[1][1] - cards[0][2] >= 8, 'and its own card, with space in between');
   assert.equal(await p.run(() => document.querySelectorAll('.wish .time').length), 0); // No time: a wish counts today, too.
   assert.equal(await p.run(() => document.querySelectorAll('.scroll button, .scroll input, .scroll textarea').length), 0);
-  for (const row of [2, 3]) await tell('friend', { tab: 'Custom', row, col: 2, value: '' });
+  await tell('friend', { tab: 'Custom', row: 5, col: 2, value: 'More tea' }); await p.run(() => store.refresh()); await p.sees('More tea'); // Row 4 stays empty.
+  assert.deepEqual(await texts(p, '.wish h2'), ['Call me Captain ⚓️', 'Short answers, please', 'More tea'], 'a new wish comes last, and an empty row is no card');
+  for (const row of [2, 3, 5]) await tell('friend', { tab: 'Custom', row, col: 2, value: '' });
   await p.run(() => store.refresh()); await p.sees('Plain noodles so far!');
   assert.deepEqual(p.errors, []);
 });
 test('“Start new” makes a fresh sheet, opens it, and shows how to invite the first AI', { skip }, async () => {
   const p = await browser.page();
   await tell('again', {}); await p.go(`${address}/dev/pretend.html?test`);
-  await p.tap('Start new'); await p.tap('Close this window'); await p.sees('one warm bowl');
+  await p.tap('Start new'); await p.tap('Close this window'); await p.sees('Your AI team');
   await p.tap('Start new'); await p.tap('Miso'); await p.sees('Your sheet is ready! 🎉');
   await p.tell('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: address }).catch(() => {});
   await p.run(() => { const real = navigator.clipboard.writeText.bind(navigator.clipboard); navigator.clipboard.writeText = (words) => { window.copied = words; return window.broken ? Promise.reject(new Error('no')) : real(words); }; });

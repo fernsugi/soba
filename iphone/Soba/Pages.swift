@@ -227,6 +227,7 @@ struct RoomPage: View {
                             if b.role.filled { Fold(text: b.role, size: .subheadline).padding(.top, 4) }
                         }.besides(56) { Face(color: store.color(b.name), size: 42, resting: !b.now.filled) }.padding(16)
                     }
+                    if store.isDemo { Quiet(say("They’re only made up here. Soba works with the real ones, but it isn’t made by OpenAI, Anthropic or Google.")) }
                 case .book:
                     BookList(all: d)
                 case .bin:
@@ -239,8 +240,8 @@ struct RoomPage: View {
                             Text("Want Soba your way? Just ask on Home, like “Call me Captain” or “Short answers, please”.").foregroundStyle(Theme.soft).multilineTextAlignment(.center)
                         }.frame(maxWidth: .infinity).padding(.vertical, 36)
                     } else {
-                        // Only the wish, no time. Each one is a card of its own, with a small topping.
-                        ForEach(d.custom.reversed()) { w in
+                        // Only the wish, no time. Each one is a card of its own, with a small topping, in the same order as in the sheet.
+                        ForEach(d.custom) { w in
                             Linked(w.text, size: .headline, weight: .semibold).frame(minHeight: 44).besides(58) { Topping(row: w.row) }
                                 .padding(16).background(Theme.card, in: .rect(cornerRadius: 22))
                         }
@@ -334,7 +335,7 @@ private struct MakeBook: View {
                     }
                 }
             } message: {
-                Text(waiting ? "Your AIs are writing it. Look again a bit later." : "Your AIs read Hall and Bin and write the good parts in your Book. Nothing gets deleted.")
+                Text(waiting ? "Your AIs are writing it. Look again a bit later." : "Your AIs write the good parts of Hall and Bin in your Book. Then the old rows move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.")
             }
     }
 }
