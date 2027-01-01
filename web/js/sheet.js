@@ -18,7 +18,8 @@ const SHOWN = { High: () => say('High'), Medium: () => say('Medium'), Low: () =>
 export const shown = (word) => (Object.hasOwn(SHOWN, word) ? SHOWN[word]() : word);
 /** What “Make my Book” writes in Out for you. Your AIs know these words, so they stay in English. The end may change one day, so only the start counts. */
 export const BOOK_WISH = 'Please make my Book 📖 Write the good parts of Hall and Bin in it. Make it easy to read, with Markdown: one bold line first, then small headlines and short lists.';
-const BOOK_START = 'Please make my Book 📖';
+/** Did you write it yourself, like a new Book says? “Please make my Book” counts, too. “Please make my booking” is something else. */
+const BOOK_START = /^\s*(?:please )?make my book(?:\s*📖|[\s.!。！]*$)/iu;
 /** Hall and Bin get longer every day. With more than FULL rows Soba offers to make your Book. Your AIs move the old rows then. Soba itself never moves or deletes a row. */
 export const FULL = 1000;
 const TABS = Object.keys(FIELDS);
@@ -383,7 +384,7 @@ export class Snapshot {
     return all;
   }
   /** You asked for your Book, and a helper is on it or will be soon. */
-  get bookOnItsWay() { return this.items.Out.some((i) => i.cells[0].startsWith(BOOK_START) && (!i.answered || i.stillGoing)); }
+  get bookOnItsWay() { return this.items.Out.some((i) => BOOK_START.test(i.cells[0]) && (!i.answered || i.stillGoing)); }
   get names() { return this.bros.map((b) => b.name); }
   /** Your turn: questions, then drafts, then answers. */
   get forYou() { return ['In', 'Draft', 'Out'].flatMap((t) => this.items[t]).filter((i) => i.needsYou); }
