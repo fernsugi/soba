@@ -86,6 +86,8 @@ struct SobaError: LocalizedError, Equatable {
     var maybeSaved = false
     /// Google doesn't know that tab. An older sheet may not have Custom or Book yet.
     var noTab = false
+    /// Google won't open this sheet, or it isn't a Soba. Trying again doesn't help, but picking one does.
+    var wrongSheet = false
     /// What may stand in the sheet now, without a check.
     var doubt: Doubt?
     var errorDescription: String? { text }

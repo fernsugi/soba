@@ -1,0 +1,1 @@
+- iPhone: Soba asks Google only for the one sheet you pick, like the browser version. No link to paste any more 🔑
