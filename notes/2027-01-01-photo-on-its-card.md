@@ -1,0 +1,1 @@
+- You look at your card again, and your photo is right there, on its small card. No long link, and no extra tap.

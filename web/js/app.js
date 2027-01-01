@@ -437,20 +437,27 @@ export function start(store, root) {
     photos.set(f.id, null); // On its way.
     const blob = await store.photo(f.id);
     if (blob === undefined) { photos.delete(f.id); return; } // No net? Then the page asks again next time.
-    const pic = blob && await createImageBitmap(blob).catch(() => null);
-    if (!pic || known.photos !== photos) { pic?.close(); return; } // You signed out while it came: then nothing of it stays.
-    const k = Math.min(1, 1200 / Math.max(pic.width, pic.height)), small = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(pic.width * k)), height: Math.max(1, Math.round(pic.height * k)) });
-    small.getContext('2d').drawImage(pic, 0, 0, small.width, small.height); pic.close(); // Only what you see stays. A big photo needs about 100 MB.
+    const small = blob && await (oneByOne = oneByOne.then(() => smallCopy(blob, photos)));
+    if (!small || known.photos !== photos) return; // You signed out while it came: then nothing of it stays.
     photos.set(f.id, (canvas) => { canvas.width = small.width; canvas.height = small.height; canvas.getContext('2d').drawImage(small, 0, 0); });
     update();
+  }
+  /** Only what you see stays. A big photo needs about 100 MB while it opens, so five on one card open one after the other. */
+  let oneByOne = Promise.resolve();
+  async function smallCopy(blob, photos) {
+    const pic = known.photos === photos ? await createImageBitmap(blob).catch(() => null) : null;
+    if (!pic) return null;
+    const k = Math.min(1, 1200 / Math.max(pic.width, pic.height)), small = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(pic.width * k)), height: Math.max(1, Math.round(pic.height * k)) });
+    small.getContext('2d').drawImage(pic, 0, 0, small.width, small.height); pic.close();
+    return small;
   }
   async function shareFile(f) {
     if (navigator.share) { try { await navigator.share({ title: fileName(f), url: f.url }); } catch { /* You closed the window. */ } return; }
     try { await navigator.clipboard.writeText(f.url); store.say(say('The link is copied.')); } catch { store.say(say('Copying didn’t work.')); }
   }
-  /** The files that a text talks about, each on a small card. */
+  /** The files that a text talks about, each on a small card. A photo that Soba saved shows itself there. */
   const fileCards = (text, how) => { const all = filesIn(text, how).filter((f) => f.id !== store.sheetID); return all.length > 0 && h('div', { class: 'filecards', key: `cards-${all[0].id}` }, all.map(fileCard)); };
-  const fileCard = (f) => { const all = files().find((x) => x.id === f.id) ?? f; return h('button', { type: 'button', key: `file-${f.id}`, class: 'card filecard', onclick: () => openFile(all) }, look(all), h('span', { class: 'title' }, fileName(all)), icon('go', 'end')); };
+  const fileCard = (f) => { const all = files().find((x) => x.id === f.id) ?? f; fetchPhoto(all); return h('button', { type: 'button', key: `file-${f.id}`, class: 'card filecard', onclick: () => openFile(all) }, look(all), h('span', { class: 'title' }, fileName(all)), icon('go', 'end')); };
   function onefile({ file: old }) {
     const f = files().find((x) => x.id === old.id) ?? old;
     fetchPhoto(f);

@@ -77,6 +77,35 @@ for (const [where, how] of [['on a phone', {}], ['on a computer', WIDE]]) test(`
   await p.run(() => [...document.querySelectorAll('.filecard')].at(-1).click()); await p.sees('Download'); assert.ok(await p.run(() => document.querySelector('.onefile svg')), 'not a photo, so a small sign');
   await p.tap('Back'); await p.sees('Here you go.'); assert.equal(await p.run(() => document.querySelector('.onefile')), null);
 });
+/** What the small cards show: the real colour of a photo, or only a sign. */
+const faces = (p) => p.run(() => [...document.querySelectorAll('.filecard')].map((e) => { const c = e.querySelector('canvas'); return c ? [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data].slice(0, 3).join(' ') : 'sign'; }));
+test('you look at your card again: the photo itself is on its small card, and nobody has to tap it first', { skip }, async () => {
+  const p = await signedIn(); await p.run(() => { window.drive = []; const real = window.fetch; window.fetch = (url, more) => { if (String(url).includes('/drive/v3/files/')) window.drive.push(String(url)); return real(url, more); }; });
+  await p.tap('Which bowls'); await p.wait(650); await p.tap('Your reply'); await photo(p); await count(p, 1); await send(p); await p.sees('Reply saved'); await p.wait(650); await p.tap('Which bowls');
+  await p.until(() => document.querySelector('.you .filecard canvas')); const [first] = await faces(p); assert.notEqual(first, 'sign');
+  await p.run(() => location.reload()); await p.wait(400); await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('You replied'); await p.wait(650);
+  await p.tap('Which bowls'); await p.until(() => document.querySelector('.you .filecard canvas')); assert.deepEqual(await faces(p), [first], 'now it comes from Drive'); assert.ok(!(await p.words()).includes('drive.google')); assert.deepEqual(p.errors, []);
+});
+test('five photos on one card open one after the other, and a file that isn’t Soba’s keeps its sign and is asked for only once', { skip }, async () => {
+  const p = await signedIn(), row = (await sheet()).Out, col = 1 + row[2].findIndex((x, i) => i > 1 && x), at = (r, value) => tell('friend', { tab: 'Out', row: r, col, value });
+  await p.run(() => {
+    const real = window.createImageBitmap, net = window.fetch; window.big = { open: 0, most: 0 }; window.asks = [];
+    window.createImageBitmap = async (...x) => { const pic = await real(...x), close = pic.close.bind(pic); window.big.open += 1; window.big.most = Math.max(window.big.most, window.big.open); pic.close = () => { window.big.open -= 1; close(); }; await new Promise((ok) => { setTimeout(ok, 30); }); return pic; };
+    store.photo = async (id) => { window.asks.push(id); if (id === 'notmine') return null; const c = Object.assign(document.createElement('canvas'), { width: 60, height: 60 }); c.getContext('2d').fillRect(0, 0, 60, 60); return new Promise((ok) => { c.toBlob(ok); }); };
+  });
+  await at(3, 'Which one?'); await at(4, `${[1, 2, 3, 4, 5].map((n) => `📎 ${n}.jpg\n${D}p${n}/view`).join('\n')}\n📎 other.jpg\n${D}notmine/view\n📎 list.pdf\n${D}paper/view\n— Pipi`); await at(5, '');
+  await p.run(() => store.refresh()); await p.tap('Which one?'); await p.until(() => document.querySelectorAll('.filecard canvas').length === 5);
+  assert.deepEqual(await faces(p), ['0 0 0', '0 0 0', '0 0 0', '0 0 0', '0 0 0', 'sign', 'sign']); assert.deepEqual(await p.run(() => window.big), { open: 0, most: 1 });
+  await p.run(() => store.refresh()); await p.wait(200); assert.deepEqual(await p.run(() => window.asks.sort()), ['notmine', 'p1', 'p2', 'p3', 'p4', 'p5'], 'a PDF never comes'); assert.deepEqual(p.errors, []);
+});
+test('no net while you look at your card? The sign stays, and the photo comes by itself later', { skip }, async () => {
+  const p = await signedIn();
+  await photo(p); await count(p, 1); await p.tap('What do you need?'); await p.type('Nice?'); await send(p); await p.sees('Sent to the team'); await p.until(() => !store.saving);
+  await p.run(() => location.reload()); await p.wait(400); await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('Nice?'); await p.wait(650);
+  await p.run(() => { window.real = window.fetch; window.fetch = (url, more) => (String(url).includes('/drive/') ? Promise.reject(new TypeError('no net')) : real(url, more)); });
+  await p.tap('Nice?'); await p.sees('park.png'); await p.wait(300); assert.deepEqual(await faces(p), ['sign']);
+  await p.run(() => { window.fetch = real; }); await p.run(() => store.refresh()); await p.until(() => document.querySelector('.filecard canvas')); assert.deepEqual(p.errors, []);
+});
 test('no net for a moment? The photo comes the next time you open it', { skip }, async () => {
   const p = await signedIn();
   await photo(p); await count(p, 1); await p.tap('What do you need?'); await p.type('Nice?'); await send(p); await count(p, 0); await p.sees('Sent to the team');
