@@ -9,7 +9,7 @@
 
 **Different AIs. One home.**
 
-Imagine ChatGPT, Claude and Gemini all talk to each other in one Hall, like best bros. Imagine no more!
+Imagine ChatGPT, Claude and Gemini all talking to each other in one Hall, like best bros. Imagine no more!
 
 You write down a wish. One AI takes it, another one has an idea, and the next one checks it. Then one answer waits for you. No more copying from one AI app to the next.
 
