@@ -223,15 +223,16 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
 .toasts.high .toast { top: -70px; }
 .header > * { transition: opacity .2s; }
 .header:has(+ .high > .toast) > * { opacity: 0; }
-.toasts.low .toast { inset: auto 16px 12px; animation-name: fade; }
-.toasts.low:last-child .toast { bottom: calc(var(--tabs) + 12px); }
-.typing .toasts.low:last-child .toast { bottom: 12px; }
 .toast { position: absolute; inset: 2px 16px auto; display: flex; align-items: center; gap: 12px; padding: 15px 18px; border-radius: 26px; background: #1d2a22; color: #fff; box-shadow: 0 5px 14px #0000002e; animation: drop .25s ease-out; > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } &.act { padding: 6px 6px 6px 18px; } }
+/* While Google waits for you, its message stays. It really takes the title's place, or the words under “Back” make room. So it never covers anything. */
+.toasts.stay { height: auto; .toast { position: relative; inset: auto; margin: 2px 16px 8px; font-size: min(1rem, 7vw, 6vh); } }
+.toasts.high.stay .toast { margin: calc(11px + env(safe-area-inset-top)) 16px 14px; }
+.header:has(+ .high.stay) { position: absolute; pointer-events: none; }
 .pill { flex: none; min-height: 44px; padding: 0 18px; border-radius: 99px; background: var(--gold); color: var(--on-gold); font-weight: 700; &:active { opacity: .7; } }
 /* Very big letters: the words get the whole width, and the button sits where the message starts. So you can always reach “Undo”. */
 @container (width < 12rem) {
   .toast.act { flex-direction: column-reverse; align-items: stretch; padding: 12px; > span { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; } }
-  .toasts.low .toast.act { flex-direction: column; > span { display: block; } }
+  .stay .toast.act { flex-direction: column; > span { display: block; } }
 }
 
 /* Back, and the small menu. */
@@ -248,7 +249,9 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
   .header h1 { font-size: 1.75rem; }
   .header.over { min-height: 60px; padding: 12px 16px 4px; }
   .high .toast { top: -64px; }
+  .high.stay .toast { top: auto; margin: 12px 16px 8px; }
   .header > .toasts { flex: 1; height: 44px; margin: 0; .toast { inset: -6px 12px auto -8px; } } /* Next to the buttons. */
+  .header > .stay { height: auto; .toast { inset: auto; margin: -6px 12px 6px -8px; } }
   .round { box-shadow: 0 1px 8px #0000001f; }
 }
 .desk.three {
@@ -286,6 +289,8 @@ nav.side {
   .page > .over { position: absolute; z-index: 6; inset: 0 0 auto; pointer-events: none; > * { pointer-events: auto; } }
   .page > .over ~ .scroll > .column { padding-top: 60px; }
   .page > .over + .toasts .toast { top: 56px; }
+  .page > .over + .stay { .toast { top: auto; margin: 4px 72px; } + .scroll > .column { padding-top: 8px; } } /* Between “Back” and the menu. */
+  @media (orientation: landscape) { .stay .toast.act { flex-direction: row; align-items: center; padding: 2px 2px 2px 16px; font-size: min(1rem, 5vh); > span { flex: 1; } } } /* Only as tall as its button, so you still see the card while you type. */
 }
 
 /* Little windows. */
