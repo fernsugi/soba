@@ -65,14 +65,16 @@ export class GoogleSheets {
   /** You tapped Send: the last piece goes up, and now it's a file in your own Drive, in the folder “Soba files”. Soba never changes who can open it: Google Drive decides that. */
   async saveFile(file) {
     if (file.saved) return;
-    const { way, got, data: { size } } = file, rest = async (to, from) => { if (to) file.saved = !!(await piece(this.#net, to, file, from, size, { moved() {} })).id; };
+    /** This step makes it a file. No clear answer? Then nobody knows if it's there, and Soba says so when you take it out. */
+    const last = (asked) => asked.catch((e) => { file.maybe ||= !!e.offline || e.code >= 500; throw e; });
+    const { way, got, data: { size } } = file, rest = async (to, from) => { if (to) file.saved = !!(await last(piece(this.#net, to, file, from, size, { moved() {} }))).id; };
     file.way = ''; // The pieces get one try. After that the whole file goes up.
     try { await rest(way, got); } catch (e) { if (!e.code) throw e; }
     if (file.saved) return;
     try {
       if (size > BIG) await rest(await this.#start(file), 0);
       const cut = `soba-${crypto.randomUUID()}`;
-      if (!file.saved) await this.#inFolder(file, (about) => this.#drive('POST', '/upload/drive/v3/files?uploadType=multipart&fields=id', new Blob([`--${cut}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(about)}\r\n--${cut}\r\nContent-Type: ${typeOf(file)}\r\n\r\n`, file.data, `\r\n--${cut}--`]), `multipart/related; boundary=${cut}`, { moved() {} }));
+      if (!file.saved) await this.#inFolder(file, (about) => last(this.#drive('POST', '/upload/drive/v3/files?uploadType=multipart&fields=id', new Blob([`--${cut}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(about)}\r\n--${cut}\r\nContent-Type: ${typeOf(file)}\r\n\r\n`, file.data, `\r\n--${cut}--`]), `multipart/related; boundary=${cut}`, { moved() {} })));
     } catch (e) { if (e.code !== 409) throw e; } // 409: it's there already, and only the answer got lost.
     file.saved = true;
   }

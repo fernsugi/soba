@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { DemoSheet } from '../js/demo.js';
+import { fileLines } from '../js/filelist.js';
 import { SobaError, stamp } from '../js/sheet.js';
 import { Store } from '../js/store.js';
 import { speak } from '../js/words.js';
@@ -54,14 +55,15 @@ test('two quick ones are both saved, in order', async () => {
   assert.equal(store.saving, false);
 });
 test('your files go first, all at the same time. One didn’t get there? Then your words wait, and the next try brings only what’s missing', async () => {
-  const { store, sheet } = await make(), went = []; let now = 0, most = 0;
+  const { store, sheet, memory } = await make(), went = []; let now = 0, most = 0;
   sheet.bringFile = async (f) => { f.mark = f.name; f.link = `https://example.com/${f.name}`; };
   sheet.saveFile = async (f) => { if (f.saved) return; now += 1; most = Math.max(most, now); await wait(5); now -= 1; if (f.bad) { f.bad = false; offline(); } f.saved = true; went.push(f.name); };
-  const files = Array.from({ length: 5 }, (_, i) => ({ name: `${i}.jpg`, type: 'image/jpeg', data: new Blob([`photo ${i}`]), bad: i === 2 })), asks = () => sheet.tabs.Out[2].filter((x) => x === 'Look').length;
+  const files = Array.from({ length: 5 }, (_, i) => ({ name: `${i}.jpg`, type: 'image/jpeg', data: new Blob([`photo ${i}`]), bad: i === 2 })), asks = () => sheet.tabs.Out[2].filter((x) => x.startsWith('Look')).length, words = () => ['Look', ...files.map(fileLines)].join('\n');
   for (const f of files) assert.equal(await store.bringFile(f), true);
-  assert.equal(await store.ask('Look', { files }), false); assert.deepEqual([went.sort().join(' '), asks()], ['0.jpg 1.jpg 3.jpg 4.jpg', 0]);
-  const sending = store.ask('Look', { files }); assert.equal(await store.photo('2.jpg'), files[2].data, 'you see your photo right away'); assert.equal(asks(), 0);
-  assert.equal(await sending, true); assert.deepEqual([went.sort().join(' '), asks(), most, store.saving], ['0.jpg 1.jpg 2.jpg 3.jpg 4.jpg', 1, 5, false]);
+  assert.equal(await store.ask(words(), { files }), false); assert.deepEqual([went.sort().join(' '), asks()], ['0.jpg 1.jpg 3.jpg 4.jpg', 0]);
+  const sending = store.ask(words(), { files }); assert.equal(await store.photo('2.jpg'), files[2].data, 'you see your photo right away'); assert.equal(asks(), 0);
+  const note = JSON.parse(memory.getItem('soba.unsent'))[0].note; assert.ok(note.includes('📎 0.jpg\nhttps://example.com/0.jpg\n') && note.includes('\n📎 2.jpg\n(It may be in “Soba files” in your Drive already.)\n📎 3.jpg\nhttps'), 'the page may close now, and nobody knows what gets there');
+  assert.equal(await sending, true); assert.equal(memory.getItem('soba.unsent'), null); assert.deepEqual([went.sort().join(' '), asks(), most, store.saving], ['0.jpg 1.jpg 2.jpg 3.jpg 4.jpg', 1, 5, false]);
 });
 test('one that fails comes back with all its words', async () => {
   const { store, sheet, memory } = await make({ undo: 20 });
@@ -312,6 +314,15 @@ test('two people in one browser never see each other’s words, also in the same
   await store.goOn();
   assert.deepEqual([google.who, store.word('ask')], ['miso', 'A secret party']);
   assert.match(store.notice, /Blue bowl/);
+});
+test('you tapped Send, and your photo still goes up: a note has its name until then, also when someone else signs in meanwhile', async () => {
+  const { store, memory, google } = await make({ who: ['miso', 'yuzu', 'miso'] }), inside = () => memory.getItem('soba.unsent') ?? '';
+  const over = store.hold('📎 park.jpg'); assert.ok(store.unsaved && inside().includes('park.jpg')); over(); over(); assert.deepEqual([store.unsaved, inside(), store.notice], [false, '', null]);
+  const here = store.hold('📎 bowl.jpg'); here(true); assert.deepEqual([store.notice, inside()], [null, ''], 'you’re here, so you see it yourself');
+  const gone = store.hold('📎 bowl.jpg'); await store.wentAway(); gone(true); assert.match(store.notice, /📎 bowl\.jpg/); await store.cameBack(); store.seen(); assert.equal(inside(), '');
+  const late = store.hold('📎 lake.jpg'); await store.goOn(); late(); assert.deepEqual([google.who, store.notice, store.unsaved], ['yuzu', null, false], 'yuzu sees nothing of it'); assert.ok(inside().includes('lake.jpg'));
+  await store.goOn(); assert.match(store.notice, /📎 lake\.jpg/); store.seen(); assert.equal(inside(), ''); // Miso is back, and so is the note.
+  store.hold('📎 cup.jpg'); await store.leave(); assert.deepEqual([store.notice, inside()], [UNSURE, '']);
 });
 test('an old reply you only opened isn’t “unsent”', async () => {
   const { store } = await make();

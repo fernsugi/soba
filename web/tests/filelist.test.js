@@ -26,7 +26,7 @@ test('the name comes from the words around the link, and each file is there once
 });
 test('your words stand alone, and the file has its own card', () => {
   assert.equal(withoutFiles(`Which one?\n📎 park.jpg\n${D}a1/view`), 'Which one?');
-  assert.equal(withoutFiles(`📎 park.jpg\n${D}a1/view`), '📎 park.jpg');
+  assert.equal(withoutFiles(`📎 park.jpg\n${D}a1/view`), '📎 park.jpg'); assert.equal(withoutFiles(`📎 park.jpg\n${D}a1/view`, false), '', 'a reply needs no title'); assert.equal(withoutFiles(`Blue\n📎 park.jpg\n${D}a1/view`, false), 'Blue');
   assert.equal(withoutFiles(`See ${D}a1/view`), `See ${D}a1/view`);
 });
 test('all files: open things first, then the newest, with who and when', () => {
@@ -79,7 +79,7 @@ for (const [where, how] of [['on a phone', {}], ['on a computer', WIDE]]) test(`
 });
 test('no net for a moment? The photo comes the next time you open it', { skip }, async () => {
   const p = await signedIn();
-  await photo(p); await count(p, 1); await p.tap('What do you need?'); await p.type('Nice?'); await send(p); await count(p, 0);
+  await photo(p); await count(p, 1); await p.tap('What do you need?'); await p.type('Nice?'); await send(p); await count(p, 0); await p.sees('Sent to the team');
   await p.run(() => { window.real = window.fetch; window.fetch = (url, more) => (String(url).includes('/drive/') ? Promise.reject(new TypeError('no net')) : real(url, more)); });
   await p.tap('More', '.tabs'); await p.tap('Files'); await p.tap('park.png'); await p.sees('Download'); await p.wait(300);
   assert.equal(await p.run(() => document.querySelector('.onefile canvas')), null);

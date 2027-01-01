@@ -2,6 +2,7 @@
 // No page code in here, so it can be tested on its own.
 import { filled, voices, when } from './sheet.js';
 import { bare, marks } from './marks.js';
+import { say } from './words.js';
 
 const KINDS = { photo: 'jpg jpeg png gif webp heic heif avif bmp svg', paper: 'pdf', words: 'doc docx odt rtf txt pages', table: 'xls xlsx ods csv tsv numbers', slides: 'ppt pptx odp key', sound: 'mp3 m4a wav aac ogg flac', film: 'mp4 mov webm m4v', box: 'zip' };
 const ENDS = new Map(Object.entries(KINDS).flatMap(([kind, list]) => list.split(' ').map((end) => [end, kind])));
@@ -51,10 +52,15 @@ const before = (words) => words.split(/[\s/:：*"“”「」『』()（）<>|,�
 /** A name with an ending tells what kind of file it is. */
 const told = (file, name) => (filled(name) ? { name: bare(name).trim(), named: true, kind: kindOf(name) ?? file.kind } : {});
 
-/** Your words without the lines that only name a file: its small card below says it already. Only files in them? Then their names stay. */
-export function withoutFiles(text) {
+/** How a file of yours stands in your words: its name, and its link below. */
+export const fileLines = ({ name, link }) => `📎 ${name.replace(/\s+/g, ' ')}${link ? `\n${link}` : ''}`;
+/** Your words didn't get through, so they're in a note now. A link in it counts only for a file that's in your Drive for sure. Nobody knows if it is? Then the note says so. */
+export const fileNote = ({ name, link, saved, maybe }) => fileLines({ name, link: saved ? link : maybe ? say('(It may be in “Soba files” in your Drive already.)') : '' });
+
+/** Your words without the lines that only name a file: its small card below says it already. Only files in them? Then their names stay for a `title`, and nothing for a reply. */
+export function withoutFiles(text, title = true) {
   const lines = text.split('\n'), rest = lines.filter((line, i) => !(CLIP.test(line) && fileAt((lines[i + 1] ?? '').trim())) && !(fileAt(line.trim()) && CLIP.test(lines[i - 1] ?? '')));
-  return rest.join('\n').trim() || lines.filter((line, i) => !(fileAt(line.trim()) && CLIP.test(lines[i - 1] ?? ''))).join('\n');
+  return rest.join('\n').trim() || (!title ? '' : lines.filter((line, i) => !(fileAt(line.trim()) && CLIP.test(lines[i - 1] ?? ''))).join('\n'));
 }
 
 /** All files in the sheet, the newest first, each one only once. `you` stands for yourself, `own` is for the made-up data. What's open now comes before the older words in Hall and Bin. */
