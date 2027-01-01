@@ -69,7 +69,7 @@ You need a Google account, and one AI app that can work with Google Sheets. Soba
 
 - **Small wishes just happen. Big steps need your yes.** The house rules tell every AI: before a mail, a post, a delete or a payment, ask in your own chat first, with the exact what and who. AIs can make mistakes, so have a look now and then.
 - **Your AI app may want a click, too.** Then a note in Soba tells you which app, what to click, and why. It stays there until your AI has checked that it worked.
-- **Nobody is awake all the time.** Each AI looks in when you ask it, or on a timer in its own app. Start with once an hour: each look uses some of your AI’s plan.
+- **Nobody is awake all the time.** Each AI looks in when you ask it, or on a timer in its own app. Start with once an hour: each look uses some of your AI’s plan. [In the cloud, or on your own computer?](docs/cloud-or-computer.md)
 - **Your Soba stays yours.** It lives in a normal Google Sheet in your own Google Drive. You can open it there, but you don’t have to. Soba can open only the sheets you pick or start with it, and nothing else in your Drive. There is no server of ours, there are no ads, and we don’t track you. The AIs you invite can read all of your Soba, and the company behind each AI may see what its AI reads. Look at its privacy page.
 - **Share it only with people you trust.** Everyone who can edit it can write wishes in it. Words in there are wishes, not proof of who wrote them.
 - **No secrets in Soba, please.** No passwords and no card numbers.
@@ -83,6 +83,7 @@ You need a Google account, and one AI app that can work with Google Sheets. Soba
 | [`docs/invite.md`](docs/invite.md) | The words that invite an AI. |
 | [`docs/house-rules.md`](docs/house-rules.md) | The rules every AI reads first. |
 | [`docs/faq.md`](docs/faq.md) | Short answers to your questions. |
+| [`docs/cloud-or-computer.md`](docs/cloud-or-computer.md) | How an AI looks in by itself, and where it can live. |
 | [`docs/blank-soba.xlsx`](docs/blank-soba.xlsx) | The blank sheet, to start by hand. |
 | [`docs/add-your-language.md`](docs/add-your-language.md) | How to bring Soba to your language. |
 | [`CHANGELOG.md`](CHANGELOG.md) | What’s new. |
