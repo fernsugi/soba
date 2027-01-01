@@ -70,8 +70,19 @@ test('a photo you sent is in Files, and its page shows the photo itself', { skip
   await photo(p); await count(p, 1); await p.tap('What do you need?'); await p.type('Is this a good place?'); await send(p); await count(p, 0);
   await p.tap('More', '.tabs'); await p.tap('Files'); await p.sees('park.png'); await p.tap('park.png');
   await p.until(() => { const c = document.querySelector('.onefile canvas'); return c?.width === 40 && c.getContext('2d').getImageData(20, 15, 1, 1).data[1] > 150; });
-  const links = await p.run(() => [...document.querySelectorAll('.buttons a')].map((a) => [a.innerText, a.href, a.rel]));
+  const links = await p.run(() => [...document.querySelectorAll('.acts a')].map((a) => [a.innerText, a.href, a.rel]));
   assert.match(links[0][1], /^https:\/\/drive\.google\.com\/file\/d\/file-[\w-]+\/view$/); assert.equal(links[1][0], 'Download'); assert.ok(links.every((l) => l[2] === 'noopener noreferrer'));
+});
+for (const [where, how] of [['a phone', {}], ['a small phone', { width: 375, height: 667 }], ['a computer', WIDE]]) test(`a tall photo on ${where}: its name and every button fit on the screen, too`, { skip }, async () => {
+  const p = await signedIn(how), now = await sheet(), col = 1 + now.Out[2].findIndex((x, i) => i > 1 && x);
+  await p.run(() => { store.photo = () => new Promise((ok) => { const c = Object.assign(document.createElement('canvas'), { width: 900, height: 1600 }); c.getContext('2d').fillRect(0, 0, 900, 1600); c.toBlob(ok); }); });
+  await tell('friend', { tab: 'Out', row: 4, col, value: 'Here it is.\n📎 tower.jpg\nhttps://drive.google.com/file/d/tower/view\n— Pipi' }); await p.run(() => store.refresh());
+  if (how !== WIDE) await p.tap('More', '.tabs');
+  await p.tap('Files'); await p.tap('tower.jpg'); await p.until(() => document.querySelector('.onefile canvas')); await p.wait(400);
+  const { photo, name, acts, end } = await p.run(() => { const at = (x) => { const r = document.querySelector(x)?.getBoundingClientRect(); return r && [r.top, r.bottom]; }; return { photo: at('.onefile canvas'), name: at('.onefile h1'), acts: at('.acts'), end: at('.tabs')?.[0] ?? innerHeight }; });
+  assert.ok(photo[1] - photo[0] >= 200 && photo[1] <= name[0] && name[1] < acts[0], 'the photo, its name, the buttons');
+  assert.ok(acts[1] < end, `the buttons end at ${acts[1]}, and there's room until ${end}`);
+  const looks = await p.run(() => [...document.querySelectorAll('.act')].map((a) => [a.offsetWidth, a.offsetHeight, a.offsetTop].join())); assert.equal(looks.length, 3); assert.equal(new Set(looks).size, 1, 'next to each other, and all alike');
 });
 for (const [where, how] of [['on a phone', {}], ['on a computer', WIDE]]) test(`${where}: a file in an answer has a small card, it opens the file’s page, and Back leads to the answer`, { skip }, async () => {
   const p = await signedIn(how);
