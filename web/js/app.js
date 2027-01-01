@@ -708,7 +708,7 @@ export function start(store, root) {
     return h('main', { class: 'welcome', key: 'welcome' }, h('div', { class: 'hello' }, bowl('happy', 'cream'), h('h1', { tabindex: -1 }, 'Soba'), h('p', { class: 'what' }, say('Your AI team, in your Google Sheet')),
       h('figure', { class: 'sample', 'aria-label': say('An example') }, h('p', { class: 'mine' }, say('What’s for dinner?')), h('p', { class: 'theirs' }, face(0), h('span', {}, say('Fried rice! 🍳 10 minutes.'))))),
     h('div', { class: 'start' }, problem, again ? mine : look({ gold: true }),
-      again && h('button', { type: 'button', key: 'another', class: 'plain light', disabled: off, onclick: () => store.signIn({ another: true }) }, say('Pick another sheet')),
+      again && door('📄', say('Pick another sheet'), () => store.signIn({ another: true }), { disabled: off }),
       door('🌱', say('Start new'), () => store.signIn({ fresh: true }), { disabled: off }), again ? look() : mine,
       h('p', { class: 'soft' }, h('strong', {}, say('Soba is free. Your AI app may cost money.')), h('br'), say('Soba opens only your own sheet, to show it and save your words.'), ' ', privacy())));
   }

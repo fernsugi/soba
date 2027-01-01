@@ -15,6 +15,8 @@ test('typed words are still there after you close the page, and gone after signi
   await p.tap('What do you need?'); await p.type('Buy more eggs');
   await p.go(`${address}/dev/pretend.html?test`);
   await p.sees('Pick another sheet');
+  // Every choice is a real button, and they all look alike.
+  assert.deepEqual(await p.run(() => [...document.querySelectorAll('.start button')].map((b) => [b.className, b.innerText.replace(/\s+/g, ' ')])), [['door gold', '🍜 Open my Soba'], ['door', '📄 Pick another sheet'], ['door', '🌱 Start new'], ['door', '👀 Just look around']]);
   await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('3 things for you');
   assert.equal(await typed(p), 'Buy more eggs');
   await p.tap('More', '.tabs'); await p.tap('Sign out'); await p.sees('You didn’t send this yet'); await p.sees('Buy more eggs');

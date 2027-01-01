@@ -96,7 +96,6 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
 .plain { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--word); font-size: .882rem; font-weight: 600; text-decoration: none; }
 .plain.wide { justify-content: center; width: 100%; margin: -6px 0; }
 .plain.soft { color: var(--soft); font-size: inherit; font-weight: 400; }
-.plain.light { justify-content: center; text-align: center; color: #fff; font-size: inherit; font-weight: 400; }
 .quick { display: flex; gap: 10px; }
 .quick .button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; }
 .quick.tall { flex-direction: column; }
