@@ -1,0 +1,1 @@
+- Nothing to do? Your AIs don’t just sit there any more. First they look at your open tasks and do a next step. Or they help a friend, look something up, or bring one new idea. And they only write in Hall when something came out of it.

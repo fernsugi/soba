@@ -39,6 +39,7 @@ export function pretend() {
       if (url.pathname === '/pretend/trouble') { google.trouble = JSON.parse(text); return say(200, {}); }
       if (url.pathname === '/pretend/friend') { friend(google.sheets['my-soba'], JSON.parse(text)); return say(200, {}); }
       if (url.pathname === '/pretend/long') { grow(google.sheets['my-soba'], JSON.parse(text)); return say(200, {}); }
+      if (url.pathname === '/pretend/rules') { google.sheets['my-soba'].tabs.Soba = JSON.parse(text); return say(200, {}); } // An older sheet, with its own Soba tab.
       if (url.pathname === '/pretend/files') return say(200, google.files.map(({ data, ...f }) => f));
       if (url.pathname === '/pretend/sheet') return say(200, google.sheets[url.searchParams.get('id') ?? 'my-soba'].tabs);
       if (url.pathname === '/pretend/again') { google.sheets['my-soba'] = soba(); google.trouble = null; google.calls = []; google.files = []; google.half.clear(); return say(200, {}); }

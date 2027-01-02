@@ -2664,22 +2664,6 @@
         }
       }
     },
-    "Open Bin and tap the little book at the top. Your AIs keep the good parts here, short and tidy." : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보관함을 열고 위쪽의 작은 책을 누르세요. AI 친구들이 중요한 내용을 짧고 깔끔하게 여기에 모아 줘요."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保管箱を開いて、上の小さな本を押してください。AIの仲間が、大事なところをここに短くまとめます。"
-          }
-        }
-      }
-    },
     "Opening the sheet" : {
       "localizations" : {
         "ko" : {
@@ -3790,6 +3774,22 @@
         }
       }
     },
+    "Want one now? Tap the little book at the top." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 만들까요? 위쪽의 작은 책을 누르세요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今ほしいですか？上の小さな本を押してください。"
+          }
+        }
+      }
+    },
     "Want something?" : {
       "localizations" : {
         "ko" : {
@@ -4138,6 +4138,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AIの仲間が書いています。少ししたら、また見てください。"
+          }
+        }
+      }
+    },
+    "Your AIs keep the good parts here, short and tidy." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 친구들이 중요한 내용을 짧고 깔끔하게 여기에 모아 줘요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIの仲間が、大事なところをここに短くまとめます。"
           }
         }
       }
