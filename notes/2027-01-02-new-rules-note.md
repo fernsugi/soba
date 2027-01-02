@@ -1,0 +1,1 @@
+- Did our house rules get better? Then Soba says “New rules are out!” one button puts them in your sheet. The old words go to Bin first, and rules that you changed yourself stay as they are.

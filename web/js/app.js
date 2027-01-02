@@ -340,8 +340,10 @@ export function start(store, root) {
     return {
       title: !store.data ? 'Soba' : alone ? say('Welcome!') : n === 0 ? say('All clear') : things(n), big: store.data && !top && !alone, first: top, alone,
       content: () => (alone && !WIDE.matches ? firstStep() : WIDE.matches ? [ // Here the first one is open already, on the right.
+        store.newRules && newRules(),
         n > 0 && rows(mine.map(itemRow)), team.length > 0 && [heading(say('With the team')), rows(team.map(itemRow))], !n && !team.length && quiet(say('What you ask shows up here.')),
       ] : [
+        store.newRules && newRules(),
         top ? focusCard(top) : h('div', { class: 'clear', key: 'clear' }, bowl(mood()), h('p', { class: 'big' }, say('Nothing needs you')), h('p', { class: 'soft' }, say('Enjoy your noodles.'))),
         next.length > 0 && [heading(say('Next')), rows(next.map(itemRow))],
         team.length > 0 && [heading(say('With the team')), rows(team.map(itemRow))],
@@ -380,6 +382,8 @@ export function start(store, root) {
     ghost.animate([{}, { transform: 'translateX(-60%)', opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).finished.finally(() => ghost.remove());
   }
 
+  /** Our house rules have new words, and this sheet still has the old ones. One quiet line tells you. Nothing changes before you tap. */
+  const newRules = () => h('div', { class: 'card rows', key: 'rules' }, row({ symbol: 'again', title: say('New rules are out! 🍱'), state: say('See what’s new for your AIs'), onclick: () => { dialog = 'rules'; update(); } }));
   /** Hall or Bin got very long? Then one quiet line offers to make your Book, because your AIs move the old rows then. It waits while the Book is on its way. */
   function tooLong(tab) {
     return !store.data?.bookOnItsWay && store.data?.[tab.toLowerCase()].length > FULL && h('div', { class: 'card rows', key: 'long' }, row({ symbol: 'newbook', title: tab === 'Hall' ? say('Hall is getting long') : say('Bin is getting long'),
@@ -421,6 +425,7 @@ export function start(store, root) {
   function more() {
     const line = (room, name, symbol, count) => h('button', { type: 'button', key: room, class: 'row slim', onclick: () => open({ room }) }, icon(symbol, 'lead'), h('span', { class: 'title' }, name), count !== undefined && h('span', { class: 'soft' }, count), icon('go', 'end'));
     return { title: say('More'), content: () => [
+      store.oldRules.length > 0 && newRules(),
       rows(rooms().map(([room, name, symbol]) => line(room, name, symbol, many(room)))),
       lastLine(),
     ] };
@@ -720,6 +725,10 @@ export function start(store, root) {
     if (dialog === 'book') return store.data?.bookOnItsWay ? box('book', shut, title(say('Your Book is on its way 📖')), h('p', {}, say('Your AIs are writing it. Look again a bit later.')), button(say('OK'), shut, 'gold'))
       : box('book', shut, title(say('Make your Book? 📖')), h('p', {}, say('Your AIs write the good parts of Hall and Bin in your Book. Then the old rows move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.')),
         button(say('Make my Book'), () => { dialog = null; store.makeBook(); }, 'gold'), button(say('Not now'), shut));
+    if (dialog === 'rules') return store.oldRules.length > 0 && box('rules', shut, title(say('New rules are out! 🍱')),
+      h('p', {}, say('Your AIs work by the rules in your sheet. These have better words now: {names}.', { names: store.oldRules.map((r) => r.name).filter(Boolean).join(', ') })),
+      h('p', {}, say('The old words go to Bin first. Rules that you changed yourself stay as they are.')),
+      button(say('Update my rules'), () => { dialog = null; store.updateRules(); }, 'gold'), button(say('Later'), () => { dialog = null; store.rulesLater(); update(); }));
     if (dialog !== 'leave') return null;
     const files = [...shelves.values()].flatMap((k) => k.files), words = store.unsentWords.join('\n\n'), leave = () => { dialog = null; store.leave(); update(); };
     const copy = async (e) => { try { await navigator.clipboard.writeText(words); leave(); } catch { e.target.textContent = say('Copying didn’t work'); } };

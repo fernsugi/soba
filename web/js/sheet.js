@@ -2,6 +2,7 @@
 // The same rules as in the iPhone app. No page code in here, so it can be tested on its own.
 
 import { bare } from './marks.js';
+import { oldRules } from './rules.js';
 import { language, say } from './words.js';
 
 /** The four tabs with one item per column, and the labels of their boxes from row 3 down. */
@@ -517,6 +518,29 @@ export class Soba {
       await this.backend.clear(boxes(item));
     });
     this.#tried.delete(key);
+  }
+
+  /** “New rules are out!”: which house rules in this sheet still have our own old words? A sheet without the Soba tab has none. */
+  async oldRules() {
+    try { return oldRules((await this.backend.read([{ tab: 'Soba' }]))[0]); }
+    catch (e) { if (e.noTab) return []; throw e; }
+  }
+  /** Saves the old words to Bin first. Then it changes these rules and nothing else. It looks at each one right before, so a word that someone just wrote there stays. */
+  async updateRules() {
+    const list = await this.oldRules();
+    if (!list.length) return; // Someone was faster.
+    await this.#add('Bin', 1, 2, [stamp(this.clock()), `Old house rules | ${list.filter((r) => r.name).map((r) => `${r.name}: ${r.old}`).join(' | ')}`]);
+    await afterSaving(async () => {
+      for (const { row, old, words } of list) {
+        const spot = { tab: 'Soba', row, col: 3, rows: 1, cols: 1 }, now = at((await this.backend.read([spot]))[0], 1, 1);
+        if (now === words) continue;
+        if (now !== old) throw changed();
+        this.beforeWrite();
+        await this.backend.write(spot, [[words]]);
+      }
+      const [now] = await this.backend.read([{ tab: 'Soba' }]);
+      if (list.some((r) => at(now, r.row, 3) !== r.words)) throw new SobaError(say('The sheet shows something else in that box. Take another look.'), { changed: true });
+    });
   }
 
   async #same(item) {
