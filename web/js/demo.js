@@ -45,6 +45,7 @@ export class DemoSheet {
   }
   /** Nothing gets saved here, so there is no link. */
   async photo() { return null; }
+  async wantsPictures() { return false; }
   async bringFile(file) { file.link = ''; }
   async saveFile() { await this.trouble?.('saveFile'); }
   async clear({ tab, row, col, rows, cols }) {

@@ -22,8 +22,8 @@ export const net = (url, { moved, stop, ...more } = {}) => (!moved ? fetch(url, 
 
 /** Reads and writes one sheet. `key()` gives Google's key, or throws when it's over. */
 export class GoogleSheets {
-  #base; #key; #net; #folder = null; #looked = 0; #album = null;
-  constructor(id, key, way = net) { this.#base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}`; this.#key = key; this.#net = way; }
+  #base; #key; #net; #folder = null; #looked = 0; #id; #team = null;
+  constructor(id, key, way = net) { this.#base = `${SHEETS}/${encodeURIComponent(id)}`; this.#id = id; this.#key = key; this.#net = way; }
 
   async read(areas) {
     const ranges = areas.map((a) => `ranges=${encodeURIComponent(a1(a))}`).join('&');
@@ -90,45 +90,51 @@ export class GoogleSheets {
     const look = this.#folder; let home;
     try { home = await look; return await work({ id: file.mark, name: file.name, parents: [home] }); } catch (e) { if ((!home || e.code === 404) && this.#folder === look) this.#folder = null; throw e; }
   }
-  /** A photo that Soba saved, or the copy that one of your AIs put in “Soba pictures”. Null for everything else: Google shows Soba only its own files, and a very big one would take too long. */
+  /** A picture that one of your AIs put in “Soba pictures” for you, or a photo that Soba saved. Null for everything else: Google shows Soba only its own files, and a very big one would take too long. */
   async photo(id) {
+    const theirs = await this.#fromTeam(id);
+    if (theirs) return theirs;
     const ask = (more, wait = 60000) => this.#net(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?${more}`, { method: 'GET', headers: { Authorization: `Bearer ${this.#key()}` }, signal: AbortSignal.timeout(wait), cache: 'no-store', referrerPolicy: 'no-referrer' });
     const about = await ask('fields=mimeType,size,trashed');
     const no = (x) => { if (![403, 404].includes(x.status)) throw notSaved(x.status); return null; }; // Not Soba's file, or gone. Any other “no” may be over in a moment.
-    if (!about.ok) return no(about) ?? this.#fromTeam(id);
+    if (!about.ok) return no(about);
     const { mimeType = '', size, trashed } = await about.json();
     if (trashed || !/^image\/(?!svg)/.test(mimeType) || !(Number(size) <= 10 * 1024 * 1024)) return null;
     const answer = await ask('alt=media', 60000 + Math.round(size / 20)); // On a very slow net, a big photo needs some minutes. Too little time would mean: again and again from the start.
     return answer.ok ? answer.blob() : no(answer);
   }
   /**
-   * “Soba pictures”: one more sheet in the folder “Soba files”. Soba may open it, because Soba made it, and nobody else gets in. Your AIs put a copy of their own pictures in there, so you see them right here.
+   * “Soba pictures”: one more sheet in your own folder “Soba files”, for the pictures that your AIs make for you. Soba may open it, because Soba made it, and Soba shares it with nobody.
    * One tab for each picture. Its name is the number of the file, and the picture stands in column A, written as letters. A box holds 50,000 letters, so a bigger picture just goes on in the next box below.
+   * Soba looks at the names of the tabs once for a whole card, and only once a minute as long as you don't have this sheet.
    */
-  async #fromTeam(id) {
-    try {
-      const album = await (this.#album ??= this.#findAlbum());
-      const { valueRanges } = await send(this.#net, 'GET', `https://sheets.googleapis.com/v4/spreadsheets/${album}/values:batchGet?ranges=${encodeURIComponent(a1({ tab: id, rows: 30, cols: 1 }))}`, this.#key());
-      const [, type, letters] = PICTURE.exec((valueRanges?.[0]?.values ?? []).flat().join('').trim()) ?? [];
-      return letters && letters.length % 4 === 0 ? new Blob([Uint8Array.from(atob(letters), (c) => c.charCodeAt(0))], { type }) : null;
-    } catch (e) {
-      if (!e.noTab) this.#album = null; // You deleted it? Then the next picture makes a new one.
-      if (e.wrongSheet || e.full || [403, 404].includes(e.code)) return null; // Then you see its sign, and “Open” shows you the picture.
-      throw e; // No net, or too many questions at once: that may be over in a moment.
-    }
+  async #pictures() {
+    const now = Date.now();
+    if (this.#team && now - this.#team.at < (this.#team.id ? 10000 : 60000)) return this.#team;
+    const id = (await this.#drive('GET', `/drive/v3/files?${mine(ALBUM)}&orderBy=createdTime`)).files?.[0]?.id; // Two of them, after a lost connection? Then everybody takes the older one.
+    const { sheets = [] } = id ? await send(this.#net, 'GET', `${SHEETS}/${id}?fields=sheets.properties.title`, this.#key()) : {};
+    return (this.#team = { at: now, id, tabs: sheets.map((x) => x.properties?.title) });
   }
-  /** Finds “Soba pictures”, or makes it. Like the folder, it has a hidden mark, so you can give it any name. */
-  async #findAlbum() {
-    const { files = [] } = await this.#drive('GET', `/drive/v3/files?${mine(ALBUM)}&orderBy=createdTime`); // Two of them, after a lost connection? Then everybody takes the older one.
-    const { id } = files[0] ?? await this.#inFolder({ name: 'Soba pictures' }, (about) => this.#drive('POST', '/drive/v3/files?fields=id', JSON.stringify({ ...about, ...ALBUM }), 'application/json'));
-    if (!id) throw notSaved();
-    return id;
+  async #fromTeam(id) {
+    const { id: album, tabs } = await this.#pictures().catch(() => ({ tabs: [] })); // Your own photos never have to wait for this one.
+    if (!tabs.includes(id)) return null;
+    const { valueRanges } = await send(this.#net, 'GET', `${SHEETS}/${album}/values:batchGet?ranges=${encodeURIComponent(a1({ tab: id, rows: 30, cols: 1 }))}`, this.#key());
+    const [, type, letters] = PICTURE.exec((valueRanges?.[0]?.values ?? []).flat().join('').trim()) ?? [];
+    return letters && letters.length % 4 === 0 ? new Blob([Uint8Array.from(atob(letters), (c) => c.charCodeAt(0))], { type }) : null;
+  }
+  /** May Soba offer to make “Soba pictures”? Only as long as there's none, and only in your own sheet: in a friend's sheet, the AIs don't know your Drive. */
+  async wantsPictures() { return !(await this.#pictures()).id && (await this.#drive('GET', `/drive/v3/files/${encodeURIComponent(this.#id)}?fields=ownedByMe`)).ownedByMe === true; }
+  /** You tapped the button, so now Soba makes it. It looks once more before that: another window may have made one meanwhile. */
+  async makePictures() {
+    this.#team = null;
+    if (!(await this.#pictures()).id) await this.#inFolder({ name: 'Soba pictures' }, (about) => this.#drive('POST', '/drive/v3/files?fields=id', JSON.stringify({ ...about, ...ALBUM }), 'application/json'));
+    this.#team = null;
   }
   #send(method, path, body) { return send(this.#net, method, this.#base + path, this.#key(), body); }
   #drive(...x) { return drive(this.#net, this.#key(), ...x); }
 }
 
-const GOOGLE = 'https://www.googleapis.com';
+const GOOGLE = 'https://www.googleapis.com', SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 /** Google takes a big file in pieces of this size, or in more of them at once. Only the last one may be smaller. */
 const PIECE = 256 * 1024;
 /** And a file with more than 5 MB never goes up together with its name, says Google. */
@@ -160,7 +166,7 @@ async function drive(way, key, method, path, body, type, { headers, ...more } = 
   } catch { throw new SobaError(say('No connection right now. Please try again.'), { offline: true }); }
   if (answer.ok || answer.status === 308) return { ...said, head: (name) => answer.headers?.get(name) ?? '' };
   if (answer.status === 401) throw new SobaError(say('Google wants to know it’s you.'), { keyEnded: true });
-  if ((said.error?.errors ?? []).some((x) => x.reason === 'storageQuotaExceeded')) throw new SobaError(say('Your Google Drive is full. Make some room, then try again.'), { full: true });
+  if ((said.error?.errors ?? []).some((x) => x.reason === 'storageQuotaExceeded')) throw new SobaError(say('Your Google Drive is full. Make some room, then try again.'));
   throw notSaved(answer.status);
 }
 

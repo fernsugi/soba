@@ -327,9 +327,9 @@ dialog { box-shadow: 0 0 0 200vmax #00000059; } /* The dark around it. A ::backd
   width: min(calc(100% - 32px), 22rem); max-height: none; padding: 0; overflow: visible; text-align: center; overflow-wrap: anywhere; animation: pop .2s ease-out;
   &.photo { width: fit-content; min-width: min(calc(100% - 32px), 22rem); max-width: min(calc(100% - 32px), 44rem); }
   &::before { content: ''; position: absolute; z-index: -1; inset: -200vmax; cursor: pointer; } /* The dark around it takes your tap. */
-  .inside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; max-height: calc(var(--tall, 100dvh) - 32px); padding: 14px 14px 10px; border-radius: 28px; overflow: auto; overscroll-behavior: contain; }
+  .inside { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 4px; max-height: calc(var(--tall, 100dvh) - 32px); padding: 14px 14px 10px; border-radius: 28px; overflow: auto; overscroll-behavior: contain; }
   .thumb { margin: 0 auto 10px; } svg.thumb { width: 110px; height: auto; margin-top: 26px; border-radius: 22px; } canvas.thumb { width: auto; height: auto; max-width: 100%; min-height: 54px; max-height: max(110px, var(--tall, 100vh) - 19rem); border-radius: 18px; object-fit: contain; } /* Also a tall photo leaves room to tap next to it. */
-  h2 { padding: 0 8px; font-size: 1.176rem; } .acts { margin: 12px auto 0; } .act { background: var(--bg); } .quiet { padding: 8px 4px 4px; text-wrap: balance; &:empty { padding: 0; } }
+  h2 { padding: 0 8px; font-size: 1.176rem; } .offer { display: grid; gap: 6px; margin-top: 10px; font-size: .882rem; .button { font-size: 1rem; } } .acts { margin: 12px auto 0; } .act { background: var(--bg); } .quiet { padding: 8px 4px 4px; text-wrap: balance; &:empty { padding: 0; } }
   > .round { position: absolute; top: 20px; right: 20px; background: #000000a6; color: #fff; }
 }
 

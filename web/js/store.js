@@ -638,7 +638,7 @@ export class Store {
       return false;
     }
   }
-  /** A photo that Soba saved, or null when there's none for Soba. Undefined means: not now, like without a net. Then the page may ask again. */
+  /** A picture from your AIs or a photo that Soba saved, or null when there's none for Soba. Undefined means: not now, like without a net. Then the page may ask again. */
   async photo(id) {
     const soba = this.#soba, visit = this.#visit;
     if (!soba || this.#over || this.leaving) return undefined;
@@ -646,6 +646,16 @@ export class Store {
     if (mine) return /^image\/(?!svg)/.test(mine.type) ? mine.data : null;
     if (this.paused) return undefined;
     try { const blob = await soba.backend.photo(id); return visit === this.#visit && !this.#over && !this.leaving ? blob : null; } catch { return undefined; }
+  }
+  /** A picture stays closed. May Soba offer its own sheet for the pictures from your AIs? */
+  async wantsPictures() { try { return await this.#soba.backend.wantsPictures(); } catch { return false; } }
+  /** You tapped the button for it. Gives true when the new sheet is there. */
+  async makePictures() {
+    const soba = this.#soba, visit = this.#visit; let words = say('Ready! The next pictures from your AIs show up here.'), made = true;
+    try { await soba.backend.makePictures(); } catch (e) { if (e.keyEnded && visit === this.#visit) this.#pause(); words = e.code ? say('Something didn’t work. Please try again.') : kind(e); made = false; }
+    if (visit !== this.#visit || this.#over) return false;
+    this.say(words, 8);
+    return made;
   }
   finish(item) { this.soon(item.tab === 'Out' && item.needsYou ? say('Done! Moving to Bin…') : say('Moving to Bin…'), { show: (s) => s.remove(item) }, (soba) => soba.moveToBin(item)); }
   /** Deletes one finished item from Bin for good. The little window asked you already, so this doesn't wait for an Undo. */
