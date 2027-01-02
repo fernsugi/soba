@@ -218,10 +218,32 @@ test('wiping looks at the very same words, also in that very moment', async () =
   sheet.trouble = (what) => { if (what === 'takeOut') sheet.set('Bin', old.row, 2, 'A row that just moved here'); };
   await changed(soba.wipe(old)); assert.equal(sheet.get('Bin', old.row, 2), 'A row that just moved here', 'it stays, and nobody says “deleted”');
   sheet.trouble = null; sheet.set('Bin', old.row, 2, old.text);
-  sheet.takeOut = async () => {}; sheet.clear = async () => assert.fail('it never clears a box without looking');
+  sheet.takeOut = async () => 0; sheet.clear = async () => assert.fail('it never clears a box without looking');
   await assert.rejects(soba.wipe(old), /still in Bin/); assert.equal(sheet.get('Bin', old.row, 2), old.text, 'Google didn’t find the words? Then they stay, and Soba says so');
   const done = []; sheet.takeOut = async () => { done.push(1); throw new SobaError('No connection right now. Please try again.', { maybeSaved: true }); };
   await assert.rejects(soba.wipe(old), (e) => e.maybeSaved); same([sheet.get('Bin', old.row, 2), done.length], [old.text, 1]);
+});
+test('two finished things say the very same: only the one you chose goes, in every moment', async () => {
+  const words = 'Task | What: Water the plants | Priority: Low | Status: Done | Until: (blank) | Note: Done', times = ['2026-12-26 09:00 JST', '2026-12-26 10:00 JST', '2026-12-26 11:00 JST'];
+  const start = async () => { const [sheet, soba] = make(); sheet.tabs.Bin = [['When', 'What'], ['2026-12-26 08:30 JST', 'Hi'], ...times.map((t) => [t, words]), ['2026-12-26 12:00 JST', 'Out | Your request: Tea? | Agent’s answer: Yes | Your reply: Thanks']]; return { sheet, soba, mine: (await soba.load()).bin.find((b) => b.time === times[1]) }; };
+  const moves = { up: (b) => b.splice(0, 1), down: (b) => b.unshift(['2026-12-26 08:00 JST', 'Something new']), swapped: (b) => b.splice(2, 3, b[4], b[2], b[3]), 'another time': (b) => { b[3] = ['2026-12-26 10:30 JST', words]; }, 'new words': (b) => { b[3] = [times[1], 'New words']; } };
+  for (const [name, move] of Object.entries(moves)) {
+    for (const when of ['before', 'mark', 'end', 'both']) { // The rows move before the first look, just before the mark, just before the end, or two times.
+      const { sheet, soba, mine } = await start(), want = structuredClone(sheet.tabs.Bin); let asks = 0;
+      const now = () => { move(sheet.tabs.Bin); move(want); };
+      if (when === 'before') now(); else sheet.trouble = (what) => { if (what === 'takeOut') { asks += 1; if (when === 'both' ? asks === 2 || asks === 3 : asks === (when === 'mark' ? 1 : 2)) now(); } };
+      const goes = ['end', 'both'].includes(when) && ['up', 'down', 'swapped'].includes(name), box = want[3]; // After the mark, it's still the right one, in its new row.
+      if (goes) { await soba.wipe(mine); box[1] = ''; } else await changed(soba.wipe(mine));
+      assert.deepEqual(sheet.tabs.Bin, want, `${name}, ${when}`);
+    }
+  }
+});
+test('the net drops in the middle of a delete: all the words are still there, and a second try takes them. And one that looks like a formula stays', async () => {
+  const [sheet, soba] = make(), old = (await soba.load()).bin[1]; let asks = 0;
+  sheet.trouble = (what) => { if (what === 'takeOut' && (asks += 1) === 2) throw new SobaError('No connection right now. Please try again.'); };
+  await assert.rejects(soba.wipe(old), (e) => e.maybeSaved); sheet.trouble = null; const left = (await soba.load()).bin[1]; assert.match(left.text.slice(old.text.length), /^ 🗑️ [\da-f]{8}$/); assert.ok(left.text.startsWith(old.text)); same([left.item.tab, left.title], [old.item.tab, old.title], 'and it still looks like itself');
+  await soba.wipe(left); assert.equal(sheet.get('Bin', old.row, 2), '');
+  for (const odd of ['=1+1', '+1 for tea', "'quoted'"]) { sheet.set('Bin', 2, 2, odd); await assert.rejects(soba.wipe((await soba.load()).bin.find((b) => b.row === 2)), /still in Bin/); assert.equal(sheet.get('Bin', 2, 2), odd); }
 });
 test('Bin reads everything back, word for word', async () => {
   const soba = new Soba(new DemoSheet()), s = await soba.load();

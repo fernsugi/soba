@@ -144,6 +144,12 @@ test('words you sent a moment ago and then deleted from Bin don’t come back in
     assert.ok(store.notice.includes(`Your request: ${lost}”`), store.notice); await store.seen(); assert.equal(store.notice, null, 'and only that one');
   }
 });
+test('a delete that didn’t work hides nothing: are your words really gone? Then you still hear about it', async () => {
+  const { store, sheet } = await make(); await store.ask('Tea?'); const { col } = store.data.items.Out.find((i) => i.cells[0] === 'Tea?');
+  sheet.tabs.Bin.push([stamp(new Date()), 'Out | Your request: Tea? | Agent’s answer: (blank) | Your reply: (blank)']); [3, 4, 5].forEach((row) => sheet.set('Out', row, col, '')); await store.refresh(); assert.equal(store.notice, null);
+  const old = store.data.bin.find((b) => b.item?.cells[0] === 'Tea?'); sheet.set('Bin', old.row, 2, 'Someone else’s words'); // Written over, so your words are nowhere now.
+  assert.equal(await store.wipe(old), false); await store.refresh(); assert.match(store.notice ?? 'nothing', /Your request: Tea\?/);
+});
 test('the dots of a note stand at its end, in every language, and never twice', async () => {
   for (const code of ['en', 'ja', 'ko']) for (const [who, dots] of [['Emma', 1], ['Our friends from the very friendly little…', code === 'en' ? 1 : 2]]) { // A long name brings its own dots.
     await speak([code], ['ja', 'ko'], async () => JSON.parse(readFileSync(new URL(`../lang/${code}.json`, import.meta.url), 'utf8')));

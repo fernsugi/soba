@@ -109,6 +109,8 @@ const width = (grid) => grid.reduce((n, row) => Math.max(n, row.length), 0);
 export class SobaError extends Error {
   constructor(text, marks = {}) { super(text); Object.assign(this, marks); }
 }
+/** Behind the words that are about to go, before a number that's nowhere else. */
+const GOING = ' 🗑️ ';
 const changed = () => new SobaError(say('Someone just updated this. Take another look, then try again.'), { changed: true });
 const unsure = (marks) => new SobaError(say('The connection dropped while saving. Check if it’s there before you do it again.'), { ...marks, maybeSaved: true });
 
@@ -411,7 +413,7 @@ export class Snapshot {
   change(item, edit) { const i = this.items[item.tab].find((x) => x.id === item.id); if (i) edit(i); }
   said(item, words) { this.change(item, (i) => { i.cells[i.cells.length - 1] = words; }); }
   remove(item) { this.items[item.tab] = this.items[item.tab].filter((i) => i.id !== item.id); }
-  wipe({ row, time, text }) { this.bin = this.bin.filter((b) => b.row !== row || b.time !== time || b.text !== text); }
+  wipe({ row, time, text }) { this.bin = this.bin.filter((b) => b.row !== row || b.time !== time || (b.text !== text && !b.text.startsWith(text + GOING))); }
   ask(text) {
     const used = new Set(this.items.Out.map((i) => i.col));
     let col = FIRST;
@@ -425,7 +427,7 @@ export class Snapshot {
 /**
  * Each write reads the boxes first and stops if someone changed them. Then it looks once more: did someone change them in that very moment? Then it takes its words out again.
  * `backend` is where the boxes live: Google Sheets, or made-up data. It can read(areas), write(area, values),
- * clear(area), append(area, row) and takeOut(area, words), which empties one box if it still says exactly these words.
+ * clear(area), append(area, row) and takeOut(area, words, instead), which empties one box if it still says exactly these words, or puts others there, and gives 1 when it did.
  * Words are stored just as typed, so “=1+1” never becomes a formula.
  * It can do nothing else. So whatever goes wrong here, no row ever moves or goes away.
  */
@@ -521,16 +523,28 @@ export class Soba {
     });
     this.#tried.delete(key);
   }
-  /** Wipes the words of one finished item in Bin, for good. Only its time stays, so every row keeps its place, and a helper who saves something in that very moment loses nothing. */
+  /**
+   * Wipes the words of one finished item in Bin, for good. Only its time stays, so every row keeps its place, and a helper who saves something in that very moment loses nothing.
+   * Two finished things can have the very same words, and the rows can move in any moment. So the box gets a mark first, one that's nowhere else. Is the right time next to it? Only then Soba empties the box with that mark, in the row where it is by now.
+   */
   async wipe({ row, time, text }) {
-    const spot = { tab: 'Bin', row, col: 2, rows: 1, cols: 1 }, now = async () => { const [line] = await this.backend.read([{ ...spot, col: 1, cols: 2 }]); return at(line, 1, 1) === time ? at(line, 1, 2) : null; };
-    if (await now() !== text) throw changed(); // Your helpers made the Book, and the rows moved? Then this could be something else.
+    const spot = { tab: 'Bin', row, col: 2, rows: 1, cols: 1 }, marked = text + GOING + crypto.randomUUID().slice(0, 8);
+    const there = async () => { const [line] = await this.backend.read([{ ...spot, col: 1, cols: 2 }]); return at(line, 1, 1) === time && at(line, 1, 2) === text; };
+    if (!await there()) throw changed(); // Your helpers made the Book, and the rows moved? Then this could be something else.
     this.beforeWrite();
-    await saving(() => this.backend.takeOut(spot, text));
+    // Words that begin like a formula could turn into one, so those stay. And Google's search skips some boxes, like one with a formula. Clearing one in another way could hit the wrong words, if the rows move in that very moment.
+    const hit = /^[=+']/.test(text) ? 0 : await saving(() => this.backend.takeOut(spot, text, marked));
+    if (hit !== 1) throw await there() ? new SobaError(say('Soba can’t delete this one, so it’s still in Bin. You can clear it in your sheet.'), { changed: true }) : changed();
     await afterSaving(async () => {
-      const words = await now();
-      if (words === text) throw new SobaError(say('Soba can’t delete this one, so it’s still in Bin. You can clear it in your sheet.'), { changed: true }); // Google's search skips some boxes, like one with a formula. Clearing it in another way could hit the wrong words, if the rows move in that very moment. So it stays.
-      if (words !== '') throw changed(); // The row moved away in that very moment? Then the words are still somewhere, and nobody says “deleted”.
+      for (let i = 0; i < 3; i += 1) { // It moved in that very moment? Then it's in another row now.
+        const lines = (await this.backend.read([{ tab: 'Bin' }]))[0], n = lines.findIndex((l) => l[1] === marked), right = at(lines, n + 1, 1) === time;
+        if (n < 0) break; // Someone wrote something new there.
+        this.beforeWrite();
+        if (await this.backend.takeOut({ ...spot, row: n + 1 }, marked, right ? '' : text) !== 1) continue;
+        if (right) return;
+        break; // Not the one you chose? Then it has its own words back.
+      }
+      throw changed();
     });
   }
 

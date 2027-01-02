@@ -39,9 +39,11 @@ export class DemoSheet {
     await this.write(spot, [row]);
     return spot;
   }
-  async takeOut({ tab, row, col }, words) {
-    await this.trouble?.('takeOut');
-    if (this.get(tab, row, col) === words) this.set(tab, row, col, '');
+  async takeOut({ tab, row, col }, words, instead = '') {
+    await this.trouble?.('takeOut', instead);
+    if (this.get(tab, row, col) !== words) return 0;
+    this.set(tab, row, col, instead);
+    return 1;
   }
   /** Nothing gets saved here, so there is no link. */
   async photo() { return null; }

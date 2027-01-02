@@ -85,12 +85,13 @@ test('a new row tells where it landed', async () => {
 test('taking your words out of a box again: this one box, exactly these words, and nothing else', async () => {
   const asked = [], sheet = new GoogleSheets('id', () => 'k', async (url, { method, body }) => {
     asked.push([method, url.split('/id')[1], body && JSON.parse(body)]);
-    return answer(200, method === 'GET' ? { sheets: ['Hall', 'In', 'Draft'].map((title, i) => ({ properties: { sheetId: i * 7, title } })) } : { replies: [{}] });
+    return answer(200, method === 'GET' ? { sheets: ['Hall', 'In', 'Draft'].map((title, i) => ({ properties: { sheetId: i * 7, title } })) } : { replies: [{ findReplace: body.includes('send') ? { occurrencesChanged: 1 } : {} }] });
   });
   const which = ['GET', '?fields=sheets.properties(sheetId,title)', undefined];
-  await sheet.takeOut({ tab: 'Draft', row: 7, col: 3, rows: 1, cols: 1 }, 'send');
+  assert.equal(await sheet.takeOut({ tab: 'Draft', row: 7, col: 3, rows: 1, cols: 1 }, 'send'), 1);
   assert.deepEqual(asked, [which, ['POST', ':batchUpdate', { requests: [{ findReplace: { range: { sheetId: 14, startRowIndex: 6, endRowIndex: 7, startColumnIndex: 2, endColumnIndex: 3 }, find: 'send', replacement: '', matchCase: true, matchEntireCell: true } }] }]]);
-  asked.length = 0; await sheet.takeOut({ tab: 'Drafts', row: 7, col: 3, rows: 1, cols: 1 }, 'send');
+  asked.length = 0; assert.equal(await sheet.takeOut({ tab: 'In', row: 2, col: 2 }, 'old', 'old and a mark'), 0, 'the box says something else'); const { range, find, replacement } = asked[1][2].requests[0].findReplace; assert.deepEqual([range.sheetId, range.startRowIndex, range.endRowIndex, find, replacement], [7, 1, 2, 'old', 'old and a mark']);
+  asked.length = 0; assert.equal(await sheet.takeOut({ tab: 'Drafts', row: 7, col: 3, rows: 1, cols: 1 }, 'send'), 0);
   assert.deepEqual(asked, [which], 'the tab has a new name? Then it touches nothing, and never the first tab');
 });
 test('“Start new” asks Google once for the sheet, then makes the long lists pretty', async () => {
