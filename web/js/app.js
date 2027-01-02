@@ -467,8 +467,8 @@ export function start(store, root) {
     } finally { pic.close(); }
   }
   async function shareFile(f) {
-    if (navigator.share) { try { await navigator.share({ title: fileName(f), url: f.url }); } catch { /* You closed the window. */ } return; }
-    try { await navigator.clipboard.writeText(f.url); store.say(say('The link is copied.')); } catch { store.say(say('Copying didn’t work.')); }
+    if (navigator.share) { try { await navigator.share({ title: fileName(f), url: f.url }); store.say(say('Only people who may see the file can open it.'), 6); } catch { /* You closed the window. */ } return; }
+    try { await navigator.clipboard.writeText(f.url); store.say(say('The link is copied. Only people who may see the file can open it.'), 6); } catch { store.say(say('Copying didn’t work.')); }
   }
   /** The files that a text talks about, each on a small card. A photo that Soba saved shows itself there. */
   const fileCards = (text, how) => { const all = filesIn(text, how).filter((f) => f.id !== store.sheetID); return all.length > 0 && h('div', { class: 'filecards', key: `cards-${all[0].id}` }, all.map(fileCard)); };
@@ -489,7 +489,7 @@ export function start(store, root) {
       h('div', { class: 'inside' }, look(f), h('h2', { id: 'file', tabindex: -1, autofocus: true }, fileName(f)), h('p', { class: 'soft' }, aboutFile(f)),
         f.url && f.kind === 'photo' && known.photos?.get(f.id) === false && h('p', { class: 'soft', key: 'closed' }, say('Soba can’t show this photo here. Tap “Open” to see it.')),
         f.url && h('div', { class: 'acts' }, door(f.url, 'open', say('Open')), f.get && door(f.get, 'down', say('Download')), h('button', { type: 'button', class: 'act', onclick: () => shareFile(f) }, icon('share'), say('Share'))),
-        h('p', { class: 'quiet', role: 'status' }, note || (f.url ? say('Soba shares only the link. Only people who may see the file can open it.') : say('This is made-up data, so the file isn’t saved.')))),
+        h('p', { class: 'quiet', role: 'status' }, note || !f.url && say('This is made-up data, so the file isn’t saved.'))),
       h('button', { type: 'button', class: 'round', 'aria-label': say('Close'), onclick: shut }, icon('close')));
   }
   function room(name) {
