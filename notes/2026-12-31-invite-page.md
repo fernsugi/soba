@@ -1,0 +1,1 @@
+- “Invite an AI” in the browser asks “Which app do you have?” first. Tap your app, and only its small steps open. The long words to copy are folded away.

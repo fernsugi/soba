@@ -73,8 +73,13 @@ test('“Start new” makes a fresh sheet, opens it, and shows how to invite the
   await p.tell('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: address }).catch(() => {});
   await p.run(() => { const real = navigator.clipboard.writeText.bind(navigator.clipboard); navigator.clipboard.writeText = (words) => { window.copied = words; return window.broken ? Promise.reject(new Error('no')) : real(words); }; });
   await p.tap('Copy the words'); await p.sees('Copied!'); // One tap copies the words, and the page shows what to do with them.
-  await p.sees('Paste them into a new chat with your AI.'); await p.sees('My Soba link: https://docs.google.com/spreadsheets/d/new-soba/edit');
-  assert.equal(await p.run(() => window.copied === document.querySelector('.letter').innerText), true, 'the same words as on the page');
+  await p.sees('Which app do you have?');
+  const open = () => p.run(() => [...document.querySelectorAll('details[open] summary')].map((e) => e.innerText.trim())), touch = (name) => p.run((n) => [...document.querySelectorAll('summary')].find((e) => e.innerText.trim() === n).click(), name);
+  assert.deepEqual(await open(), [], 'everything starts folded away');
+  await touch('Muse'); await p.sees('Open Settings, then Connectors.'); await touch('ChatGPT'); await p.sees('Not every account has the same timer.'); assert.deepEqual(await open(), ['ChatGPT'], 'only one app is open');
+  await p.run(() => store.refresh()); await p.wait(200); assert.deepEqual(await open(), ['ChatGPT'], 'and it stays open when Soba looks at the sheet again');
+  await touch('See the words'); await p.sees('My Soba link: https://docs.google.com/spreadsheets/d/new-soba/edit');
+  assert.equal(await p.run(() => window.copied === document.querySelector('.greeting .words').innerText), true, 'the same words as on the page');
   await p.tap('Back'); await p.run(() => { window.broken = true; }); await p.sees('Your sheet is ready! 🎉');
   await p.tap('Copy the words'); await p.sees('Copying didn’t work. Mark the words below and copy them.'); await p.sees('My Soba link:');
   await p.tap('Back'); await p.tap('What do you need?'); await p.type('Hello?'); await p.tap('Send'); await p.sees('With the team');
