@@ -643,8 +643,8 @@ final class SobaTests: XCTestCase {
     func testTwoThatAreJustTheSameBothStay() async throws {
         let (sheet, soba) = make(), words = "Task | What: Water the plants | Priority: Low | Status: Done | Until: (blank) | Note: Done", time = "2027-01-01 09:00 JST"
         for r in 22...23 { await sheet.set("Bin", r, 1, time); await sheet.set("Bin", r, 2, words) }
-        func stays(_ old: Binned, _ want: [[String]], line: UInt = #line) async throws {
-            do { try await soba.wipe(old); XCTFail("one is gone", line: line) } catch { XCTAssertTrue((error as? SobaError)?.text.contains("tell them apart") == true, "\(error)", line: line) }
+        func stays(_ old: Binned, _ want: [[String]], _ seen: [Binned] = [], line: UInt = #line) async throws {
+            do { try await soba.wipe(old, seen: seen); XCTFail("one is gone", line: line) } catch { XCTAssertTrue((error as? SobaError)?.text.contains("tell them apart") == true, "\(error)", line: line) }
             let now = await sheet.tabs["Bin"]!; XCTAssertEqual(now, want, line: line)
         }
         let mine = try await soba.load().bin.first { $0.row == 23 }!; var bin = await sheet.tabs["Bin"]!; let writes = await sheet.writes
@@ -653,6 +653,10 @@ final class SobaTests: XCTestCase {
         await sheet.set("Bin", 22, 2, words + Soba.going + "1a2b3c4d"); bin = await sheet.tabs["Bin"]!; try await stays(mine, bin)
         // The second one comes in that very moment: then the first one gets its own words back.
         await sheet.set("Bin", 22, 1, "2027-01-01 08:00 JST"); await sheet.beforeNextWrite { $0.set("Bin", 22, 1, time) }; try await stays(mine, bin)
+        // You saw two, and a bro moved one of them away a blink ago? Nobody knows if it was yours, so the other one stays, too.
+        await sheet.set("Bin", 22, 1, time); let seen = try await soba.load().bin
+        await sheet.set("Bin", 22, 1, ""); await sheet.set("Bin", 22, 2, ""); bin = await sheet.tabs["Bin"]!; try await stays(mine, bin, seen)
+        await sheet.set("Bin", 22, 2, words)
         // Another time? Then it goes, and only that one.
         await sheet.set("Bin", 22, 1, "2027-01-01 08:00 JST"); try await soba.wipe(mine)
         let left = try await soba.load().bin.filter { $0.text == words }.map(\.row); XCTAssertTrue(left.contains(22) && !left.contains(23))

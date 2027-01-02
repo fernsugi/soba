@@ -191,11 +191,11 @@ import SwiftUI
     @ObservationIgnored private var deleting = 0
     /// Deletes one finished item from Bin for good. The little window asked you already, so this doesn't wait for an Undo.
     func wipe(_ old: Binned) async {
-        let mine = visit
+        let mine = visit, seen = real?.bin ?? []
         deleting += 1; defer { deleting -= 1 }
         func gone() { if mine == visit, !sent.isEmpty { wiped.append(old) } }
         await save(say("Deleting…"), done: say("Deleted from Bin"), show: { $0.wipe(old) }) {
-            do { try await $0.wipe(old); gone() } catch let e as SobaError where e.maybeSaved { gone(); throw e } // Nobody knows how it went? Then no note brings back what you deleted.
+            do { try await $0.wipe(old, seen: seen); gone() } catch let e as SobaError where e.maybeSaved { gone(); throw e } // Nobody knows how it went? Then no note brings back what you deleted.
         }
     }
     /// Keeps an eye on a request you just sent. `old` are the words it takes the place of.

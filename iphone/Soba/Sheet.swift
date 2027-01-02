@@ -654,13 +654,14 @@ struct Soba {
     }
     /// Wipes the words of one finished item in Bin, for good. Only its time stays, so every row keeps its place, and a bro who saves something in that very moment loses nothing.
     /// Two finished things can have the very same words, and the rows can move in any moment. So the box gets a mark first, one that's nowhere else. Is the right time next to it? Only then Soba empties the box with the mark, wherever it is by now.
-    func wipe(_ old: Binned) async throws {
+    /// `page` is what you saw when you tapped. Were there two alike, and a bro moved one of them away a blink ago? Then the other one stays, too.
+    func wipe(_ old: Binned, seen page: [Binned] = []) async throws {
         func all() async throws -> [[String]] { let g = try await backend.read([Area(tab: "Bin", row: 1, col: 1, rows: nil, cols: 2)])[0]; return g.indices.map { [g.at($0 + 1, 1), g.at($0 + 1, 2)] } }
         func twins(_ lines: [[String]]) -> Bool { lines.filter { $0[0] == old.when && Self.unmarked($0[1]) == old.text }.count > 1 }
         let alike = SobaError(text: say("Two things in Bin say the same, with the same time. Soba can’t tell them apart, so both are still there. You can clear one in your sheet."), changed: true)
         let lines = try await all(), was = old.row <= lines.count ? lines[old.row - 1][1] : ""
         guard was.filled, lines[old.row - 1][0] == old.when, Self.unmarked(was) == old.text else { throw SobaError.changed } // The bros made the Book, and the rows moved? Then this could be something else.
-        guard !twins(lines) else { throw alike }
+        guard !twins(lines), !twins(page.map { [$0.when, $0.text] }) else { throw alike }
         // Google's search skips some boxes, like one with a formula. And words that begin like a formula could turn into one. Those stay.
         let marked = old.text + Self.going + UUID().uuidString.prefix(8).lowercased(), can = old.text.first.map { !"=+'".contains($0) } == true
         let hit = can ? try await stillThere { try await backend.swap(Area(tab: "Bin", row: old.row, col: 2, rows: 1, cols: 1), was, marked) } : 0
