@@ -1,1 +1,0 @@
-- Your helpers can show you a picture right in Soba. They put a small copy into your own sheet, in the hidden tab “Pictures”. Nobody has to share anything for it.

@@ -633,14 +633,14 @@ export class Store {
       return false;
     }
   }
-  /** A photo that Soba saved, or the small copy that a friend put into your sheet. Null when there's none for Soba. Undefined means: not now, like without a net. Then the page may ask again. */
+  /** A photo that Soba saved, or null when there's none for Soba. Undefined means: not now, like without a net. Then the page may ask again. */
   async photo(id) {
     const soba = this.#soba, visit = this.#visit;
     if (!soba || this.#over || this.leaving) return undefined;
     const mine = this.#fresh.get(id);
     if (mine) return /^image\/(?!svg)/.test(mine.type) ? mine.data : null;
     if (this.paused) return undefined;
-    try { const blob = await soba.backend.photo(id) ?? await soba.picture(id); return visit === this.#visit && !this.#over && !this.leaving ? blob : null; } catch { return undefined; }
+    try { const blob = await soba.backend.photo(id); return visit === this.#visit && !this.#over && !this.leaving ? blob : null; } catch { return undefined; }
   }
   finish(item) { this.soon(item.tab === 'Out' && item.needsYou ? say('Done! Moving to Bin…') : say('Moving to Bin…'), { show: (s) => s.remove(item) }, (soba) => soba.moveToBin(item)); }
   sendDraft(item, who) {

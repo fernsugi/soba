@@ -1,0 +1,1 @@
+- Your AIs can show you a picture right in Soba. Soba makes one more sheet for that, “Soba pictures”, next to your own photos in Google Drive. Your AIs put a copy of their picture in there. Soba shares it with nobody, and your own sheet stays small.

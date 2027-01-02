@@ -456,6 +456,7 @@ export function start(store, root) {
   async function fetchPhoto(f) {
     const photos = (known.photos ??= new Map());
     wanted.add(f.id);
+    if (photos.get(f.id) === false && !before.has(f.id)) photos.delete(f.id); // You open the card again? Then Soba looks again. Your AI may have put its picture in by now.
     if (!f.drive || photos.has(f.id) || !['photo', 'other'].includes(f.kind)) return;
     photos.set(f.id, null); // On its way.
     const small = await (oneByOne = oneByOne.then(() => smallCopy(f.id, photos)).catch(() => null)); // One that doesn't open never stops the next one.
@@ -467,7 +468,7 @@ export function start(store, root) {
     update();
   }
   /** One after the other, so a slow net has only one thing to do, and five big photos never need 500 MB at once. You went to another card meanwhile? Then the ones that still wait are skipped, and they come when you're back. */
-  let oneByOne = Promise.resolve(), wanted = new Set();
+  let oneByOne = Promise.resolve(), wanted = new Set(), before = wanted;
   /** Only what you see stays. A big photo needs about 100 MB while it opens. */
   async function smallCopy(id, photos) {
     if (!wanted.has(id)) return undefined;
@@ -774,7 +775,7 @@ export function start(store, root) {
   function paint() {
     root.querySelectorAll('.scroll').forEach((el) => scrolls.set(el.place, el.scrollTop)); // So you come back to the same spot.
     if (was === 'open' && (store.phase !== 'open' || store.who !== whose)) forget(); // Someone else at this computer starts fresh, too.
-    was = store.phase; whose = store.who; wanted = new Set();
+    was = store.phase; whose = store.who; before = wanted; wanted = new Set();
     const parts = store.phase === 'open' ? main() : [welcome()], look = store.phase !== 'open' ? 'app start-page' : !DESK.matches ? 'app' : parts.length > 2 ? 'app desk three' : 'app desk';
     const next = [h('div', { class: look, key: 'app' }, parts), store.phase === 'open' && store.data && onTop() && fileWindow(onTop()), windows()].filter(Boolean);
     const busy = document.activeElement !== document.body;

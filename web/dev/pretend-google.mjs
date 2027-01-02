@@ -37,12 +37,12 @@ export function pretend() {
       const body = Buffer.concat(parts).toString('latin1'), text = Buffer.concat(parts).toString();
       const say = (code, words = {}, head = {}) => answer.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...head }).end(JSON.stringify(words));
       if (url.pathname === '/pretend/trouble') { google.trouble = JSON.parse(text); return say(200, {}); }
-      if (url.pathname === '/pretend/friend') { friend(google.sheets['my-soba'], JSON.parse(text)); return say(200, {}); }
+      if (url.pathname === '/pretend/friend') { const words = JSON.parse(text); friend(google.sheets[words.id ?? 'my-soba'], words); return say(200, {}); }
       if (url.pathname === '/pretend/long') { grow(google.sheets['my-soba'], JSON.parse(text)); return say(200, {}); }
       if (url.pathname === '/pretend/rules') { google.sheets['my-soba'].tabs.Soba = JSON.parse(text); return say(200, {}); } // An older sheet, with its own Soba tab.
       if (url.pathname === '/pretend/files') return say(200, google.files.map(({ data, ...f }) => f));
       if (url.pathname === '/pretend/sheet') return say(200, google.sheets[url.searchParams.get('id') ?? 'my-soba'].tabs);
-      if (url.pathname === '/pretend/again') { google.sheets['my-soba'] = soba(); google.trouble = null; google.calls = []; google.files = []; google.half.clear(); return say(200, {}); }
+      if (url.pathname === '/pretend/again') { google.sheets['my-soba'] = soba(); delete google.sheets['the-pictures']; google.trouble = null; google.calls = []; google.files = []; google.half.clear(); return say(200, {}); }
 
       const [, id, rest] = /^\/pretend\/v4\/spreadsheets(?:\/([^/:]+)(?:\/values)?(.*))?$/.exec(url.pathname) ?? [];
       const saving = ask.method !== 'GET', { kind, saving: only, ms = 4000 } = google.trouble ?? {};
@@ -69,14 +69,14 @@ export function pretend() {
 }
 
 /** The few things Soba asks Google Drive for: a number for a new file, its own folder, and saving, in one go or in pieces. A file with a missing piece isn't in Drive yet. */
-function keep({ files, half }, ask, url, body) {
+function keep({ files, half, sheets }, ask, url, body) {
   const utf8 = (x) => Buffer.from(x, 'latin1').toString(), mark = url.searchParams.get('upload_id');
   const add = (f) => { if (files.some((x) => x.id === f.id)) return no(409, 'ALREADY_EXISTS', 'A file already exists with the provided ID.'); files.push(f); return { code: 200, body: { id: f.id } }; };
   if (url.pathname.endsWith('/generateIds')) return { code: 200, body: { ids: [`file-${randomUUID()}`] } };
   const one = ask.method === 'GET' && /\/files\/([\w-]+)$/.exec(url.pathname)?.[1], it = one && files.find((f) => f.id === one);
   if (one && !it) return TROUBLES.gone();
   if (one) return url.searchParams.get('alt') === 'media' ? { code: 200, raw: Buffer.from(it.data, 'latin1'), type: it.type } : { code: 200, body: { mimeType: it.type, size: String(it.size), trashed: false } };
-  if (ask.method === 'GET') return { code: 200, body: { files: files.filter((f) => f.appProperties?.soba === 'files' && url.searchParams.get('q').includes("appProperties has { key='soba' and value='files' }")).map(({ id }) => ({ id })) } };
+  if (ask.method === 'GET') return { code: 200, body: { files: files.filter((f) => f.appProperties && url.searchParams.get('q').includes(`mimeType='${f.mimeType}' and trashed=false and 'me' in owners and appProperties has { key='soba' and value='${f.appProperties.soba}' }`)).map(({ id }) => ({ id })) } };
   if (ask.method === 'PUT') {
     const f = half.get(mark), [from, to, size] = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(ask.headers['content-range'] ?? '')?.slice(1).map(Number) ?? [];
     if (!f) return TROUBLES.gone();
@@ -85,8 +85,13 @@ function keep({ files, half }, ask, url, body) {
     if (to + 1 < size) return { code: 308, head: { Range: `bytes=0-${to}` } };
     half.delete(mark); return add(f);
   }
-  if (!url.pathname.startsWith('/pretend/upload/')) return add({ id: 'the-folder', ...JSON.parse(utf8(body)) });
   const home = (f) => files.some((x) => x.id === f.parents[0]);
+  if (!url.pathname.startsWith('/pretend/upload/')) {
+    const f = JSON.parse(utf8(body)), sheet = f.mimeType?.endsWith('.spreadsheet');
+    if (sheet && !home(f)) return TROUBLES.gone();
+    if (sheet) sheets['the-pictures'] = new DemoSheet({ Sheet1: [] });
+    return add({ id: sheet ? 'the-pictures' : 'the-folder', ...f });
+  }
   if (url.searchParams.get('uploadType') === 'resumable') {
     const f = JSON.parse(utf8(body)), id = randomUUID();
     if (!home(f)) return TROUBLES.gone();
