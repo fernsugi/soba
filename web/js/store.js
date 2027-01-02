@@ -453,7 +453,8 @@ export class Store {
   #sentNow(soba, words, item, last) {
     const before = item ? [...(last?.before ?? ['']), flat(item.said)] : [], ago = stamp(new Date(Date.now() - 600_000));
     const tidying = (b) => item && /^\d{4}-/.test(b.time) && b.time >= ago && b.item?.tab === item.tab && theirs(b.item) === theirs(item) && before.some((w) => says(b.item, w));
-    const bin = last?.bin ?? new Set((this.#real?.bin ?? []).filter((b) => !tidying(b)).map((b) => b.time + b.text)), next = (this.#real?.items[item?.tab] ?? []).filter((i) => i.col !== item.col).map(theirs);
+    const wiped = this.#wiped.map((w) => w.old); // You deleted a copy a moment ago? It's an older one, too.
+    const bin = last?.bin ?? new Set([...(this.#real?.bin ?? []), ...wiped].filter((b) => !tidying(b)).map((b) => b.time + b.text)), next = (this.#real?.items[item?.tab] ?? []).filter((i) => i.col !== item.col).map(theirs);
     this.#sent.push({ soba, words, item, before, bin, others: [...(last?.others ?? []), ...next].filter((t) => t !== theirs(item)), until: Date.now() + 120000 });
   }
   async #reply(soba, item, words) {
