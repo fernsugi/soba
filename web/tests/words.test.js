@@ -134,6 +134,7 @@ async function walk([width, height, size, phone], kind, steps, look = wrong, mor
 const PAGES = [['start', () => {}], ['Home', async (p, w) => { await p.tap(w('Just look around')); await p.wait(700); }], ...['Hall', 'Tasks', 'The bros', 'Book', 'Bin', 'Custom', 'How Soba works'].map((name) => [name, (p, w, menu) => menu(name)]),
   ['a task', async (p, w, menu) => { await menu('Tasks'); await p.tap('Build the demo app', '.page'); }],
   ['the Book window', async (p, w, menu) => { await menu('Bin'); await p.tap(w('Make my Book')); }], ['the Book window, away', (p, w) => p.tap(w('Not now'))],
+  ['a finished one', (p) => p.run(() => document.querySelector('.page .row').click())], ['the Delete window', async (p, w) => p.tap(w('Delete'), (await p.run(() => !!document.querySelector('.reading .header'))) ? '.reading .header' : '.header')], ['the Delete window, away', async (p, w) => { await p.tap(w('Keep it')); await p.run(() => history.back()); await p.wait(MOMENT); }],
   ['days without the team', async (p, w, menu) => { await menu('Home'); await p.run(() => { const now = Date.now.bind(Date); Date.now = () => now() + 12.5 * 864e5; return store.refresh(); }); }], ['a card without the team', (p) => p.tap('quiet café')],
   ['invite', async (p, w, menu) => { await menu('The bros'); await p.tap(w('Invite an AI')); }],
   ...[0, 1, 2, 3, 4, 5].map((i) => [`invite, fold ${i + 1}`, (p) => p.run((n) => { document.querySelectorAll('summary')[n].click(); }, i)]),

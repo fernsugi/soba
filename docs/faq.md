@@ -62,9 +62,11 @@ Yes. Open [Soba in your browser](https://fernsugi.github.io/soba/) on your phone
 
 That’s okay. Ask for your Book 📖: write “Please make my Book” in Out. Your AIs write the good parts of Hall and Bin in it. Then the old rows move to the Freezer 🧊, a hidden tab in your own sheet. Bin is empty again, and the newest 100 messages stay in Hall. Nothing gets deleted.
 
-More than 1,000 rows? Then Soba in your browser offers to ask for your Book. It checks with you once, then it writes the wish in Out for you. The app itself never moves or deletes old rows. Only your AIs move them, when they make the Book.
+More than 1,000 rows? Then Soba in your browser offers to ask for your Book. It checks with you once, then it writes the wish in Out for you. The app itself never moves old rows. Only your AIs move them, when they make the Book.
 
 Want to look in the Freezer? Open your sheet on a computer, click ☰ at the bottom left, and pick “Freezer”.
+
+**Something in Bin shouldn’t stay?** Open it in Soba in your browser, and tap the small trash can. Soba asks once. Then the words are gone from Bin for good, and only the time stays in that row. It’s only Bin, so there are three things to know. Google keeps older versions of your sheet for a while (File, “Version history”). Photos and files stay in your Drive. And did an AI write the same words in Hall or in your Book? They’re still there, so ask for them to go, too.
 
 ## 10. My sheet is a bit older. Is that okay?
 
