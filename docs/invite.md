@@ -69,20 +69,23 @@ You can skip this. Soba works without it, and your first day stays short.
 
 Do you send photos or files in Soba? They go to your own Google Drive. Your AI can look at them only if it’s connected there, too.
 
+**First, what does that mean?**
+
+- Your AI can then find and read every file in your Drive, not only the ones from Soba.
+- A new file in a shared folder is shared, too.
+- Don’t want that? Skip it, and just write in a few words what’s in your photo.
+
 **Claude:**
 
-1. Open [Connectors](https://claude.ai/customize/connectors/yours) again. Connect Google Drive.
+1. Open [Connectors](https://claude.ai/customize/connectors/yours) again. Connect Google Drive. Change nothing else there.
 2. Ask your helper: “Can you open a file in my Google Drive?” It can’t? Open a new chat, do steps 3 to 6 from above again, and close the old chat.
-3. Too many questions? Click Google Drive there, and set only these to “Always allow”: “Search files”, “Read file content”, “Download file content” and “Create file”. Leave everything else as it is. So Claude still asks before it changes, shares or trashes a file.
+3. Claude asks before it opens a file? Good! Look at the name, and say yes only if it’s the right one.
+
+Too many questions? You can set “Read file content” and “Download file content” to “Always allow”. But then Claude can open every file in your Drive without asking you. Let it always ask before it makes, changes, shares or trashes a file.
 
 **Another app:** look for Google Drive where you connected Google Sheets. In ChatGPT it’s the same one, so you may have it already. Then ask your helper the question from step 2.
 
-Good to know:
-
-- Your AI can then find and read every file in your Drive, not only the ones from Soba. With “Always allow”, it does that without asking.
-- A new file in a shared folder is shared, too.
-- Some AIs get only the words in a photo, not the photo itself. So ask: “What do you see?”
-- Don’t want that? Just write in a few words what’s in your photo.
+Good to know: some AIs get only the words in a photo, not the photo itself. So ask: “What do you see?”
 
 ## The hello text
 
