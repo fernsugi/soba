@@ -162,6 +162,12 @@ test('a draft changes in the very moment you send it: “send” comes out again
     await p.run(() => store.cameBack()); await p.tap('OK', 'dialog');
   }
 });
+test('the net drops while you delete something from Bin: it comes back without a mark, and the second try takes it', { skip }, async () => {
+  const p = await signedIn(), s = google.sheets['my-soba'], { row, text } = await p.run(() => ({ ...store.data.bin[0] })), wipe = () => p.run(() => store.wipe(store.data.bin[0])), box = () => s.get('Bin', row, 2);
+  await tell('trouble', { kind: 'lost' }); assert.equal(await wipe(), false); await p.sees('No connection right now'); assert.match(box(), / 🗑️ [\da-f]{8}$/);
+  await tell('trouble', null); await p.run(() => store.refresh()); assert.equal(await p.run(() => store.data.bin[0].text), text);
+  assert.equal(await wipe(), true); await p.sees('Deleted from Bin'); assert.equal(box(), ''); assert.deepEqual(p.errors.filter((e) => !e.includes('ERR_EMPTY_RESPONSE')), []);
+});
 test('a helper is faster, and the sheet is slow: your reply comes back as a note', { skip }, async () => {
   const p = await signedIn();
   await p.tap('Write a reply'); await p.sees('Why'); await p.type('The blue one, please');

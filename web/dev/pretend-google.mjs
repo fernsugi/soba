@@ -112,12 +112,13 @@ async function work(sheet, method, rest, url, body) {
   try {
     const tabs = Object.keys(sheet.tabs).map((title, i) => ({ sheetId: 100 + i, title }));
     if (method === 'GET' && !rest) return { code: 200, body: { sheets: tabs.map((properties) => ({ properties })) } };
-    // The real one can do much more here, like moving or deleting rows. Soba only takes its own words out of one box, or paints a fresh sheet. So anything else is a mistake.
+    // The real one can do much more here, like moving or deleting rows. Soba only takes words out of one box, puts a mark behind them before they go, or paints a fresh sheet. So anything else is a mistake.
     if (rest === ':batchUpdate') {
       const [{ findReplace: f }, more] = JSON.parse(body).requests, { sheetId, startRowIndex: row, startColumnIndex: col } = f?.range ?? {}, tab = tabs.find((t) => t.sheetId === sheetId)?.title;
-      if (tab && !more && f.find && isDeepStrictEqual(f, { range: { sheetId, startRowIndex: row, endRowIndex: row + 1, startColumnIndex: col, endColumnIndex: col + 1 }, find: f.find, replacement: '', matchCase: true, matchEntireCell: true })) {
-        await sheet.takeOut({ tab, row: row + 1, col: col + 1 }, f.find);
-        return { code: 200, body: { replies: [{ findReplace: {} }] } };
+      const mark = / 🗑️ [\da-f]{8}$/, fine = f?.replacement === '' || f?.replacement?.replace(mark, '') === f?.find?.replace(mark, ''); // It only comes behind the same words, or goes away again.
+      if (tab && !more && f.find && fine && isDeepStrictEqual(f, { range: { sheetId, startRowIndex: row, endRowIndex: row + 1, startColumnIndex: col, endColumnIndex: col + 1 }, find: f.find, replacement: f.replacement, matchCase: true, matchEntireCell: true })) {
+        const hit = await sheet.takeOut({ tab, row: row + 1, col: col + 1 }, f.find, f.replacement);
+        return { code: 200, body: { replies: [{ findReplace: hit ? { occurrencesChanged: hit } : {} }] } };
       }
       const other = JSON.parse(body).requests.find((r) => r.repeatCell?.fields !== 'userEnteredFormat');
       return other ? no(400, 'INVALID_ARGUMENT', `Soba never asks for this: ${Object.keys(other)}`) : { code: 200, body: { replies: [] } };

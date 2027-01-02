@@ -218,10 +218,62 @@ test('wiping looks at the very same words, also in that very moment', async () =
   sheet.trouble = (what) => { if (what === 'takeOut') sheet.set('Bin', old.row, 2, 'A row that just moved here'); };
   await changed(soba.wipe(old)); assert.equal(sheet.get('Bin', old.row, 2), 'A row that just moved here', 'it stays, and nobody says “deleted”');
   sheet.trouble = null; sheet.set('Bin', old.row, 2, old.text);
-  sheet.takeOut = async () => {}; sheet.clear = async () => assert.fail('it never clears a box without looking');
+  sheet.takeOut = async () => 0; sheet.clear = async () => assert.fail('it never clears a box without looking');
   await assert.rejects(soba.wipe(old), /still in Bin/); assert.equal(sheet.get('Bin', old.row, 2), old.text, 'Google didn’t find the words? Then they stay, and Soba says so');
   const done = []; sheet.takeOut = async () => { done.push(1); throw new SobaError('No connection right now. Please try again.', { maybeSaved: true }); };
-  await assert.rejects(soba.wipe(old), (e) => e.maybeSaved); same([sheet.get('Bin', old.row, 2), done.length], [old.text, 1]);
+  await assert.rejects(soba.wipe(old), (e) => !e.maybeSaved && /try again/.test(e.message)); same([sheet.get('Bin', old.row, 2), done.length], [old.text, 1]);
+});
+test('two finished things say the very same: only the one you chose goes, in every moment', async () => {
+  const words = 'Task | What: Water the plants | Priority: Low | Status: Done | Until: (blank) | Note: Done', times = ['2026-12-26 09:00 JST', '2026-12-26 10:00 JST', '2026-12-26 11:00 JST'];
+  const start = async () => { const [sheet, soba] = make(); sheet.tabs.Bin = [['When', 'What'], ['2026-12-26 08:30 JST', 'Hi'], ...times.map((t) => [t, words]), ['2026-12-26 12:00 JST', 'Out | Your request: Tea? | Agent’s answer: Yes | Your reply: Thanks']]; return { sheet, soba, mine: (await soba.load()).bin.find((b) => b.time === times[1]) }; };
+  const moves = { up: (b) => b.splice(0, 1), down: (b) => b.unshift(['2026-12-26 08:00 JST', 'Something new']), swapped: (b) => b.splice(2, 3, b[4], b[2], b[3]), 'another time': (b) => { b[3] = ['2026-12-26 10:30 JST', words]; }, 'new words': (b) => { b[3] = [times[1], 'New words']; } };
+  for (const [name, move] of Object.entries(moves)) {
+    for (const when of ['before', 'mark', 'end', 'both']) { // The rows move before the first look, just before the mark, just before the end, or two times.
+      const { sheet, soba, mine } = await start(), want = structuredClone(sheet.tabs.Bin); let asks = 0;
+      const now = () => { move(sheet.tabs.Bin); move(want); };
+      if (when === 'before') now(); else sheet.trouble = (what) => { if (what === 'takeOut') { asks += 1; if (when === 'both' ? asks === 2 || asks === 3 : asks === (when === 'mark' ? 1 : 2)) now(); } };
+      const goes = ['end', 'both'].includes(when) && ['up', 'down', 'swapped'].includes(name), box = want[3]; // After the mark, it's still the right one, in its new row.
+      if (goes) { await soba.wipe(mine); box[1] = ''; } else await changed(soba.wipe(mine));
+      assert.deepEqual(sheet.tabs.Bin, want, `${name}, ${when}`);
+    }
+  }
+});
+test('the net drops in the middle of a delete: you still see the same words, without a mark, and a second try takes them. “Not sure” is only for the very last step', async () => {
+  const mark = / 🗑️ [\da-f]{8}$/, drop = (sheet, nth, arrives) => { const real = sheet.takeOut.bind(sheet); let n = 0; sheet.takeOut = async (...x) => { n += 1; if (n === nth && !arrives) throw new SobaError('No connection right now. Please try again.', { maybeSaved: true }); const hit = await real(...x); if (n === nth) throw new SobaError('No connection right now. Please try again.', { maybeSaved: true }); return hit; }; };
+  for (const [step, arrives, sure, left] of [[1, false, true, 'the words'], [1, true, true, 'a mark'], [2, false, false, 'a mark'], [2, true, false, 'nothing']]) {
+    const [sheet, soba] = make(), old = (await soba.load()).bin[1], want = structuredClone(sheet.tabs.Bin), take = sheet.takeOut; drop(sheet, step, arrives);
+    await assert.rejects(soba.wipe(old), (e) => !e.maybeSaved === sure); const box = sheet.get('Bin', old.row, 2), now = (await soba.load()).bin.find((b) => b.row === old.row);
+    assert.equal(box === '' ? 'nothing' : mark.test(box) ? 'a mark' : 'the words', left); assert.deepEqual(now, left === 'nothing' ? undefined : old);
+    const asked = []; sheet.takeOut = (...x) => { asked.push(x[2] ?? ''); return take.apply(sheet, x); };
+    if (now) { await soba.wipe(now); assert.equal(asked[0].replace(mark, ''), old.text, 'never two marks'); } want[old.row - 1][1] = ''; same(sheet.tabs.Bin, want);
+  }
+  const [sheet, soba] = make(), words = (await soba.load()).bin[0].text; sheet.tabs.Bin = [['When', 'What'], ['2026-12-26 09:00 JST', words], ['2026-12-26 10:00 JST', words], ['2026-12-26 11:00 JST', words]]; // The twin has the mark, and the net drops before it goes away again.
+  const before = (await soba.load()).bin, mine = before[1]; drop(sheet, 2, false); sheet.trouble = (what, x) => { if (what === 'takeOut' && x) { sheet.trouble = null; sheet.tabs.Bin.splice(1, 1); } };
+  await assert.rejects(soba.wipe(mine), (e) => !e.maybeSaved); const after = (await soba.load()).bin; assert.deepEqual(after.map((b) => [b.time, b.text]), before.slice(1).map((b) => [b.time, b.text])); assert.match(sheet.get('Bin', 3, 2), mark);
+  await soba.wipe(after[1]); assert.deepEqual(sheet.tabs.Bin, [['When', 'What'], ['2026-12-26 10:00 JST', words], ['2026-12-26 11:00 JST', '']]);
+});
+test('two with the same words and the same time: nobody can tell them apart, so both stay, and Soba says why', async () => {
+  const words = 'Task | What: Water the plants | Priority: Low | Status: Done | Until: (blank) | Note: Done', time = '2026-12-26 10:00 JST', other = '2026-12-26 09:00 JST', alike = /tell them apart/;
+  const start = async (first) => { const [sheet, soba] = make(); sheet.tabs.Bin = [['When', 'What'], [first, words], [time, words], ['2026-12-26 11:00 JST', 'Hi']]; const { bin } = await soba.load(); return { sheet, soba, bin, mine: bin[1] }; };
+  const stays = async ({ sheet, soba, mine }, seen) => { await assert.rejects(soba.wipe(mine, seen), (e) => e.changed && !e.maybeSaved && alike.test(e.message)); };
+  const one = await start(time), before = structuredClone(one.sheet.tabs.Bin); one.sheet.trouble = (what) => assert.ok(what !== 'takeOut', 'it doesn’t even try'); await stays(one); same(one.sheet.tabs.Bin, before);
+  one.sheet.set('Bin', 2, 2, `${words} 🗑️ 1a2b3c4d`); await stays(one); assert.equal(one.sheet.get('Bin', 3, 2), words, 'you don’t see that mark, so they’re still the same for you');
+  for (const nth of [1, 2]) { // The second one comes in that very moment, before the mark or before the last look: then the first one gets its own words back.
+    const late = await start(other); let asks = 0; const read = late.sheet.read.bind(late.sheet); late.sheet.read = async (...x) => { asks += 1; if (nth === 2 && asks === 2) late.sheet.set('Bin', 2, 1, time); return read(...x); };
+    if (nth === 1) late.sheet.trouble = (what) => { if (what === 'takeOut') late.sheet.set('Bin', 2, 1, time); };
+    await stays(late); same(late.sheet.tabs.Bin, before);
+  }
+  const gone = await start(time); gone.sheet.tabs.Bin.splice(1, 1, ['2026-12-26 08:00 JST', 'Hi']); const left = structuredClone(gone.sheet.tabs.Bin); // You saw two, and a helper took one of them away a blink ago. Was it yours?
+  await stays(gone, gone.bin); same(gone.sheet.tabs.Bin, left); await gone.soba.wipe((await gone.soba.load()).bin[1]); assert.equal(gone.sheet.get('Bin', 3, 2), '', 'you looked again, and there’s only one: it goes');
+});
+test('the twin with the mark moves once more: it still gets its own words back', async () => {
+  const words = 'Hi there', [sheet, soba] = make(); sheet.tabs.Bin = [['When', 'What'], ['2026-12-26 08:00 JST', 'A'], ['2026-12-26 09:00 JST', words], ['2026-12-26 10:00 JST', words]]; const mine = (await soba.load()).bin[1]; let asks = 0;
+  sheet.trouble = (what) => { if (what === 'takeOut' && (asks += 1) < 4) { if (asks === 1) sheet.tabs.Bin.splice(1, 1); else sheet.tabs.Bin.splice(1, 0, [`2026-12-26 07:0${asks} JST`, 'B']); } };
+  await changed(soba.wipe(mine)); assert.equal(asks, 4); assert.deepEqual(sheet.tabs.Bin.slice(-2), [['2026-12-26 09:00 JST', words], ['2026-12-26 10:00 JST', words]]);
+});
+test('words in Bin that look like a formula stay, and Soba says so', async () => {
+  const [sheet, soba] = make();
+  for (const odd of ['=1+1', '+1 for tea', "'quoted'"]) { sheet.set('Bin', 2, 2, odd); await assert.rejects(soba.wipe((await soba.load()).bin.find((b) => b.row === 2)), /still in Bin/); assert.equal(sheet.get('Bin', 2, 2), odd); }
 });
 test('Bin reads everything back, word for word', async () => {
   const soba = new Soba(new DemoSheet()), s = await soba.load();

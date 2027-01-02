@@ -109,6 +109,8 @@ const width = (grid) => grid.reduce((n, row) => Math.max(n, row.length), 0);
 export class SobaError extends Error {
   constructor(text, marks = {}) { super(text); Object.assign(this, marks); }
 }
+/** Behind the words that are about to go, before a number that's nowhere else. Did the net drop in the middle? Then it's still in the sheet, but Soba never shows it. */
+const GOING = ' 🗑️ ', unmarked = (words) => words.replace(/ 🗑️ [\da-f]{8}$/, '');
 const changed = () => new SobaError(say('Someone just updated this. Take another look, then try again.'), { changed: true });
 const unsure = (marks) => new SobaError(say('The connection dropped while saving. Check if it’s there before you do it again.'), { ...marks, maybeSaved: true });
 
@@ -339,7 +341,7 @@ export const KINDS = ['Questions', 'Requests', 'Tasks', 'Drafts', 'Other'];
 export const kindNames = () => [say('Questions'), say('Requests'), say('Tasks'), say('Drafts'), say('Other')];
 /** One finished row in Bin. */
 export class Binned {
-  constructor(row, time, text) { this.row = row; this.time = time; this.text = text; this.item = Binned.#read(text); }
+  constructor(row, time, text) { this.row = row; this.time = time; this.text = unmarked(text); this.item = Binned.#read(this.text); }
   /** The saved words as an item again. Null when a helper saved them in another way: then you see them just as they are. */
   static #read(text) {
     const cut = text.indexOf(' | '), tab = text.slice(0, Math.max(cut, 0)).trim();
@@ -425,7 +427,7 @@ export class Snapshot {
 /**
  * Each write reads the boxes first and stops if someone changed them. Then it looks once more: did someone change them in that very moment? Then it takes its words out again.
  * `backend` is where the boxes live: Google Sheets, or made-up data. It can read(areas), write(area, values),
- * clear(area), append(area, row) and takeOut(area, words), which empties one box if it still says exactly these words.
+ * clear(area), append(area, row) and takeOut(area, words, instead), which empties one box if it still says exactly these words, or puts others there, and gives 1 when it did.
  * Words are stored just as typed, so “=1+1” never becomes a formula.
  * It can do nothing else. So whatever goes wrong here, no row ever moves or goes away.
  */
@@ -521,17 +523,31 @@ export class Soba {
     });
     this.#tried.delete(key);
   }
-  /** Wipes the words of one finished item in Bin, for good. Only its time stays, so every row keeps its place, and a helper who saves something in that very moment loses nothing. */
-  async wipe({ row, time, text }) {
-    const spot = { tab: 'Bin', row, col: 2, rows: 1, cols: 1 }, now = async () => { const [line] = await this.backend.read([{ ...spot, col: 1, cols: 2 }]); return at(line, 1, 1) === time ? at(line, 1, 2) : null; };
-    if (await now() !== text) throw changed(); // Your helpers made the Book, and the rows moved? Then this could be something else.
+  /**
+   * Wipes the words of one finished item in Bin, for good. Only its time stays, so every row keeps its place, and a helper who saves something in that very moment loses nothing.
+   * Two finished things can have the very same words, and the rows can move in any moment. So the box gets a mark first, one that's nowhere else. Is the right time next to it? Only then Soba empties the box with that mark, in the row where it is by now.
+   * Do two have the same words and the same time? Nobody can tell them apart, so both stay. `seen` is Bin as you saw it when you tapped: a helper may have moved one of the two away a blink ago.
+   */
+  async wipe({ row, time, text }, seen = []) {
+    const spot = { tab: 'Bin', row, col: 2, rows: 1, cols: 1 }, marked = text + GOING + crypto.randomUUID().slice(0, 8), all = async () => (await this.backend.read([{ tab: 'Bin' }]))[0];
+    const mine = (when, words) => when === time && unmarked(words) === text, here = (lines) => mine(at(lines, row, 1), at(lines, row, 2)), two = (lines) => lines.filter((l, i) => mine(at(lines, i + 1, 1), at(lines, i + 1, 2))).length > 1;
+    const alike = () => new SobaError(say('Two things in Bin say the same, with the same time. Soba can’t tell them apart, so both are still there. You can clear one in your sheet.'), { changed: true });
+    const safe = (e) => { throw Object.assign(e, { maybeSaved: false }); }; // The net drops before the last step? No words are gone yet, for sure. So you just try again.
+    const lines = await all(), old = at(lines, row, 2);
+    if (!here(lines)) throw changed(); // Your helpers made the Book, and the rows moved? Then this could be something else.
+    if (two(lines) || seen.filter((b) => mine(b.time, b.text)).length > 1) throw alike();
     this.beforeWrite();
-    await saving(() => this.backend.takeOut(spot, text));
-    await afterSaving(async () => {
-      const words = await now();
-      if (words === text) throw new SobaError(say('Soba can’t delete this one, so it’s still in Bin. You can clear it in your sheet.'), { changed: true }); // Google's search skips some boxes, like one with a formula. Clearing it in another way could hit the wrong words, if the rows move in that very moment. So it stays.
-      if (words !== '') throw changed(); // The row moved away in that very moment? Then the words are still somewhere, and nobody says “deleted”.
-    });
+    // Words that begin like a formula could turn into one, so those stay. And Google's search skips some boxes, like one with a formula. Clearing one in another way could hit the wrong words, if the rows move in that very moment.
+    const hit = /^[=+']/.test(text) ? 0 : await this.backend.takeOut(spot, old, marked).catch(safe);
+    if (hit !== 1) throw here(await all()) ? new SobaError(say('Soba can’t delete this one, so it’s still in Bin. You can clear it in your sheet.'), { changed: true }) : changed();
+    for (let i = 0; i < 3; i += 1) { // It moved in that very moment? Then it's in another row now.
+      const now = await all(), n = now.findIndex((l) => l[1] === marked) + 1, right = at(now, n, 1) === time, twins = right && two(now), box = { ...spot, row: n };
+      if (!n) break; // Someone wrote something new there.
+      this.beforeWrite();
+      if (right && !twins) { if (await saving(() => this.backend.takeOut(box, marked)) === 1) return; }
+      else if (await this.backend.takeOut(box, marked, old).catch(safe) === 1) throw twins ? alike() : changed(); // Not the one you chose, or nobody can tell? Then it gets its own words back.
+    }
+    throw changed();
   }
 
   /** “New rules are out!”: which house rules in this sheet still have our own old words? A sheet without the Soba tab has none. */

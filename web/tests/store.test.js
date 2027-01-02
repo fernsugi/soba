@@ -117,6 +117,20 @@ test('Undo writes nothing, waiting it out saves', async () => {
   await wait(10);
   assert.equal(store.data.items.Task.length, 1);
 });
+test('a delete that didn’t work hides nothing: are your words really gone? Then you still hear about it', async () => {
+  for (const drops of [false, true]) {
+    const { store, sheet } = await make(); await store.ask('Tea?'); const { col } = store.data.items.Out.find((i) => i.cells[0] === 'Tea?');
+    sheet.tabs.Bin.push([stamp(new Date()), 'Out | Your request: Tea? | Agent’s answer: (blank) | Your reply: (blank)']); [3, 4, 5].forEach((row) => sheet.set('Out', row, col, '')); await store.refresh(); assert.equal(store.notice, null);
+    const old = store.data.bin.find((b) => b.item?.cells[0] === 'Tea?'), over = () => sheet.set('Bin', old.row, 2, 'Someone else’s words'); // Written over, so your words are nowhere now.
+    if (drops) sheet.trouble = (what) => { if (what === 'takeOut') { over(); no('No connection right now. Please try again.', { maybeSaved: true })(); } }; else over(); // Or just when the net drops, before anything can be gone.
+    assert.equal(await store.wipe(old), false); sheet.trouble = null; await store.refresh(); assert.match(store.notice ?? 'nothing', /Your request: Tea\?/);
+  }
+});
+test('you see two that are just the same, and a helper takes one away while you tap: the other one stays', async () => {
+  const { store, sheet } = await make(), line = ['2026-12-26 10:00 JST', 'Hi there']; sheet.tabs.Bin = [['When', 'What'], [...line], [...line]]; await store.refresh();
+  sheet.tabs.Bin = [['When', 'What'], ['2026-12-26 09:00 JST', 'A'], [...line]]; assert.equal(await store.wipe(store.data.bin[1]), false); assert.match(store.toast.text, /tell them apart/); assert.equal(sheet.get('Bin', 3, 2), 'Hi there');
+  await store.refresh(); assert.equal(await store.wipe(store.data.bin[1]), true); assert.equal(sheet.get('Bin', 3, 2), '');
+});
 test('a wiped one leaves Bin at once, comes back when it didn’t work, and its words are in no note', async () => {
   const { store, sheet } = await make(), old = store.data.bin[0], has = () => store.data.bin.some((b) => b.text === old.text), { trouble } = sheet;
   sheet.trouble = offline; const no = store.wipe(old); assert.equal(has(), false); assert.ok(!JSON.stringify(store.unsentWords).includes(old.title));
