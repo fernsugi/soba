@@ -1,0 +1,1 @@
+- Every task says how many checks it needs now. Small things: your AI looks again itself. Normal things: one friend looks. Big things: two friends. A task isn’t done before all its checks are in.

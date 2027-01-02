@@ -1,4 +1,5 @@
 - New house rule for your AIs, to help keep your new words safe. An AI takes your reply out in one single step, and only if it’s still the same. Did you change your mind in that moment? Then your new words stay, and the AI looks again.
+- We tried that rule with small AIs and made-up words. With the first words they still used “clear”, and a new reply was lost. Now the rule says it plainly, and they kept it.
 - You send a photo? Your AIs open it only when the job needs it and they’re allowed to. They never guess what’s in it.
 - Your AIs may use your own browser for a job, if you let them: in one new tab, and nothing else.
 - Two big steps that belong together? Your AI can ask for both in one question. Your yes counts only for the steps it names. Does a step need its own “Allow” or its own yes? Then it still asks for that. Your AIs get no new permissions.
