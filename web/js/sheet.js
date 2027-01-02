@@ -2,6 +2,7 @@
 // The same rules as in the iPhone app. No page code in here, so it can be tested on its own.
 
 import { bare } from './marks.js';
+import { dayLine, half, oldRules } from './rules.js';
 import { language, say } from './words.js';
 
 /** The four tabs with one item per column, and the labels of their boxes from row 3 down. */
@@ -517,6 +518,40 @@ export class Soba {
       await this.backend.clear(boxes(item));
     });
     this.#tried.delete(key);
+  }
+
+  /** “New rules are out!”: which house rules in this sheet still have our own old words? A sheet without the Soba tab has none. */
+  async oldRules() {
+    try { return await oldRules((await this.backend.read([{ tab: 'Soba' }]))[0], stamp(this.clock())); }
+    catch (e) { if (e.noTab) return []; throw e; }
+  }
+  /**
+   * Changes exactly the rules in this list, the one you just saw. First it saves all their old words in Bin and reads that copy back. Is anything in them different by now, before or after that? Then it stops, and no rule changes.
+   * The new day comes last, when all the other rules are in and read back. Until then the old day stays, with “not finished yet” behind it. So nobody takes half of the rules for all of them.
+   */
+  async updateRules(list) {
+    if (!list.length) return;
+    const day = dayLine(list), wait = day && half(day.old);
+    if (!day) throw new SobaError(say('In your sheet, the line that says when the rules changed is different. Your AIs look there for new rules. So Soba changes nothing here.'));
+    const still = async () => { const [grid] = await this.backend.read([{ tab: 'Soba' }]); if (list.some((r) => at(grid, r.row, 2) !== r.label || at(grid, r.row, 3) !== r.old)) throw changed(); };
+    await still();
+    await this.#add('Bin', 1, 2, [stamp(this.clock()), `Old house rules | ${list.map((r) => `${r.label}: ${r.old}`).join(' | ')}`]);
+    await still();
+    let begun = false;
+    const put = async ({ row, label }, old, words) => {
+      const [now] = await this.backend.read([{ tab: 'Soba', row, col: 2, rows: 1, cols: 2 }]); // Once more, right before. So a word that someone wrote there a moment ago stays.
+      if (at(now, 1, 1) !== label || at(now, 1, 2) !== old) throw changed();
+      if (old === words) return;
+      this.beforeWrite(); begun = true;
+      await this.backend.write({ tab: 'Soba', row, col: 3, rows: 1, cols: 1 }, [[words]]);
+    };
+    const all = async (want) => { const [grid] = await this.backend.read([{ tab: 'Soba' }]); if (list.some((r) => at(grid, r.row, 2) !== r.label || at(grid, r.row, 3) !== want(r))) throw changed(); };
+    try {
+      await put(day, day.old, wait);
+      for (const r of list) if (r !== day) await put(r, r.old, r.words);
+      await all((r) => (r === day ? wait : r.words));
+      await put(day, wait, day.words); await all((r) => r.words);
+    } catch (e) { throw !begun ? e : new SobaError(say('It stopped in the middle, so some rules may still be old. Your old words are safe in Bin. Tap “New rules are out!” to finish.'), { changed: true, signedOut: e.signedOut, keyEnded: e.keyEnded }); }
   }
 
   async #same(item) {

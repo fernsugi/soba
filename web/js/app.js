@@ -5,6 +5,7 @@ import { bowl, face, fileSign, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
 import { bare, marks, rows as inRows } from './marks.js';
+import { difference } from './rules.js';
 import { around, filled, FULL, has, hint, KINDS, kindNames, noName, PRIORITIES, saysSend, short, STATUSES, shown as label, voices, when } from './sheet.js';
 import { choices, days, language, preference, say, useLanguage } from './words.js';
 
@@ -45,7 +46,7 @@ export function start(store, root) {
   let known = {}; // The files in your sheet, and the photos you looked at.
   let shelves = new Map(); // Photos and files that you didn't send yet, for each box.
   const scrolls = new Map(), folds = new Set(), finds = {}, shown = {};
-  let drawn = [], card = null, gone = null, seenUndo = 0, dialog = null, menu = false, edit = null, live = null, pause = 0;
+  let drawn = [], card = null, gone = null, seenUndo = 0, dialog = null, menu = false, edit = null, live = null, pause = 0, shutting = false;
   /** In a wide window: the page that opened by itself, and which row is open. */
   let auto = null, here = null;
 
@@ -59,8 +60,12 @@ export function start(store, root) {
     update();
     focusPage();
   }
-  /** The pages before the one you read, and a file is something you read, too. In a wide window they stay open next to it. */
-  const shelf = () => { const n = place.pages.findIndex((p) => !p.room || p.file); return n < 0 ? place.pages : place.pages.slice(0, n); };
+  /** A photo or a file opens in a little window on top of the page you're on. That page stays as it was. */
+  const onTop = () => place.pages.at(-1)?.file;
+  const below = () => (onTop() ? place.pages.slice(0, -1) : place.pages);
+  const openFile = (file) => { place = { ...place, pages: [...below(), { file }] }; trail.length = step + 1; trail.push(place); step += 1; history.pushState(step, ''); [menu, way] = [false, null]; update(); };
+  /** The pages before the one you read. In a wide window they stay open next to it. */
+  const shelf = () => { const pages = below(), n = pages.findIndex((p) => !p.room); return n < 0 ? pages : pages.slice(0, n); };
   const open = (page) => go({ ...place, pages: [...(WIDE.matches ? shelf() : place.pages), page] });
   /** The arrow on a page leads to the page it belongs to. Often that's the one before. Did you come from another tab? Then it isn't. */
   function back() {
@@ -77,9 +82,10 @@ export function start(store, root) {
     store.typing(false); edit = null; update();
   }
   addEventListener('popstate', (e) => {
-    const to = Number.isInteger(e.state) && trail[e.state] ? e.state : 0;
-    [menu, edit, way] = [false, null, to < step ? 'back' : 'open'];
-    step = to; place = trail[to];
+    const to = Number.isInteger(e.state) && trail[e.state] ? e.state : 0, { tab } = place, pages = below();
+    const back = to < step; step = to; place = trail[to]; shutting = false;
+    if (tab === place.tab && pages.length === below().length && below().every((p, i) => p === pages[i])) { [menu, way] = [false, null]; update(); return; } // Only the little window with a file came or went.
+    [menu, edit, way] = [false, null, back ? 'back' : 'open'];
     store.typing(false);
     update();
     focusPage();
@@ -340,8 +346,10 @@ export function start(store, root) {
     return {
       title: !store.data ? 'Soba' : alone ? say('Welcome!') : n === 0 ? say('All clear') : things(n), big: store.data && !top && !alone, first: top, alone,
       content: () => (alone && !WIDE.matches ? firstStep() : WIDE.matches ? [ // Here the first one is open already, on the right.
+        store.newRules && newRules(),
         n > 0 && rows(mine.map(itemRow)), team.length > 0 && [heading(say('With the team')), rows(team.map(itemRow))], !n && !team.length && quiet(say('What you ask shows up here.')),
       ] : [
+        store.newRules && newRules(),
         top ? focusCard(top) : h('div', { class: 'clear', key: 'clear' }, bowl(mood()), h('p', { class: 'big' }, say('Nothing needs you')), h('p', { class: 'soft' }, say('Enjoy your noodles.'))),
         next.length > 0 && [heading(say('Next')), rows(next.map(itemRow))],
         team.length > 0 && [heading(say('With the team')), rows(team.map(itemRow))],
@@ -380,6 +388,16 @@ export function start(store, root) {
     ghost.animate([{}, { transform: 'translateX(-60%)', opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).finished.finally(() => ghost.remove());
   }
 
+  /** Our house rules have new words, and this sheet still has the old ones. One quiet line tells you. Nothing changes before you tap. */
+  const rulesPage = () => (!store.oldRules.length ? quiet(say('Your rules are up to date.')) : [
+    h('p', { class: 'words' }, store.halfRules ? say('Last time it stopped in the middle. Tap the button to finish. Here you see what’s left.') : say('Your AIs work by the rules in your sheet. Some of them have better words now. Here you see what changes.')),
+    store.canUpdateRules ? [h('p', { class: 'words' }, say('Your old rules go to Bin first. Rules that you changed yourself stay as they are.')), button(say('Update my rules'), () => { back(); store.updateRules(); }, 'gold', { key: 'update' })]
+      : [h('p', { class: 'words' }, say('In your sheet, the line that says when the rules changed is different. Your AIs look there for new rules. So Soba changes nothing here.')), h('p', { class: 'words' }, say('Want the new rules? Ask your AIs on Home: “Please bring our Soba rules up to date.”')),
+        h('a', { class: 'plain wide', key: 'rules', href: 'https://github.com/fernsugi/soba/blob/main/docs/house-rules.md', target: '_blank', rel: 'noopener noreferrer' }, icon('open'), say('See the newest rules'))],
+    store.newRules && !store.halfRules && button(say('Later'), () => { back(); store.rulesLater(); }, '', { key: 'later' }),
+    store.oldRules.map((r) => { const { news, gone } = difference(r); return h('article', { class: 'card rule', key: `rule-${r.row}` }, h('h2', { class: 'head' }, r.label), filled(news) && h('div', { class: 'part' }, h('h3', {}, say('New')), fold(`new-${r.row}`, news)), filled(gone) && h('div', { class: 'part' }, h('h3', {}, say('Old')), fold(`old-${r.row}`, gone))); }),
+  ]);
+  const newRules = () => h('div', { class: 'card rows', key: 'rules' }, row({ symbol: 'again', title: say('New rules are out! 🍱'), state: store.halfRules ? say('Not finished yet. Tap to finish it.') : say('See what’s new for your AIs'), onclick: () => open({ room: 'rules' }) }));
   /** Hall or Bin got very long? Then one quiet line offers to make your Book, because your AIs move the old rows then. It waits while the Book is on its way. */
   function tooLong(tab) {
     return !store.data?.bookOnItsWay && store.data?.[tab.toLowerCase()].length > FULL && h('div', { class: 'card rows', key: 'long' }, row({ symbol: 'newbook', title: tab === 'Hall' ? say('Hall is getting long') : say('Bin is getting long'),
@@ -421,6 +439,7 @@ export function start(store, root) {
   function more() {
     const line = (room, name, symbol, count) => h('button', { type: 'button', key: room, class: 'row slim', onclick: () => open({ room }) }, icon(symbol, 'lead'), h('span', { class: 'title' }, name), count !== undefined && h('span', { class: 'soft' }, count), icon('go', 'end'));
     return { title: say('More'), content: () => [
+      store.oldRules.length > 0 && newRules(),
       rows(rooms().map(([room, name, symbol]) => line(room, name, symbol, many(room)))),
       lastLine(),
     ] };
@@ -432,7 +451,6 @@ export function start(store, root) {
   const many = (room) => (room === 'files' ? files() : store.data?.[room])?.length;
   const fileName = (f) => (filled(f.name) ? f.name : { words: say('A Google Doc'), table: say('A Google Sheet'), slides: say('Google Slides') }[f.kind] ?? say('A file in Google Drive'));
   const aboutFile = (f) => [f.from ?? say('Your team'), f.when, f.site].filter(filled).join(' · ');
-  const openFile = (f) => go({ ...place, pages: [...place.pages, { room: `file-${f.id}`, file: f }] }); // On top of the page that talks about it.
   /** The photo itself when Soba saved it. Before that, and for all other files, a small sign. */
   const look = (f) => { const paint = known.photos?.get(f.id); return paint ? h('canvas', { class: 'thumb', key: 'photo', role: 'img', 'aria-label': fileName(f), born: paint }) : fileSign(f.kind); };
   async function fetchPhoto(f) {
@@ -463,27 +481,38 @@ export function start(store, root) {
     } finally { pic.close(); }
   }
   async function shareFile(f) {
-    if (navigator.share) { try { await navigator.share({ title: fileName(f), url: f.url }); } catch { /* You closed the window. */ } return; }
-    try { await navigator.clipboard.writeText(f.url); store.say(say('The link is copied.')); } catch { store.say(say('Copying didn’t work.')); }
+    if (navigator.share) { try { await navigator.share({ title: fileName(f), url: f.url }); store.say(say('Only people who may see the file can open it.'), 6); } catch { /* You closed the window. */ } return; }
+    try { await navigator.clipboard.writeText(f.url); store.say(say('The link is copied. Only people who may see the file can open it.'), 6); } catch { store.say(say('Copying didn’t work.')); }
   }
   /** The files that a text talks about, each on a small card. A photo that Soba saved shows itself there. */
   const fileCards = (text, how) => { const all = filesIn(text, how).filter((f) => f.id !== store.sheetID); return all.length > 0 && h('div', { class: 'filecards', key: `cards-${all[0].id}` }, all.map(fileCard)); };
   const fileCard = (f) => { const all = files().find((x) => x.id === f.id) ?? f; fetchPhoto(all); return h('button', { type: 'button', key: `file-${f.id}`, class: 'card filecard', onclick: () => openFile(all) }, look(all), h('span', { class: 'title' }, fileName(all)), icon('go', 'end')); };
-  function onefile({ file: old }) {
-    const f = files().find((x) => x.id === old.id) ?? old;
+  let since = 0, aside = false;
+  /** One photo or file in its little window: the photo first, then its name and what you can do with it. A tap next to it closes it, and so do Esc, the browser's Back and the x. */
+  function fileWindow(old) {
+    const f = files().find((x) => x.id === old.id) ?? old, note = store.toast && !store.toast.undo && store.toast.text;
     fetchPhoto(f);
+    const shut = () => { if (!shutting) { shutting = true; back(); } }; // Two quick taps never go back two pages.
+    const next = (e) => { // Is it next to the window? The dark around it belongs to the window, see `.onefile::before`.
+      const r = e.currentTarget.getBoundingClientRect(); return e.target === e.currentTarget && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+    };
     const door = (href, picture, words) => h('a', { class: 'act', href, target: '_blank', rel: 'noopener noreferrer' }, icon(picture), words);
-    return { content: () => [h('div', { class: 'onefile', key: f.id }, h('h1', { class: 'name', tabindex: -1 }, fileName(f)), look(f), h('p', { class: 'soft' }, aboutFile(f)), f.url && f.kind === 'photo' && known.photos?.get(f.id) === false && h('p', { class: 'soft', key: 'closed' }, say('Soba can’t show this photo here. Tap “Open” to see it.'))),
-      h('div', { class: 'filedo', key: 'do' }, f.url ? [h('div', { class: 'acts' }, door(f.url, 'open', say('Open')), f.get && door(f.get, 'down', say('Download')), h('button', { type: 'button', class: 'act', onclick: () => shareFile(f) }, icon('share'), say('Share'))),
-        quiet(say('Soba shares only the link. Only people who may see the file can open it.'))] : quiet(say('This is made-up data, so the file isn’t saved.')))] };
+    return h('dialog', { key: `file-${f.id}`, class: known.photos?.get(f.id) ? 'onefile photo' : 'onefile', 'aria-labelledby': 'file',
+      onpointerdown: (e) => { aside = next(e) && e.timeStamp - since > 350; }, onclick: (e) => { if (aside && next(e)) shut(); }, // The second tap of a double tap, or a mouse that only ends up there, doesn't close it.
+      oncancel: (e) => { e.preventDefault(); shut(); }, onclose: (e) => { if (e.target.isConnected) shut(); }, born: (el) => { since = performance.now(); aside = false; el.showModal(); }, leave: (el) => el.close() }, // Closed like this, the keyboard goes back to where it was.
+      h('div', { class: 'inside' }, look(f), h('h2', { id: 'file', tabindex: -1, autofocus: true }, fileName(f)), h('p', { class: 'soft' }, aboutFile(f)),
+        f.url && f.kind === 'photo' && known.photos?.get(f.id) === false && h('p', { class: 'soft', key: 'closed' }, say('Soba can’t show this photo here. Tap “Open” to see it.')),
+        f.url && h('div', { class: 'acts' }, door(f.url, 'open', say('Open')), f.get && door(f.get, 'down', say('Download')), h('button', { type: 'button', class: 'act', onclick: () => shareFile(f) }, icon('share'), say('Share'))),
+        h('p', { class: 'quiet', role: 'status' }, note || !f.url && say('This is made-up data, so the file isn’t saved.'))),
+      h('button', { type: 'button', class: 'round', 'aria-label': say('Close'), onclick: shut }, icon('close')));
   }
   function room(name) {
-    if (name.startsWith('file-')) return onefile(place.pages.findLast((p) => p.room === name));
     if (name === 'files') { const list = files(), n = shown.files ?? 40; return { name: say('Files'), content: () => (list.length ? [
       rows(list.slice(0, n).map((f) => h('button', { type: 'button', key: f.id, class: 'row filerow', onclick: () => openFile(f) }, look(f), h('span', { class: 'lines' }, h('span', { class: 'title' }, fileName(f)), h('span', { class: 'state' }, aboutFile(f))), icon('go', 'end')))),
       list.length > n && button(say('Show older'), () => { shown.files = n + 40; update(); }),
     ] : h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('No files yet!')), h('p', { class: 'soft' }, say('Add one with the + on Home. Files from your AIs show up here, too.')))) }; }
     if (name === 'invite') return { name: say('Invite an AI'), content: inviting };
+    if (name === 'rules') return { name: say('New rules'), content: rulesPage };
     if (name === 'book') return book();
     if (name === 'bros') return { name: say('The bros'), content: () => (!store.data.bros.length ? firstBro() : [rows(store.data.bros.map((b) => h('article', { class: 'bro', key: b.name }, face(color(b.name), !filled(b.now)),
       h('h2', {}, b.name), h('p', { class: filled(b.now) ? 'busy' : 'soft' }, filled(b.now) ? linked(b.now) : say('Free right now')), filled(b.role) && fold(`bro-${b.name}`, b.role)))), store.isDemo && quiet(say('They’re only made up here. Soba works with the real ones, but it isn’t made by OpenAI, Anthropic or Google.')), link(say('Invite an AI'), 'open', () => open({ room: 'invite' }), { class: 'plain wide' })]) };
@@ -634,13 +663,13 @@ export function start(store, root) {
 
   function main() {
     live = null;
-    const tops = shelf(), read = place.pages.length > tops.length ? place.pages.at(-1) : null, desk = DESK.matches;
+    const pages = below(), tops = shelf(), read = pages.length > tops.length ? pages.at(-1) : null, desk = DESK.matches;
     const at = tops.at(-1)?.room ?? (desk && place.tab === 'more' ? 'bin' : place.tab);
-    const reading = (p) => (p.file ? onefile(p) : p.old ? binned(p) : p.leaf ? leaf(p) : itemPage(p)), name = (p) => (p.file ? p.room : p.old ? `bin-${p.old.row}` : p.leaf ? `leaf-${p.leaf.row}` : p.item.id);
+    const reading = (p) => (p.old ? binned(p) : p.leaf ? leaf(p) : itemPage(p)), name = (p) => (p.old ? `bin-${p.old.row}` : p.leaf ? `leaf-${p.leaf.row}` : p.item.id);
     const list = () => ({ home, hall, tasks, more }[at]?.() ?? room(at));
     here = null;
     if (!desk) {
-      const key = [place.tab, ...place.pages.map((p) => p.room ?? (p.item ? `${p.item.tab}-${p.item.col}` : name(p)))].join('/'), page = read ? reading(read) : list();
+      const key = [place.tab, ...pages.map((p) => p.room ?? (p.item ? `${p.item.tab}-${p.item.col}` : name(p)))].join('/'), page = read ? reading(read) : list();
       return [pane(page, key, { free: !!page.title, top: page.title ? h('header', { class: 'header' }, h('div', {}, h('h1', { tabindex: -1 }, page.title), status()),
         h('span', { class: page.big || !store.data ? 'mood off' : 'mood' }, bowl(mood()))) : over(page) }), tabs()];
     }
@@ -659,7 +688,7 @@ export function start(store, root) {
     const right = open ? reading(open) : { content: () => (page.alone ? firstStep() : h('div', { class: 'clear', key: 'clear' }, bowl(mood()), at === 'home' ? [h('p', { class: 'big' }, say('Nothing needs you')), h('p', { class: 'soft' }, say('Enjoy your noodles.'))]
       : page.some !== 0 && h('p', { class: 'soft' }, say('Pick one on the left.')))) };
     return [side(at), pane(page, `list-${at}`, { as: 'section', look: 'list', top: titled(page), note: false }),
-      pane(right, open ? `read-${here}` : `none-${at}`, { look: 'reading', note: false, top: h('header', { class: 'header over' }, toast(), open?.file && link(say('Back'), 'back', back), right.menu && right.menu.map(([label, symbol, act]) => link(label, symbol, act))) })];
+      pane(right, open ? `read-${here}` : `none-${at}`, { look: 'reading', note: false, top: h('header', { class: 'header over' }, toast(), right.menu && right.menu.map(([label, symbol, act]) => link(label, symbol, act))) })];
   }
 
   const things = (n) => (n === 1 ? say('1 thing for you') : say('{n} things for you', { n }));
@@ -747,7 +776,7 @@ export function start(store, root) {
     if (was === 'open' && (store.phase !== 'open' || store.who !== whose)) forget(); // Someone else at this computer starts fresh, too.
     was = store.phase; whose = store.who; wanted = new Set();
     const parts = store.phase === 'open' ? main() : [welcome()], look = store.phase !== 'open' ? 'app start-page' : !DESK.matches ? 'app' : parts.length > 2 ? 'app desk three' : 'app desk';
-    const next = [h('div', { class: look, key: 'app' }, parts), windows()].filter(Boolean);
+    const next = [h('div', { class: look, key: 'app' }, parts), store.phase === 'open' && store.data && onTop() && fileWindow(onTop()), windows()].filter(Boolean);
     const busy = document.activeElement !== document.body;
     draw(root, drawn, next);
     drawn = next;
