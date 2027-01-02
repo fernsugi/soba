@@ -86,11 +86,12 @@ test('anything that isn’t a real picture never counts: an SVG, a web address, 
   for (const words of ['', 'https://example.com/a.png', 'data:image/svg+xml;base64,AAAA', 'data:text/html;base64,AAAA', DOT.slice(0, -5), `${DOT}<b>`, '=IMAGE("x")', 'data:image/png;base64,', '#REF!']) assert.equal(await team(ALBUM, tabs('a1'), cells(words), CLOSED).g.photo('a1'), null, words);
   for (const empty of [{}, { valueRanges: [{}] }]) assert.equal(await team(ALBUM, tabs('a1'), [200, empty], CLOSED).g.photo('a1'), null);
 });
-test('Soba offers its own sheet for the pictures only in your own sheet, and makes it only after your tap', async () => {
-  for (const [answers, yes] of [[[NONE, [200, { ownedByMe: true }]], true], [[NONE, [200, { ownedByMe: false }]], false], [[NONE, [200, {}]], false], [[ALBUM, tabs()], false]]) assert.equal(await team(...answers).g.wantsPictures(), yes);
+test('Soba offers its own sheet for the pictures as long as there is none, and makes it only after your tap', async () => {
+  for (const [answers, yes] of [[[NONE], true], [[ALBUM, tabs()], false]]) assert.equal(await team(...answers).g.wantsPictures(), yes);
   const { asked, g } = team(NONE, CLOSED, NONE, [200, { files: [{ id: 'f1' }] }], [200, { id: 'album' }], ALBUM, tabs('a1'), cells(DOT)); await g.photo('a1'); lines(asked); await g.makePictures();
   assert.deepEqual([asked[2][0], JSON.parse(asked[2][2].body)], ['POST', { name: 'Soba pictures', parents: ['f1'], mimeType: 'application/vnd.google-apps.spreadsheet', appProperties: { soba: 'pictures' } }]); assert.ok(asked.every(([, url]) => !url.includes('permissions')), 'nobody gets invited');
   assert.ok(await g.photo('a1'), 'and it counts at once');
+  const slow = team(NONE, [200, { files: [{ id: 'f1' }] }], [200, { id: 'album' }], NONE, tabs('a1'), cells(DOT)); await slow.g.makePictures(); assert.ok(await slow.g.photo('a1'), 'Google’s list doesn’t have the new one yet, but Soba knows its number');
   const two = team(ALBUM, tabs()); await two.g.makePictures(); assert.ok(two.asked.every(([how]) => how === 'GET'), 'another window made it already'); for (const bad of [null, [500, {}]]) await assert.rejects(team(NONE, [200, { files: [{ id: 'f1' }] }], bad).g.makePictures());
 });
 
@@ -271,10 +272,9 @@ test('a helper’s picture stays closed: one tap on the button makes “Soba pic
   await p.wait(650); await p.run(() => [...document.querySelectorAll('.filecard')].at(-1).click()); await p.sees('Soba can’t show this photo here. Tap “Open” to see it.'); assert.ok(!(await p.words()).includes(OFFER), 'you have it already');
   assert.ok(!JSON.stringify(await sheet()).includes('base64'), 'your own sheet stays as it is'); assert.deepEqual(own(p), []);
 });
-test('in a friend’s sheet there’s no such button. And no net at the tap: you hear it, and the button stays', { skip }, async () => {
-  let p = await closed(); await tell('owner', false); await p.run(() => store.refresh()); await p.tap('How does it look?'); await openFirst(p); await p.sees('Soba can’t show this photo here. Tap “Open” to see it.'); assert.ok(!(await p.words()).includes(OFFER));
-  p = await closed(); await p.run(() => store.refresh()); await p.tap('How does it look?'); await openFirst(p); await p.sees(OFFER); await tell('trouble', { kind: 'noNet' }); await p.tap(OFFER); await p.sees('No connection right now. Please try again.'); assert.ok((await p.words()).includes(OFFER));
-  await tell('trouble', null); await p.tap(OFFER); await p.sees('Ready!'); assert.deepEqual(await album(), [['Soba pictures', ['the-folder']]]);
+test('no net at the tap on that button: you hear it, and the button stays. And it says so while Google works', { skip }, async () => {
+  const p = await closed(); await p.run(() => store.refresh()); await p.tap('How does it look?'); await openFirst(p); await p.sees(OFFER); await tell('trouble', { kind: 'noNet' }); await p.tap(OFFER); await p.sees('No connection right now. Please try again.'); assert.ok((await p.words()).includes(OFFER));
+  await tell('trouble', { kind: 'slow', ms: 300 }); await p.wait(650); await p.tap(OFFER); await p.sees('One moment…'); await p.run(() => document.querySelector('.offer button').click()); await p.sees('Ready!'); await tell('trouble', null); assert.deepEqual(await album(), [['Soba pictures', ['the-folder']]], 'two taps, one sheet');
 });
 test('you open a closed picture a second time: Soba looks again, and nothing in its window jumps', { skip }, async () => {
   const p = await closed(); await p.run(() => store.refresh()); await p.tap('How does it look?'); await openFirst(p); await p.sees(OFFER); await p.tap('Close'); await shut(p); await p.wait(650); await p.tap('Back'); await p.wait(650); await p.tap('More'); await p.wait(650); await p.tap('Files'); await p.sees('lake.png'); await p.wait(650);

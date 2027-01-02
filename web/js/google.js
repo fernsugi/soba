@@ -22,8 +22,8 @@ export const net = (url, { moved, stop, ...more } = {}) => (!moved ? fetch(url, 
 
 /** Reads and writes one sheet. `key()` gives Google's key, or throws when it's over. */
 export class GoogleSheets {
-  #base; #key; #net; #folder = null; #looked = 0; #id; #team = null;
-  constructor(id, key, way = net) { this.#base = `${SHEETS}/${encodeURIComponent(id)}`; this.#id = id; this.#key = key; this.#net = way; }
+  #base; #key; #net; #folder = null; #looked = 0; #team = null; #made;
+  constructor(id, key, way = net) { this.#base = `${SHEETS}/${encodeURIComponent(id)}`; this.#key = key; this.#net = way; }
 
   async read(areas) {
     const ranges = areas.map((a) => `ranges=${encodeURIComponent(a1(a))}`).join('&');
@@ -111,7 +111,7 @@ export class GoogleSheets {
   async #pictures() {
     const now = Date.now();
     if (this.#team && now - this.#team.at < (this.#team.id ? 10000 : 60000)) return this.#team;
-    const id = (await this.#drive('GET', `/drive/v3/files?${mine(ALBUM)}&orderBy=createdTime`)).files?.[0]?.id; // Two of them, after a lost connection? Then everybody takes the older one.
+    const id = (await this.#drive('GET', `/drive/v3/files?${mine(ALBUM)}&orderBy=createdTime`)).files?.[0]?.id ?? this.#made; // Two of them, after a lost connection? Then everybody takes the older one. And Google's list may need a moment for one that Soba has just made.
     const { sheets = [] } = id ? await send(this.#net, 'GET', `${SHEETS}/${id}?fields=sheets.properties.title`, this.#key()) : {};
     return (this.#team = { at: now, id, tabs: sheets.map((x) => x.properties?.title) });
   }
@@ -122,12 +122,13 @@ export class GoogleSheets {
     const [, type, letters] = PICTURE.exec((valueRanges?.[0]?.values ?? []).flat().join('').trim()) ?? [];
     return letters && letters.length % 4 === 0 ? new Blob([Uint8Array.from(atob(letters), (c) => c.charCodeAt(0))], { type }) : null;
   }
-  /** May Soba offer to make “Soba pictures”? Only as long as there's none, and only in your own sheet: in a friend's sheet, the AIs don't know your Drive. */
-  async wantsPictures() { return !(await this.#pictures()).id && (await this.#drive('GET', `/drive/v3/files/${encodeURIComponent(this.#id)}?fields=ownedByMe`)).ownedByMe === true; }
+  /** Soba offers to make “Soba pictures” as long as there's none. Is this your own sheet, or a friend's? Nobody asks for that: you may have two Google accounts, one for the sheet and one for your photos. */
+  async wantsPictures() { return !(await this.#pictures()).id; }
   /** You tapped the button, so now Soba makes it. It looks once more before that: another window may have made one meanwhile. */
   async makePictures() {
     this.#team = null;
-    if (!(await this.#pictures()).id) await this.#inFolder({ name: 'Soba pictures' }, (about) => this.#drive('POST', '/drive/v3/files?fields=id', JSON.stringify({ ...about, ...ALBUM }), 'application/json'));
+    if ((await this.#pictures()).id) return;
+    this.#made = (await this.#inFolder({ name: 'Soba pictures' }, (about) => this.#drive('POST', '/drive/v3/files?fields=id', JSON.stringify({ ...about, ...ALBUM }), 'application/json'))).id;
     this.#team = null;
   }
   #send(method, path, body) { return send(this.#net, method, this.#base + path, this.#key(), body); }
