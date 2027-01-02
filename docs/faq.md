@@ -66,7 +66,7 @@ More than 1,000 rows? Then Soba in your browser offers to ask for your Book. It 
 
 Want to look in the Freezer? Open your sheet on a computer, click ☰ at the bottom left, and pick “Freezer”.
 
-**Something in Bin shouldn’t stay?** Open it in Soba in your browser, and tap the small trash can. Soba asks once. Then the words are gone from Bin for good, and only the time stays in that row. Two things to know: Google keeps older versions of your sheet for a while (File, “Version history”). And did an AI write the same words in Hall or in your Book? Then ask for them to go there, too.
+**Something in Bin shouldn’t stay?** Open it in Soba in your browser, and tap the small trash can. Soba asks once. Then the words are gone from Bin for good, and only the time stays in that row. It’s only Bin, so there are three things to know. Google keeps older versions of your sheet for a while (File, “Version history”). Photos and files stay in your Drive. And did an AI write the same words in Hall or in your Book? They’re still there, so ask for them to go, too.
 
 ## 10. My sheet is a bit older. Is that okay?
 

@@ -121,7 +121,7 @@ test('a wiped one leaves Bin at once, comes back when it didn’t work, and its 
   const { store, sheet } = await make(), old = store.data.bin[0], has = () => store.data.bin.some((b) => b.text === old.text), { trouble } = sheet;
   sheet.trouble = offline; const no = store.wipe(old); assert.equal(has(), false); assert.ok(!JSON.stringify(store.unsentWords).includes(old.title));
   assert.equal(await no, false); sheet.trouble = trouble; await store.refresh(); assert.equal(has(), true); assert.ok(!JSON.stringify([store.toast, store.notice]).includes(old.title));
-  assert.equal(await store.wipe(old), true); assert.deepEqual([has(), store.toast.text, store.toast.undo], [false, 'Deleted for good', undefined]);
+  assert.equal(await store.wipe(old), true); assert.deepEqual([has(), store.toast.text, store.toast.undo], [false, 'Deleted from Bin', undefined]);
   await store.refresh(); assert.equal(has(), false); assert.equal(sheet.get('Bin', old.row, 2), '');
 });
 test('the dots of a note stand at its end, in every language, and never twice', async () => {

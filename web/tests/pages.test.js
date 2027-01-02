@@ -101,8 +101,8 @@ test('a finished one goes away for good: it asks once, and never comes back', { 
   for (const look of [PHONE, HALF, WIDE]) {
     const p = await demo(look), phone = look === PHONE, top = look === WIDE ? '.reading .header' : '.header', bin = async () => { if (phone) { await p.tap('More', '.tabs'); await p.tap('Bin', '.page'); } else await p.tap('Bin', '.side'); await p.sees('Demo wish 20'); };
     await bin(); await p.tap('Demo wish 19'); await p.sees('I help with questions'); await p.until(() => document.querySelector('.read')?.innerText.includes('Demo wish 19'));
-    await p.tap('Delete', top); await p.sees('Delete this for good?'); assert.deepEqual(await texts(p, 'dialog button, dialog p'), ['Delete', 'Keep it'], 'few words');
-    await p.tap('Keep it', 'dialog'); await p.until(() => !document.querySelector('dialog') && document.querySelector('.read')?.innerText.includes('Demo wish 19')); await p.tap('Delete', top); await p.tap('Delete', 'dialog'); await p.sees('Deleted for good');
+    await p.tap('Delete', top); await p.sees('Delete this from Bin for good?'); assert.deepEqual(await texts(p, 'dialog button, dialog p'), ['Delete', 'Keep it'], 'few words');
+    await p.tap('Keep it', 'dialog'); await p.until(() => !document.querySelector('dialog') && document.querySelector('.read')?.innerText.includes('Demo wish 19')); await p.tap('Delete', top); await p.tap('Delete', 'dialog'); await p.sees('Deleted from Bin');
     await p.until(() => !document.body.innerText.includes('Demo wish 19') && document.body.innerText.includes('Demo wish 20'));
     await p.run(() => history.forward()); await p.wait(150); assert.ok(!(await p.words()).includes('Demo wish 19'), 'not even with “Forward”');
     await p.run(() => history.back()); await p.wait(150); assert.ok(!(await p.words()).includes('Demo wish 19'));

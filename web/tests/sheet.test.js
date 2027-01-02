@@ -218,11 +218,10 @@ test('wiping looks at the very same words, also in that very moment', async () =
   sheet.trouble = (what) => { if (what === 'takeOut') sheet.set('Bin', old.row, 2, 'A row that just moved here'); };
   await changed(soba.wipe(old)); assert.equal(sheet.get('Bin', old.row, 2), 'A row that just moved here', 'it stays, and nobody says “deleted”');
   sheet.trouble = null; sheet.set('Bin', old.row, 2, old.text);
-  sheet.takeOut = async () => {}; await soba.wipe(old); assert.equal(sheet.get('Bin', old.row, 2), '', 'Google didn’t find the words, so the box is cleared');
-  sheet.set('Bin', old.row, 2, old.text); sheet.clear = async () => {};
+  sheet.takeOut = async () => {}; sheet.clear = async () => assert.fail('it never clears a box without looking');
+  await assert.rejects(soba.wipe(old), /still in Bin/); assert.equal(sheet.get('Bin', old.row, 2), old.text, 'Google didn’t find the words? Then they stay, and Soba says so');
   const done = []; sheet.takeOut = async () => { done.push(1); throw new SobaError('No connection right now. Please try again.', { maybeSaved: true }); };
   await assert.rejects(soba.wipe(old), (e) => e.maybeSaved); same([sheet.get('Bin', old.row, 2), done.length], [old.text, 1]);
-  sheet.takeOut = async () => {}; await changed(soba.wipe(old)); // It never says “deleted” when it isn't.
 });
 test('Bin reads everything back, word for word', async () => {
   const soba = new Soba(new DemoSheet()), s = await soba.load();

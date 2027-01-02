@@ -728,7 +728,7 @@ export function start(store, root) {
     if (dialog === 'book') return store.data?.bookOnItsWay ? box('book', shut, title(say('Your Book is on its way 📖')), h('p', {}, say('Your AIs are writing it. Look again a bit later.')), button(say('OK'), shut, 'gold'))
       : box('book', shut, title(say('Make your Book? 📖')), h('p', {}, say('Your AIs write the good parts of Hall and Bin in your Book. Then the old rows move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.')),
         button(say('Make my Book'), () => { dialog = null; store.makeBook(); }, 'gold'), button(say('Not now'), shut));
-    if (dialog?.old) return box('wipe', shut, title(say('Delete this for good?')), filesIn(dialog.old.text).length > 0 && h('p', {}, say('Photos and files stay in your Drive.')), button(say('Delete'), () => wipe(dialog.old), 'red'), button(say('Keep it'), shut));
+    if (dialog?.old) return box('wipe', shut, title(say('Delete this from Bin for good?')), filesIn(dialog.old.text).length > 0 && h('p', {}, say('Photos and files stay in your Drive.')), button(say('Delete'), () => wipe(dialog.old), 'red'), button(say('Keep it'), shut));
     if (dialog !== 'leave') return null;
     const files = [...shelves.values()].flatMap((k) => k.files), words = store.unsentWords.join('\n\n'), leave = () => { dialog = null; store.leave(); update(); };
     const copy = async (e) => { try { await navigator.clipboard.writeText(words); leave(); } catch { e.target.textContent = say('Copying didn’t work'); } };

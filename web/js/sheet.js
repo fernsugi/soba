@@ -522,13 +522,14 @@ export class Soba {
   }
   /** Wipes the words of one finished item in Bin, for good. Only its time stays, so every row keeps its place, and a helper who saves something in that very moment loses nothing. */
   async wipe({ row, time, text }) {
-    const spot = { tab: 'Bin', row, col: 2, rows: 1, cols: 1 }, says = async (words) => { const [line] = await this.backend.read([{ ...spot, col: 1, cols: 2 }]); return at(line, 1, 1) === time && at(line, 1, 2) === words; };
-    if (!await says(text)) throw changed(); // Your helpers made the Book, and the rows moved? Then this could be something else.
+    const spot = { tab: 'Bin', row, col: 2, rows: 1, cols: 1 }, now = async () => { const [line] = await this.backend.read([{ ...spot, col: 1, cols: 2 }]); return at(line, 1, 1) === time ? at(line, 1, 2) : null; };
+    if (await now() !== text) throw changed(); // Your helpers made the Book, and the rows moved? Then this could be something else.
     this.beforeWrite();
     await saving(() => this.backend.takeOut(spot, text));
     await afterSaving(async () => {
-      if (await says(text)) { this.beforeWrite(); await this.backend.clear(spot); } // Google's search skips some boxes, like one with a formula. It still says just the same, so now the box gets cleared.
-      if (!await says('')) throw changed(); // The row moved away in that very moment? Then the words are still somewhere, and nobody says “deleted”.
+      const words = await now();
+      if (words === text) throw new SobaError(say('Soba can’t delete this one, so it’s still in Bin. You can clear it in your sheet.'), { changed: true }); // Google's search skips some boxes, like one with a formula. Clearing it in another way could hit the wrong words, if the rows move in that very moment. So it stays.
+      if (words !== '') throw changed(); // The row moved away in that very moment? Then the words are still somewhere, and nobody says “deleted”.
     });
   }
 

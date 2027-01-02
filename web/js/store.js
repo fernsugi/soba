@@ -610,8 +610,8 @@ export class Store {
     try { const blob = await soba.backend.photo(id); return visit === this.#visit && !this.#over && !this.leaving ? blob : null; } catch { return undefined; }
   }
   finish(item) { this.soon(item.tab === 'Out' && item.needsYou ? say('Done! Moving to Bin…') : say('Moving to Bin…'), { show: (s) => s.remove(item) }, (soba) => soba.moveToBin(item)); }
-  /** Deletes one finished item for good. The little window asked you already, so this doesn't wait for an Undo. */
-  wipe(old) { return this.save(say('Deleting…'), { done: say('Deleted for good'), show: (s) => s.wipe(old) }, (soba) => soba.wipe(old)); }
+  /** Deletes one finished item from Bin for good. The little window asked you already, so this doesn't wait for an Undo. */
+  wipe(old) { return this.save(say('Deleting…'), { done: say('Deleted from Bin'), show: (s) => s.wipe(old) }, (soba) => soba.wipe(old)); }
   sendDraft(item, who) {
     this.soon(say('Telling the team to send it to {name}…', { name: who }).replace('……', '…'), { note: say('Telling the team to send a draft'), done: say('Your team knows 📨'), show: (s) => s.said(item, 'send') }, (soba) => this.#reply(soba, item, 'send'));
   }
