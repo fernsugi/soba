@@ -232,6 +232,7 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
 .act { flex: 1 0 min(100%, 5.2em); display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 68px; padding: 10px 4px; border-radius: 18px; background: var(--card); color: var(--word); font-size: .882rem; font-weight: 600; text-decoration: none; word-break: keep-all; overflow-wrap: break-word; .icon { width: 24px; } &:active { opacity: .7; } }
 .filecard { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; border-radius: 18px; text-align: start; .title { flex: 1; min-width: 0; font-size: inherit; font-weight: 600; line-height: inherit; overflow-wrap: anywhere; } }
 .filecards { display: grid; gap: 10px; .you & { margin-top: 12px; } }
+.showhere { display: grid; gap: 6px; .soft { font-size: .882rem; text-align: center; } }
 .editing { display: flex; align-items: center; justify-content: space-between; margin-top: -8px; padding: 0 6px; gap: 12px; &[hidden] { display: none; } > button { flex: none; max-width: 50%; } > span { display: flex; align-items: center; gap: 6px; color: var(--word); font-size: .882rem; font-weight: 600; } }
 
 /* The tabs float. With a keyboard open they make room. */

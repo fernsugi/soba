@@ -90,11 +90,11 @@ export class GoogleSheets {
     const look = this.#folder; let home;
     try { home = await look; return await work({ id: file.mark, name: file.name, parents: [home] }); } catch (e) { if ((!home || e.code === 404) && this.#folder === look) this.#folder = null; throw e; }
   }
-  /** A photo that Soba saved, to look at. Null for everything else: Google shows Soba only its own files, and a very big one would take too long. */
+  /** A photo to look at. False when Google keeps it closed for Soba, because it isn't Soba's own and you didn't pick it. Null when there's nothing to show: not a photo, in the trash, or so big that it would take too long. */
   async photo(id) {
     const ask = (more, wait = 60000) => this.#net(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?${more}`, { method: 'GET', headers: { Authorization: `Bearer ${this.#key()}` }, signal: AbortSignal.timeout(wait), cache: 'no-store', referrerPolicy: 'no-referrer' });
     const about = await ask('fields=mimeType,size,trashed');
-    const no = (x) => { if (![403, 404].includes(x.status)) throw notSaved(x.status); return null; }; // Not Soba's file, or gone. Any other “no” may be over in a moment.
+    const no = (x) => { if (![403, 404].includes(x.status)) throw notSaved(x.status); return false; }; // Closed for Soba, or gone. Any other “no” may be over in a moment.
     if (!about.ok) return no(about);
     const { mimeType = '', size, trashed } = await about.json();
     if (trashed || !/^image\/(?!svg)/.test(mimeType) || !(Number(size) <= 10 * 1024 * 1024)) return null;
@@ -232,6 +232,11 @@ export class Google {
     const id = /^[\w-]+/.exec(String(answer.picked_file_ids ?? ''))?.[0]; // With more than one, there's a comma between them.
     if (!id) { this.signOut(); throw new SobaError(say('Google didn’t tell Soba which sheet you picked. Please try again.')); }
     return id;
+  }
+  /** Photos that your AIs put in your Drive. Google's window shows only these, and from then on Soba may open the ones you pick, also next time. Gives their IDs. */
+  async pickPhotos(ids) {
+    const answer = await this.#window({ prompt: 'consent', trigger_onepick: true, allow_multiple: true, file_ids: ids.join(','), login_hint: this.#email || undefined });
+    return String(answer.picked_file_ids ?? '').split(',').filter((id) => ids.includes(id));
   }
   async #window(more) {
     if (!this.ready) throw new SobaError(say('Google sign-in isn’t set up yet.'));

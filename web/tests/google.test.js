@@ -146,6 +146,15 @@ test('signing in and picking your sheet is one Google window, so it also works w
     assert.equal(g.who, ''); await assert.rejects(sheet.read([{ tab: 'In' }]), (e) => e.signedOut, 'nobody is half signed in');
   }
 });
+test('photos from your AIs: Google’s window shows only these, and gives back only what you picked', async (t) => {
+  const old = globalThis.google, asked = []; let answer;
+  globalThis.google = { accounts: { oauth2: { hasGrantedAllScopes: () => true, initTokenClient: (o) => { asked.push(o); return { requestAccessToken: () => o.callback({ access_token: 'made-up', expires_in: 3600, ...answer }) }; } } } };
+  t.after(() => { globalThis.google = old; }); t.mock.method(globalThis, 'fetch', someone);
+  const g = Object.assign(new Google({ clientID: 'made-up.apps.googleusercontent.com' }), { prepare: async () => {} });
+  for (const [picked, got] of [['a,b-1', ['a', 'b-1']], [['b-1'], ['b-1']], ['another', []], [undefined, []], ['', []]]) { answer = { picked_file_ids: picked }; assert.deepEqual(await g.pickPhotos(['a', 'b-1']), got); assert.equal(g.who, '7', 'you stay signed in'); }
+  for (const o of asked) assert.deepEqual([o.scope, o.include_granted_scopes, o.prompt, o.trigger_onepick, o.allow_multiple, o.file_ids, o.mimetypes], [SCOPE, false, 'consent', true, true, 'a,b-1', undefined]);
+  answer = { error: 'access_denied' }; await assert.rejects(g.pickPhotos(['a']), (e) => e.cancelled);
+});
 test('the page lets in only Google’s code for signing in, and never a Google page inside it that shows your files', async () => {
   const rules = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(await readFile(new URL('../index.html', import.meta.url), 'utf8'))[1].split('; ').map((r) => r.split(' '));
   const list = (name) => rules.find(([n]) => n === name).slice(1);

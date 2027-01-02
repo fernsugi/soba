@@ -42,7 +42,7 @@ test('all files: open things first, then the newest, with who and when', () => {
 test('only a photo of a normal size is loaded, and only with your own key', async () => {
   for (const [about, calls] of [[{ mimeType: 'image/png', size: '9' }, 2], [{ mimeType: 'image/svg+xml', size: '9' }, 1], [{ mimeType: 'text/html', size: '9' }, 1], [{ mimeType: 'image/png', size: '99999999' }, 1], [{ mimeType: 'image/png' }, 1], [{ mimeType: 'image/png', size: '9', trashed: true }, 1], [null, 1]]) {
     const asked = [], g = new GoogleSheets('one', () => 'made-up', async (url, more) => { asked.push([url, more]); return { ok: !!about, status: about ? 200 : 404, json: async () => about, blob: async () => 'a photo' }; });
-    assert.equal(await g.photo('a/1'), calls === 2 ? 'a photo' : null); assert.equal(asked.length, calls);
+    assert.equal(await g.photo('a/1'), calls === 2 ? 'a photo' : about ? null : false); assert.equal(asked.length, calls);
     assert.ok(asked.every(([url, more]) => url.startsWith('https://www.googleapis.com/drive/v3/files/a%2F1?') && more.method === 'GET' && more.headers.Authorization === 'Bearer made-up'));
   }
 });
@@ -54,9 +54,9 @@ test('a big photo has enough time, also on a very slow net', async (t) => {
 
 const count = (p, n) => p.until((k) => document.querySelectorAll('.file').length === k, n);
 const send = (p) => p.run(() => document.querySelector('.talk .send').click());
-test('not Soba’s photo means no photo, but a bad moment means: ask again', async () => {
+test('not Soba’s photo stays closed, but a bad moment means: ask again', async () => {
   const g = (status) => new GoogleSheets('one', () => 'made-up', async () => ({ ok: false, status }));
-  for (const status of [403, 404]) assert.equal(await g(status).photo('a1'), null);
+  for (const status of [403, 404]) assert.equal(await g(status).photo('a1'), false);
   for (const status of [401, 429, 500]) await assert.rejects(g(status).photo('a1'));
 });
 const photo = (p) => p.run(async () => {
@@ -95,8 +95,13 @@ for (const [where, how] of [['on a phone', {}], ['on a computer', WIDE]]) test(`
   await p.run(() => [...document.querySelectorAll('.filecard')].at(-1).click()); await p.sees('Download'); assert.ok(await p.run(() => document.querySelector('.onefile svg')), 'not a photo, so a small sign');
   assert.equal(await p.run(() => document.body.innerText.includes('Soba can’t show')), false, 'only a photo needs these words');
   await p.tap('Back'); await p.sees('Here you go.'); assert.equal(await p.run(() => document.querySelector('.onefile')), null);
-  // A friend's photo: Google shows it to you, but not to Soba. So Soba says what to tap.
-  await p.wait(650); await p.run(() => document.querySelector('.filecard').click()); await p.sees('Soba can’t show this photo here. Tap “Open” to see it.');
+  // A friend's photo: Google shows it to you, but not to Soba. So its page has the button, too.
+  await p.wait(650); await p.run(() => document.querySelector('.filecard').click()); await p.sees('Show photos here'); assert.ok(await p.run(() => document.querySelector('.onefile .showhere')));
+});
+test('a photo that no window can open, like a very big one, says what to tap', { skip }, async () => {
+  const p = await signedIn(), row = (await sheet()).Out, col = 1 + row[2].findIndex((x, i) => i > 1 && x); await p.run(() => { store.photo = async () => null; });
+  await tell('friend', { tab: 'Out', row: 4, col, value: `Here.\n📎 big.jpg\n${D}big/view\n— Pipi` }); await p.run(() => store.refresh()); await p.tap('More', '.tabs'); await p.tap('Files'); await p.tap('big.jpg');
+  await p.sees('Soba can’t show this photo here. Tap “Open” to see it.'); assert.equal((await p.words()).includes('Show photos here'), false);
 });
 /** What the small cards show: the real colour of a photo, or only a sign. */
 const faces = (p) => p.run(() => [...document.querySelectorAll('.filecard')].map((e) => { const c = e.querySelector('canvas'); return c ? [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data].slice(0, 3).join(' ') : 'sign'; }));
@@ -106,6 +111,18 @@ test('you look at your card again: the photo itself is on its small card, and no
   await p.until(() => document.querySelector('.you .filecard canvas')); const [first] = await faces(p); assert.notEqual(first, 'sign');
   await p.run(() => location.reload()); await p.wait(400); await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('You replied'); await p.wait(650);
   await p.tap('Which bowls'); await p.until(() => document.querySelector('.you .filecard canvas')); assert.deepEqual(await faces(p), [first], 'now it comes from Drive'); assert.ok(!(await p.words()).includes('drive.google')); assert.deepEqual(p.errors, []);
+});
+test('photos from your AIs: one button, Google’s window with only these, and then they show themselves, also next time', { skip }, async () => {
+  const p = await signedIn(), row = (await sheet()).Out, col = 1 + row[2].findIndex((x, i) => i > 1 && x), at = (r, value) => tell('friend', { tab: 'Out', row: r, col, value });
+  const window = (choice) => p.run((c) => [...document.querySelectorAll('.pretend-window button')].find((b) => b.textContent === c).click(), choice), show = async () => { await p.tap('Show photos here'); await p.sees('Pretend Google: which photos'); };
+  await at(3, 'Which bowl?'); await at(4, `Two ideas:\n📎 red.png\n${D}red-1/view\n📎 blue.png\n${D}blue-1/view\n📎 list.pdf\n${D}paper-1/view\n— Pipi`); await at(5, '');
+  await p.run(() => store.refresh()); await p.tap('Which bowl?'); await p.sees('Show photos here'); await p.wait(650); assert.deepEqual(await faces(p), ['sign', 'sign', 'sign']);
+  await show(); await window('Close this window'); await p.wait(100); assert.ok((await p.words()).includes('Show photos here')); assert.ok(!(await p.words()).includes('didn’t give'));
+  await show(); await window('None of them'); await p.sees('Google didn’t give Soba a photo.'); assert.deepEqual(await faces(p), ['sign', 'sign', 'sign']);
+  await show(); await window('Only the first'); await p.until(() => document.querySelectorAll('.filecard canvas').length === 1); assert.deepEqual(await faces(p), ['20 150 60', 'sign', 'sign']); assert.ok((await p.words()).includes('Show photos here'), 'one is still closed');
+  await show(); await window('All of these'); await p.until(() => document.querySelectorAll('.filecard canvas').length === 2); assert.deepEqual(await faces(p), ['20 150 60', '20 150 60', 'sign']); assert.ok(!(await p.words()).includes('Show photos here'));
+  await p.run(() => location.reload()); await p.wait(400); await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('Which bowl?'); await p.wait(650);
+  await p.tap('Which bowl?'); await p.until(() => document.querySelectorAll('.filecard canvas').length === 2); assert.ok(!(await p.words()).includes('Show photos here')); assert.deepEqual(p.errors.filter((e) => !/404 .*\/drive\/v3\/files\/(red|blue)-1\?/.test(e)), [], 'only Google’s two “closed” at the start');
 });
 test('five photos on one card open one after the other, and a file that isn’t Soba’s keeps its sign and is asked for only once', { skip }, async () => {
   const p = await signedIn(), row = (await sheet()).Out, col = 1 + row[2].findIndex((x, i) => i > 1 && x), at = (r, value) => tell('friend', { tab: 'Out', row: r, col, value });

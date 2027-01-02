@@ -38,6 +38,13 @@ class PretendGoogle {
     return sheet;
   }
   pick() { return this.signIn({ pick: true }); }
+  /** Like the real window: it shows only these photos, and Soba may open the ones you pick. */
+  async pickPhotos(ids) {
+    const got = await ask('Pretend Google: which photos may Soba open?', [['All of these', ids], ['Only the first', ids.slice(0, 1)], ['None of them', []]]);
+    if (!got) throw stopped();
+    await fetch('/pretend/picked', { method: 'POST', body: JSON.stringify(got) }); this.over = false;
+    return got;
+  }
   create() { return makeSheet(`pretend-${this.who}`, net); }
   sheet(id) {
     const mine = this.#round;

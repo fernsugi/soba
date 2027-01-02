@@ -243,18 +243,21 @@ export class Store {
     finally { this.signingIn = false; this.changed(); }
   }
   /** After an hour Google wants one tap. Same person and same sheet? Then you go on where you were. */
-  async goOn() {
+  async goOn() { await this.#again(() => this.google.signIn({ again: true })); }
+  /** Google's window for photos that Soba may not open yet. Gives the IDs you picked, or null when nothing came of it. */
+  async openPhotos(ids) { return (await this.#again(() => this.google.pickPhotos(ids))) ?? null; }
+  async #again(google) {
     if (this.signingIn) return;
-    if (this.#over) return this.leave();
+    if (this.#over) return void this.leave();
     this.signingIn = true; this.changed();
     const before = this.google.who, visit = this.#visit;
     try {
-      await this.google.signIn({ again: true });
-      if (visit !== this.#visit || this.leaving) return this.google.signOut();
-      if (this.#over) return this.leave();
+      const got = await google();
+      if (visit !== this.#visit || this.leaving) return void this.google.signOut();
+      if (this.#over) return void this.leave();
       this.paused = false; this.problem = '';
-      if (this.google.who === before) await this.refresh();
-      else { this.#hide(); await this.#openReal(); } // Someone else? They see nothing of yours.
+      if (this.google.who === before) { await this.refresh(); return got; }
+      this.#hide(); await this.#openReal(); // Someone else? They see nothing of yours.
     } catch (e) { if (!e.cancelled) this.say(kind(e), 8); }
     finally { this.signingIn = false; this.changed(); }
   }
@@ -600,7 +603,7 @@ export class Store {
       return false;
     }
   }
-  /** A photo that Soba saved, or null when there's none for Soba. Undefined means: not now, like without a net. Then the page may ask again. */
+  /** A photo, false when Google keeps it closed for Soba, or null when there's none to show. Undefined means: not now, like without a net. Then the page may ask again. */
   async photo(id) {
     const soba = this.#soba, visit = this.#visit;
     if (!soba || this.#over || this.leaving) return undefined;
