@@ -79,7 +79,7 @@ test('“Start new” makes a fresh sheet, opens it, and shows how to invite the
   await touch('Muse'); await p.sees('Open Settings, then Connectors.'); await touch('ChatGPT'); await p.sees('Not every account has the same timer.'); assert.deepEqual(await open(), ['ChatGPT'], 'only one app is open');
   await p.run(() => store.refresh()); await p.wait(200); assert.deepEqual(await open(), ['ChatGPT'], 'and it stays open when Soba looks at the sheet again');
   await touch('See the words'); await p.sees('My Soba link: https://docs.google.com/spreadsheets/d/new-soba/edit');
-  assert.equal(await p.run(() => window.copied === document.querySelector('.hello .words').innerText), true, 'the same words as on the page');
+  assert.equal(await p.run(() => window.copied === document.querySelector('.greeting .words').innerText), true, 'the same words as on the page');
   await p.tap('Back'); await p.run(() => { window.broken = true; }); await p.sees('Your sheet is ready! 🎉');
   await p.tap('Copy the words'); await p.sees('Copying didn’t work. Mark the words below and copy them.'); await p.sees('My Soba link:');
   await p.tap('Back'); await p.tap('What do you need?'); await p.type('Hello?'); await p.tap('Send'); await p.sees('With the team');

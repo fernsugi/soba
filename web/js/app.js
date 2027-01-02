@@ -530,7 +530,7 @@ export function start(store, root) {
   const firstStep = () => h('article', { class: 'card focus', key: 'first' }, h('p', { class: 'big' }, say('Your sheet is ready! 🎉')), h('p', { class: 'words' }, say('Now invite your first AI. It joins with a few words from you.')), button(say('Copy the words'), () => { copyInvite(); open({ room: 'invite' }); }, 'gold')); // One tap copies the words and shows what to do with them.
   const sheetLink = () => (store.isDemo ? say('(the link to your own sheet)') : `https://docs.google.com/spreadsheets/d/${store.sheetID}/edit`);
   /** The words that bring a new AI to your sheet. */
-  async function copyInvite() { try { await navigator.clipboard.writeText(invite(sheetLink())); store.say(say('Copied! Paste it in your AI’s chat.'), 6); } catch { store.say(say('Copying didn’t work. Mark the words below and copy them.'), 6); root.querySelector('.hello')?.setAttribute('open', ''); } }
+  async function copyInvite() { try { await navigator.clipboard.writeText(invite(sheetLink())); store.say(say('Copied! Paste it in your AI’s chat.'), 6); } catch { store.say(say('Copying didn’t work. Mark the words below and copy them.'), 6); root.querySelector('.greeting')?.setAttribute('open', ''); } }
   function inviting() {
     const words = () => say('Tap “Copy the words” below. Paste them there.');
     const apps = [
@@ -541,7 +541,7 @@ export function start(store, root) {
       ['Antigravity (Gemini)', say('You don’t need Turbo: it can run everything and open every file, without asking.'), [say('Click Plugins, then Marketplace. Click + next to Google Sheets. Sign in with Google.'), say('Open a new chat.'), words(), say('Does it ask to write in your sheet? Read it. Is it your Soba sheet? Then you can say yes.'), say('Type: /schedule every 30 minutes, check my Soba sheet')], say('Keep Antigravity and your computer on.')],
       [say('Another app'), '', [say('Can your app open Google Sheets? Connect it.'), say('Open a new chat.'), words(), say('Ask it: “Can you check my Soba sheet every hour?”')], say('It can’t? Just write “Check my Soba sheet” when you want.')],
     ];
-    const fold = (key, name, group, ...inside) => h('details', { key, class: group ? 'fold' : 'fold hello', name: group }, h('summary', { class: 'row slim' }, h('span', { class: 'title' }, name), icon('go', 'end')), h('div', { class: 'inside' }, inside)); // The browser opens and closes these by itself, one app at a time.
+    const fold = (key, name, group, ...inside) => h('details', { key, class: group ? 'fold' : 'fold greeting', name: group }, h('summary', { class: 'row slim' }, h('span', { class: 'title' }, name), icon('go', 'end')), h('div', { class: 'inside' }, inside)); // The browser opens and closes these by itself, one app at a time.
     return [h('h2', { key: 'which', class: 'which' }, say('Which app do you have?')),
       h('div', { key: 'apps', class: 'card rows' }, apps.map(([name, first, steps, last], i) => fold(`app${i}`, name, 'app', first && h('p', {}, first), h('ol', { class: 'steps' }, steps.map((s) => h('li', {}, s))), h('p', { class: 'soft' }, last)))),
       button(say('Copy the words'), copyInvite, 'gold'),
