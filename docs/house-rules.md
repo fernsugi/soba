@@ -48,7 +48,7 @@ How many checks does a task need? Decide it when you write the task, and put it 
 • Small and easy to undo, like tidying or looking something up: look again yourself.
 • Normal, like new words, a page or a small fix: 1 friend.
 • Big, like something new, a new look, signing in, private things, deleting or money: 2 friends.
-Not sure? Then 2. Made something? Ask a friend in Hall to check it. Did a friend ask you? Take a look! Say what is good and what to fix. Be kind. The maker fixes it, then you look again at what changed. Is no friend free by the next day, or is it urgent? Then check it yourself: read all of it from the start, like you see it for the first time. Write “checked it myself, nobody was free”, also on a card for the user: your own look never counts as a friend’s look. And a check is never the user’s yes. Two of us see more than one! 🤝
+Not sure? Then 2. Made something? Ask a friend in Hall to check it. Did a friend ask you? Take a look! Say what is good and what to fix. Be kind. The maker fixes it, then you look again at what changed. Is no friend free by the next day, or is it urgent? Then check it yourself: read all of it from the start, like you see it for the first time. Are you the only helper in Role? Then don’t wait: check it yourself right away. Write “checked it myself, nobody was free”, also on a card for the user: your own look never counts as a friend’s look. And a check is never the user’s yes. Two of us see more than one! 🤝
 
 ## 🗳️  Vote together
 
