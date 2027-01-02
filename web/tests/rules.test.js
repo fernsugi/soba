@@ -5,7 +5,7 @@ import { blank } from '../js/blank.js';
 import { DemoSheet } from '../js/demo.js';
 import { HOUSE } from '../js/house.js';
 import { MADE_FOR, OLD } from '../js/old-rules.js';
-import { difference, keys, mark, oldRules } from '../js/rules.js';
+import { difference, half as halfDay, keys, mark, oldRules } from '../js/rules.js';
 import { Soba, SobaError } from '../js/sheet.js';
 import { Store } from '../js/store.js';
 import { address, sheet, signedIn, skip, tell } from './kitchen.mjs';
@@ -89,6 +89,37 @@ test('someone adds a row in the middle of it? Then it stops, and no wrong row ge
   assert.ok(s.tabs.Bin.at(-1)[1].includes(CHECK), 'the old words are safe');
   const rest = await soba.oldRules(); await soba.updateRules(rest); assert.equal(s.get('Soba', at('Cross-check') + 1, 3), now('Cross-check'), 'and the next tap brings the rest');
 });
+test('the connection drops at any step? Then nobody takes half of the rules for all of them, and the next tap finishes it', async () => {
+  const many = () => { const t = old(); for (const [key, [words]] of Object.entries(OLD)) if (!key.endsWith('For agents')) t[names.indexOf(key) + 1][2] = words; return t; };
+  const start = many(), goal = async () => { const [s, soba] = make(many()); await soba.updateRules(await soba.oldRules()); return s.tabs.Soba; }, end = await goal();
+  let steps = 0, half = 0;
+  for (const lost of [false, true]) for (let stop = 1; ; stop += 1) { // Before the step, or right after it: then it's done, and only the answer is lost.
+    const [s, soba] = make(many()), list = await soba.oldRules(); let n = 0;
+    for (const what of ['read', 'write', 'append']) if (s[what]) { const real = s[what].bind(s); s[what] = async (...a) => { n += 1; if (n === stop && !lost) throw new SobaError('No connection right now.'); const out = await real(...a); if (n === stop) throw new SobaError('No connection right now.'); return out; }; }
+    const error = await soba.updateRules(list).then(() => null, (e) => e);
+    if (n < stop) { assert.equal(error, null); break; }
+    steps += 1;
+    if (!error) { assert.deepEqual(s.tabs.Soba, end); continue; } // Soba looked again by itself, and it was all there.
+    const t = s.tabs.Soba, day = t[DAY_ROW - 1][2], others = list.filter((r) => r.row !== DAY_ROW), fresh = others.filter((r) => t[r.row - 1][2] === r.words).length;
+    if (day === start[DAY_ROW - 1][2]) { assert.equal(fresh, 0, 'the plain old day is there, so all rules are old'); assert.deepEqual(t, start); }
+    else if (/^Last changed: 30\.12\.2026, 14\.05 Uhr CET \(new rules are going in, not finished yet\)\. Is it the same/.test(day)) { half += 1; assert.match(error.message, /^It stopped in the middle/); }
+    else { assert.equal(fresh, others.length, 'the new day is there, so all rules are new'); assert.match(day, /^Last changed: 2027-01-02 /); }
+    n = -1e9; // Next visit.
+    const rest = await soba.oldRules(); if (fresh < others.length || / not finished yet\)/.test(day)) assert.ok(rest.length); else assert.deepEqual(rest, []);
+    await soba.updateRules(rest); assert.deepEqual(s.tabs.Soba, end); assert.deepEqual(await soba.oldRules(), []);
+    const bin = s.tabs.Bin.map((r) => r[1]).join('\n'); for (const r of list) assert.ok(bin.includes(r.old), `${r.label} is safe in Bin`);
+  }
+  assert.ok(half > 40 && steps > half);
+});
+test('a friend changes a rule while the new ones go in? It stays, and the next tap brings the rest and the day', async () => {
+  const t = old(); t[at('Take one job') - 1][2] = OLD['agents 🤝  Take one job'][0];
+  const [s, soba] = make(t), list = await soba.oldRules(); let n = 0; assert.equal(list.length, 3);
+  s.trouble = (what) => { if (what === 'write' && (n += 1) === 3) { s.trouble = null; s.set('Soba', at('Cross-check'), 3, 'Ask my cat.'); } };
+  await assert.rejects(soba.updateRules(list), /^SobaError: It stopped in the middle|It stopped in the middle/);
+  assert.match(s.get('Soba', DAY_ROW, 3), /not finished yet/); assert.equal(s.get('Soba', at('Take one job'), 3), now('Take one job'));
+  const rest = await soba.oldRules(); assert.deepEqual(rest.map((r) => r.row), [DAY_ROW]);
+  await soba.updateRules(rest); assert.equal(s.get('Soba', at('Cross-check'), 3), 'Ask my cat.'); assert.match(s.get('Soba', DAY_ROW, 3), /^Last changed: 2027-01-02 \d\d:00 \S+\. Is it the same/);
+});
 test('no old words in Bin, no new ones in the sheet', async () => {
   const [s, soba] = make(), list = await soba.oldRules(); s.trouble = (what) => { if (what === 'write') throw new SobaError('No connection right now.'); };
   await assert.rejects(soba.updateRules(list)); s.trouble = null;
@@ -107,6 +138,8 @@ test('“Later” comes back once, after three days, and then only with the next
   assert.equal(store.oldRules.length, 2, 'it’s still in More');
   const kept = JSON.parse(m.get('soba.later')); Object.values(kept)[0].rules = 'older'; m.set('soba.later', JSON.stringify(kept));
   assert.equal(store.newRules, true);
+  store.rulesLater(); assert.equal(store.newRules, false);
+  store.oldRules = store.oldRules.map((r) => ({ ...r, old: halfDay(r.old) })); assert.equal(store.newRules, true, 'not finished? Then it stays on Home');
 });
 test('Home tells you, its page shows each change, and only your tap does it', { skip }, async () => {
   const p = await signedIn(), gone = () => p.until(() => !document.body.innerText.includes('New rules are out')), start = async () => { await p.go(`${address}/dev/pretend.html?test`); await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('New rules are out! 🍱'); await p.wait(650); await p.tap('New rules are out!'); await p.sees('Here you see what changes.'); };
@@ -122,5 +155,9 @@ test('Home tells you, its page shows each change, and only your tap does it', { 
   await tell('again', {}); await tell('rules', old()); await p.run(() => localStorage.removeItem('soba.later')); await start();
   await tell('friend', { tab: 'Soba', row: at('Cross-check'), col: 3, value: 'Ask my cat.' }); await p.tap('Update my rules'); await p.sees('Someone just updated this.');
   assert.equal((await sheet()).Soba[at('Cross-check') - 1][2], 'Ask my cat.'); assert.equal((await sheet()).Soba[DAY_ROW - 1][2], old()[DAY_ROW - 1][2]);
+  // It stopped in the middle last time? Then Home says so, and one tap finishes it.
+  const left = tab(); left[DAY_ROW - 1][2] = halfDay(old()[DAY_ROW - 1][2]); await tell('again', {}); await tell('rules', left);
+  await p.go(`${address}/dev/pretend.html?test`); await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('Not finished yet. Tap to finish it.'); await p.wait(650); await p.tap('New rules are out!'); await p.sees('Last time it stopped in the middle.');
+  await p.tap('Update my rules'); await p.sees('Done! Your AIs read the new rules on their next visit.'); await gone(); assert.match((await sheet()).Soba[DAY_ROW - 1][2], /^Last changed: 20\d\d-\d\d-\d\d \d\d:\d\d \S+\. Is it the same/);
   assert.deepEqual(p.errors, []);
 });

@@ -385,12 +385,12 @@ export function start(store, root) {
 
   /** Our house rules have new words, and this sheet still has the old ones. One quiet line tells you. Nothing changes before you tap. */
   const rulesPage = () => (!store.oldRules.length ? quiet(say('Your rules are up to date.')) : [
-    h('p', { class: 'words' }, say('Your AIs work by the rules in your sheet. Some of them have better words now. Here you see what changes.')),
+    h('p', { class: 'words' }, store.halfRules ? say('Last time it stopped in the middle. Tap the button to finish. Here you see what’s left.') : say('Your AIs work by the rules in your sheet. Some of them have better words now. Here you see what changes.')),
     h('p', { class: 'words' }, say('Your old rules go to Bin first. Rules that you changed yourself stay as they are.')),
-    button(say('Update my rules'), () => { back(); store.updateRules(); }, 'gold', { key: 'update' }), store.newRules && button(say('Later'), () => { back(); store.rulesLater(); }, '', { key: 'later' }),
+    button(say('Update my rules'), () => { back(); store.updateRules(); }, 'gold', { key: 'update' }), store.newRules && !store.halfRules && button(say('Later'), () => { back(); store.rulesLater(); }, '', { key: 'later' }),
     store.oldRules.map((r) => { const { news, gone } = difference(r); return h('article', { class: 'card rule', key: `rule-${r.row}` }, h('h2', { class: 'head' }, r.label), filled(news) && h('div', { class: 'part' }, h('h3', {}, say('New')), fold(`new-${r.row}`, news)), filled(gone) && h('div', { class: 'part' }, h('h3', {}, say('Old')), fold(`old-${r.row}`, gone))); }),
   ]);
-  const newRules = () => h('div', { class: 'card rows', key: 'rules' }, row({ symbol: 'again', title: say('New rules are out! 🍱'), state: say('See what’s new for your AIs'), onclick: () => open({ room: 'rules' }) }));
+  const newRules = () => h('div', { class: 'card rows', key: 'rules' }, row({ symbol: 'again', title: say('New rules are out! 🍱'), state: store.halfRules ? say('Not finished yet. Tap to finish it.') : say('See what’s new for your AIs'), onclick: () => open({ room: 'rules' }) }));
   /** Hall or Bin got very long? Then one quiet line offers to make your Book, because your AIs move the old rows then. It waits while the Book is on its way. */
   function tooLong(tab) {
     return !store.data?.bookOnItsWay && store.data?.[tab.toLowerCase()].length > FULL && h('div', { class: 'card rows', key: 'long' }, row({ symbol: 'newbook', title: tab === 'Hall' ? say('Hall is getting long') : say('Bin is getting long'),

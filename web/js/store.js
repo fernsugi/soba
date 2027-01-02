@@ -1,6 +1,6 @@
 // Everything the page knows and does. It shows each change at once, and saves in order behind the scenes.
 import { fileLines, fileNote } from './filelist.js';
-import { mark } from './rules.js';
+import { mark, stopped } from './rules.js';
 import { BOOK_WISH, filled, number, shown, Soba, SobaError, stamp } from './sheet.js';
 import { say } from './words.js';
 
@@ -390,10 +390,12 @@ export class Store {
     const visit = this.#looked = this.#visit, list = await soba.oldRules().catch(() => []);
     if (visit === this.#visit && this.phase === 'open' && list.length) { this.oldRules = list; this.changed(); }
   }
+  /** Did it stop in the middle? Then Home keeps saying so until it's finished. */
+  get halfRules() { return stopped(this.oldRules); }
   /** Home tells you about new rules. You said “Later”? Then it comes back once, after three days, and again with the next new rules. */
   get newRules() {
     const { at = 0, times = 0, rules } = this.#stored(LATER, {})[number(this.#place)] ?? {};
-    return this.oldRules.length > 0 && (rules !== mark() || (times < 2 && Date.now() - at > 3 * 864e5));
+    return this.halfRules || (this.oldRules.length > 0 && (rules !== mark() || (times < 2 && Date.now() - at > 3 * 864e5)));
   }
   rulesLater() {
     if (this.#over) return;
