@@ -5,6 +5,7 @@ import { bowl, face, fileSign, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
 import { bare, marks, rows as inRows } from './marks.js';
+import { difference } from './rules.js';
 import { around, filled, FULL, has, hint, KINDS, kindNames, noName, PRIORITIES, saysSend, short, STATUSES, shown as label, voices, when } from './sheet.js';
 import { choices, days, language, preference, say, useLanguage } from './words.js';
 
@@ -383,7 +384,13 @@ export function start(store, root) {
   }
 
   /** Our house rules have new words, and this sheet still has the old ones. One quiet line tells you. Nothing changes before you tap. */
-  const newRules = () => h('div', { class: 'card rows', key: 'rules' }, row({ symbol: 'again', title: say('New rules are out! 🍱'), state: say('See what’s new for your AIs'), onclick: () => { dialog = 'rules'; update(); } }));
+  const rulesPage = () => (!store.oldRules.length ? quiet(say('Your rules are up to date.')) : [
+    h('p', { class: 'words' }, say('Your AIs work by the rules in your sheet. Some of them have better words now. Here you see what changes.')),
+    h('p', { class: 'words' }, say('Your old rules go to Bin first. Rules that you changed yourself stay as they are.')),
+    button(say('Update my rules'), () => { back(); store.updateRules(); }, 'gold', { key: 'update' }), store.newRules && button(say('Later'), () => { back(); store.rulesLater(); }, '', { key: 'later' }),
+    store.oldRules.map((r) => { const { news, gone } = difference(r); return h('article', { class: 'card rule', key: `rule-${r.row}` }, h('h2', { class: 'head' }, r.label), filled(news) && h('div', { class: 'part' }, h('h3', {}, say('New')), fold(`new-${r.row}`, news)), filled(gone) && h('div', { class: 'part' }, h('h3', {}, say('Old')), fold(`old-${r.row}`, gone))); }),
+  ]);
+  const newRules = () => h('div', { class: 'card rows', key: 'rules' }, row({ symbol: 'again', title: say('New rules are out! 🍱'), state: say('See what’s new for your AIs'), onclick: () => open({ room: 'rules' }) }));
   /** Hall or Bin got very long? Then one quiet line offers to make your Book, because your AIs move the old rows then. It waits while the Book is on its way. */
   function tooLong(tab) {
     return !store.data?.bookOnItsWay && store.data?.[tab.toLowerCase()].length > FULL && h('div', { class: 'card rows', key: 'long' }, row({ symbol: 'newbook', title: tab === 'Hall' ? say('Hall is getting long') : say('Bin is getting long'),
@@ -489,6 +496,7 @@ export function start(store, root) {
       list.length > n && button(say('Show older'), () => { shown.files = n + 40; update(); }),
     ] : h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('No files yet!')), h('p', { class: 'soft' }, say('Add one with the + on Home. Files from your AIs show up here, too.')))) }; }
     if (name === 'invite') return { name: say('Invite an AI'), content: inviting };
+    if (name === 'rules') return { name: say('New rules'), content: rulesPage };
     if (name === 'book') return book();
     if (name === 'bros') return { name: say('The bros'), content: () => (!store.data.bros.length ? firstBro() : [rows(store.data.bros.map((b) => h('article', { class: 'bro', key: b.name }, face(color(b.name), !filled(b.now)),
       h('h2', {}, b.name), h('p', { class: filled(b.now) ? 'busy' : 'soft' }, filled(b.now) ? linked(b.now) : say('Free right now')), filled(b.role) && fold(`bro-${b.name}`, b.role)))), store.isDemo && quiet(say('They’re only made up here. Soba works with the real ones, but it isn’t made by OpenAI, Anthropic or Google.')), link(say('Invite an AI'), 'open', () => open({ room: 'invite' }), { class: 'plain wide' })]) };
@@ -727,10 +735,6 @@ export function start(store, root) {
     if (dialog === 'book') return store.data?.bookOnItsWay ? box('book', shut, title(say('Your Book is on its way 📖')), h('p', {}, say('Your AIs are writing it. Look again a bit later.')), button(say('OK'), shut, 'gold'))
       : box('book', shut, title(say('Make your Book? 📖')), h('p', {}, say('Your AIs write the good parts of Hall and Bin in your Book. Then the old rows move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.')),
         button(say('Make my Book'), () => { dialog = null; store.makeBook(); }, 'gold'), button(say('Not now'), shut));
-    if (dialog === 'rules') return store.oldRules.length > 0 && box('rules', shut, title(say('New rules are out! 🍱')),
-      h('p', {}, say('Your AIs work by the rules in your sheet. These have better words now: {names}.', { names: store.oldRules.map((r) => r.name).filter(Boolean).join(', ') })),
-      h('p', {}, say('The old words go to Bin first. Rules that you changed yourself stay as they are.')),
-      button(say('Update my rules'), () => { dialog = null; store.updateRules(); }, 'gold'), button(say('Later'), () => { dialog = null; store.rulesLater(); update(); }));
     if (dialog !== 'leave') return null;
     const files = [...shelves.values()].flatMap((k) => k.files), words = store.unsentWords.join('\n\n'), leave = () => { dialog = null; store.leave(); update(); };
     const copy = async (e) => { try { await navigator.clipboard.writeText(words); leave(); } catch { e.target.textContent = say('Copying didn’t work'); } };

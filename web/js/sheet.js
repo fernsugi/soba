@@ -522,24 +522,24 @@ export class Soba {
 
   /** “New rules are out!”: which house rules in this sheet still have our own old words? A sheet without the Soba tab has none. */
   async oldRules() {
-    try { return oldRules((await this.backend.read([{ tab: 'Soba' }]))[0]); }
+    try { return await oldRules((await this.backend.read([{ tab: 'Soba' }]))[0], stamp(this.clock())); }
     catch (e) { if (e.noTab) return []; throw e; }
   }
-  /** Saves the old words to Bin first. Then it changes these rules and nothing else. It looks at each one right before, so a word that someone just wrote there stays. */
-  async updateRules() {
-    const list = await this.oldRules();
-    if (!list.length) return; // Someone was faster.
-    await this.#add('Bin', 1, 2, [stamp(this.clock()), `Old house rules | ${list.filter((r) => r.name).map((r) => `${r.name}: ${r.old}`).join(' | ')}`]);
+  /** Changes exactly the rules in this list, the one you just saw. First it saves all their old words in Bin and reads that copy back. Is anything in them different by now, before or after that? Then it stops, and no rule changes. */
+  async updateRules(list) {
+    const still = async () => { const [grid] = await this.backend.read([{ tab: 'Soba' }]); if (list.some((r) => at(grid, r.row, 2) !== r.label || at(grid, r.row, 3) !== r.old)) throw changed(); };
+    await still();
+    await this.#add('Bin', 1, 2, [stamp(this.clock()), `Old house rules | ${list.map((r) => `${r.label}: ${r.old}`).join(' | ')}`]);
+    await still();
     await afterSaving(async () => {
-      for (const { row, old, words } of list) {
-        const spot = { tab: 'Soba', row, col: 3, rows: 1, cols: 1 }, now = at((await this.backend.read([spot]))[0], 1, 1);
-        if (now === words) continue;
-        if (now !== old) throw changed();
+      for (const { row, label, old, words } of list) {
+        const [now] = await this.backend.read([{ tab: 'Soba', row, col: 2, rows: 1, cols: 2 }]); // Once more, right before. So a word that someone wrote there a moment ago stays.
+        if (at(now, 1, 1) !== label || at(now, 1, 2) !== old) throw changed();
         this.beforeWrite();
-        await this.backend.write(spot, [[words]]);
+        await this.backend.write({ tab: 'Soba', row, col: 3, rows: 1, cols: 1 }, [[words]]);
       }
-      const [now] = await this.backend.read([{ tab: 'Soba' }]);
-      if (list.some((r) => at(now, r.row, 3) !== r.words)) throw new SobaError(say('The sheet shows something else in that box. Take another look.'), { changed: true });
+      const [grid] = await this.backend.read([{ tab: 'Soba' }]);
+      if (list.some((r) => at(grid, r.row, 3) !== r.words)) throw new SobaError(say('The sheet shows something else in that box. Take another look.'), { changed: true });
     });
   }
 

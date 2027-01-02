@@ -1,6 +1,6 @@
 // Everything the page knows and does. It shows each change at once, and saves in order behind the scenes.
 import { fileLines, fileNote } from './filelist.js';
-import { day } from './rules.js';
+import { mark } from './rules.js';
 import { BOOK_WISH, filled, number, shown, Soba, SobaError, stamp } from './sheet.js';
 import { say } from './words.js';
 
@@ -393,19 +393,20 @@ export class Store {
   /** Home tells you about new rules. You said “Later”? Then it comes back once, after three days, and again with the next new rules. */
   get newRules() {
     const { at = 0, times = 0, rules } = this.#stored(LATER, {})[number(this.#place)] ?? {};
-    return this.oldRules.length > 0 && (rules !== number(day) || (times < 2 && Date.now() - at > 3 * 864e5));
+    return this.oldRules.length > 0 && (rules !== mark() || (times < 2 && Date.now() - at > 3 * 864e5));
   }
   rulesLater() {
     if (this.#over) return;
-    const all = this.#stored(LATER, {}), place = number(this.#place), last = all[place], rules = number(day);
+    const all = this.#stored(LATER, {}), place = number(this.#place), last = all[place], rules = mark();
     all[place] = { rules, at: Date.now(), times: last?.rules === rules ? last.times + 1 : 1 };
     this.#store(LATER, JSON.stringify(all)); this.changed();
   }
   async updateRules() {
     const list = this.oldRules, visit = this.#visit;
+    if (!list.length) return;
     this.oldRules = []; // One tap is enough.
-    const saved = await this.save(say('New rules for your AIs'), { done: say('Done! Your AIs read the new rules on their next visit.') }, (soba) => soba.updateRules());
-    if (!saved && visit === this.#visit) { this.oldRules = list; this.changed(); }
+    const saved = await this.save(say('New rules for your AIs'), { done: say('Done! Your AIs read the new rules on their next visit.') }, (soba) => soba.updateRules(list));
+    if (!saved && visit === this.#visit && this.#soba) await this.#lookAtRules(this.#soba); // What's still old? You see it fresh.
   }
   #pause() { this.paused = true; this.problem = paused(); }
   /** Is what you just sent still there? If someone wrote over it, or a helper tidied a moment too fast, you get a note with your words.
