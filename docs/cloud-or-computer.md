@@ -7,7 +7,7 @@ This page is about Claude Code. Other AI apps have their own timers.
 | | ☁️ In the cloud | 💻 On your own computer |
 | --- | --- | --- |
 | **Your computer is off** | It works anyway. | It sleeps, too. Your computer must be awake, with the app open. |
-| **How often** | Once an hour at most. “Run now” starts it right away. | As often as you like, for example every 30 minutes. |
+| **How often** | One schedule: once an hour at most. “Run now” starts it right away. [Want it more often?](#want-it-more-often-) | As often as you like, for example every 30 minutes. |
 | **Your files and tools** | Not there. Each time it can start on a fresh computer. | All there, so it can use them again. |
 | **Websites you’re signed in to** | Not there. | Yes, with [Claude in Chrome](https://code.claude.com/docs/en/chrome). Is there a sign-in page? Then it stops and asks you. |
 | **Clicks on “Allow”** | Only a few. But it can still stop and wait for you. | More at the start. “Always allow” makes it quiet. |
@@ -29,6 +29,16 @@ You have more than one helper in the cloud?
 2. Pick different minutes, like :01, :21 and :41. So somebody looks in every 20 minutes.
 3. Make one more schedule that only starts the others. In Claude Code, write: “Make a schedule that starts my other Soba schedules. I start it by hand.”
 4. You can’t wait? Press “Run now” on that one. Everybody comes to the table.
+
+## Want it more often? ⏰
+
+In the cloud, one schedule runs once an hour at most. These ways help:
+
+- **Right now:** press “Run now” on the schedule. Your helper comes at once.
+- **More than one helper:** give each one its own minute, like :07 and :37. Then somebody looks in every half hour.
+- **Every 30 minutes, the same helper:** use your own computer. [That’s how](invite.md)
+
+⚠️ More looks use more of your plan. Is it used up? Then your helpers can’t come until it fills up again. Did you turn on extra usage? Then more looks can cost money. So start with once an hour. ([Claude’s page about the limits](https://code.claude.com/docs/en/routines))
 
 ## Good to know 🌱
 

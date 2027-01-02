@@ -260,7 +260,7 @@ struct RoomPage: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if room == .bin, let d = store.data, !d.bin.isEmpty { MakeBook(waiting: d.bookOnItsWay) } }
+        .toolbar { if room == .bin || room == .book, let d = store.data, !d.bin.isEmpty { MakeBook(waiting: d.bookOnItsWay) } }
     }
 }
 
@@ -274,8 +274,11 @@ private struct BookList: View {
             VStack(spacing: 10) {
                 MoodBowl().frame(width: 150)
                 Text("No pages yet!").font(.title2.bold())
-                Text(all.bookOnItsWay ? "Your AIs are writing it. Look again a bit later." : "Open Bin and tap the little book at the top. Your AIs keep the good parts here, short and tidy.")
+                Text(all.bookOnItsWay ? "Your AIs are writing it. Look again a bit later." : "Your AIs keep the good parts here, short and tidy.")
                     .foregroundStyle(Theme.soft).multilineTextAlignment(.center)
+                if !all.bin.isEmpty, !all.bookOnItsWay {
+                    Text("Want one now? Tap the little book at the top.").foregroundStyle(Theme.soft).multilineTextAlignment(.center)
+                }
             }.frame(maxWidth: .infinity).padding(.vertical, 36)
         } else {
             if all.book.count > 6 { SearchBox(find: $find) }
@@ -318,7 +321,7 @@ struct LeafPage: View {
     }
 }
 
-/// Small and out of the way, so nobody taps it by accident. It asks the bros: the app never empties Bin by itself.
+/// At the top of Bin, and of your Book. Small and out of the way, so nobody taps it by accident. It asks the bros: the app never empties Bin by itself.
 private struct MakeBook: View {
     @Environment(Store.self) private var store
     var waiting: Bool
