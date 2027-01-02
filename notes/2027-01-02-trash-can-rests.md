@@ -1,0 +1,1 @@
+- The small trash can in Bin rests for now. In a very rare moment, it could mix up two things with the very same words. All that’s in Bin stays just as it is.

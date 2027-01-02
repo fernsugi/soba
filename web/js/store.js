@@ -57,6 +57,8 @@ export class Store {
   toast = null;
   notice = null;
   isDemo = false;
+  /** The small trash can in Bin. It rests for now: two things with the very same words could get mixed up in a rare moment. Safe again? Then this is true. */
+  trash = false;
   /** You signed out, and the last save is still on its way. The screen is empty already. */
   leaving = false;
   /** The house rules in this sheet that still have our old words. Mostly there are none. */

@@ -574,11 +574,11 @@ export function start(store, root) {
   }
   const big = (title, how) => h('h1', { class: title.length > 90 ? 'title long' : 'title', tabindex: -1 }, linked(title, false, how));
 
-  /** One finished item, to read again. Nothing here can be changed, but you can delete it. */
+  /** One finished item, to read again. Nothing here can be changed. With `store.trash`, you can delete it. */
   function binned({ old }) {
     const it = old.item, tab = it?.tab, w = it?.signed(names()), c = w?.cells ?? [], how = { exact: tab === 'Draft' };
     const parts = { In: [[say('Why'), wordsOnly(c[1] ?? '')], [say('How'), wordsOnly(c[2] ?? '')]], Out: [], Draft: [[say('Where'), c[0], how], [say('Words'), c[2], how], [say('Why'), c[3]]], Task: [[say('Status'), label(c[2])], [say('Priority'), label(c[1])], [say('Until'), c[3]]] };
-    return { tool: [say('Delete'), 'trash', () => { dialog = { old }; update(); }], content: () => h('article', { class: 'read' },
+    return { tool: store.trash && [say('Delete'), 'trash', () => { dialog = { old }; update(); }], content: () => h('article', { class: 'read' },
       h('div', { class: 'top' }, old.label && tag(old.label), tab === 'Out' ? you(asked(`old-${old.row}`, wordsOnly(old.title, true)), fileCards(c[0], { own: store.isDemo })) : [it && tab !== 'Task' && by(w.name), big(tab === 'In' && w.name ? c[0].trim() : old.title, how)], h('p', { class: 'time' }, when(old.time))),
       it ? [parts[tab].map((p) => part(...p)), tab === 'Out' && [answers(c[1]), fileCards(c[1])], tab === 'In' && fileCards(c.slice(0, 3).join('\n')), tab === 'Task' && filled(c[4]) && h('div', { class: 'part voice' }, by(w.name), h('p', { class: 'words' }, linked(c[4], true))),
         tab !== 'Task' && filled(it.said) && youSaid(it)] : part(null, old.text.replaceAll(' | ', '\n\n'))) };
