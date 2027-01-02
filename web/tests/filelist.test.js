@@ -65,7 +65,7 @@ const photo = (p) => p.run(async () => {
   document.querySelector('.talk').dispatchEvent(new DragEvent('drop', { dataTransfer: t, bubbles: true, cancelable: true }));
 });
 
-test('a photo you sent is in Files, and its page shows the photo itself', { skip }, async () => {
+test('a photo you sent is in Files, and its little window shows the photo itself', { skip }, async () => {
   const p = await signedIn();
   await photo(p); await count(p, 1); await p.tap('What do you need?'); await p.type('Is this a good place?'); await send(p); await count(p, 0);
   await p.tap('More', '.tabs'); await p.tap('Files'); await p.sees('park.png'); await p.tap('park.png');
@@ -79,12 +79,12 @@ for (const [where, how] of [['a phone', {}], ['a small phone', { width: 375, hei
   await tell('friend', { tab: 'Out', row: 4, col, value: 'Here it is.\n📎 tower.jpg\nhttps://drive.google.com/file/d/tower/view\n— Pipi' }); await p.run(() => store.refresh());
   if (how !== WIDE) await p.tap('More', '.tabs');
   await p.tap('Files'); await p.tap('tower.jpg'); await p.until(() => document.querySelector('.onefile canvas')); await p.wait(400);
-  const { photo, name, acts, end } = await p.run(() => { const at = (x) => { const r = document.querySelector(x)?.getBoundingClientRect(); return r && [r.top, r.bottom]; }; return { photo: at('.onefile canvas'), name: at('.onefile h1'), acts: at('.acts'), end: at('.tabs')?.[0] ?? innerHeight }; });
+  const { photo, name, acts, end, tall } = await p.run(() => { const at = (x) => { const r = document.querySelector(x)?.getBoundingClientRect(); return r && [r.top, r.bottom]; }; return { photo: at('.onefile canvas'), name: at('.onefile h2'), acts: at('.acts'), end: at('.onefile'), tall: innerHeight }; });
   assert.ok(photo[1] - photo[0] >= 200 && photo[1] <= name[0] && name[1] < acts[0], 'the photo, its name, the buttons');
-  assert.ok(acts[1] < end, `the buttons end at ${acts[1]}, and there's room until ${end}`);
+  assert.ok(acts[1] < end[1], 'the buttons are inside the window'); assert.ok(end[0] >= 44 && tall - end[1] >= 44, `room to tap above and below it: ${end[0]} and ${tall - end[1]}`);
   const looks = await p.run(() => [...document.querySelectorAll('.act')].map((a) => [a.offsetWidth, a.offsetHeight, a.offsetTop].join())); assert.equal(looks.length, 3); assert.equal(new Set(looks).size, 1, 'next to each other, and all alike');
 });
-for (const [where, how] of [['on a phone', {}], ['on a computer', WIDE]]) test(`${where}: a file in an answer has a small card, it opens the file’s page, and Back leads to the answer`, { skip }, async () => {
+for (const [where, how] of [['on a phone', {}], ['on a computer', WIDE]]) test(`${where}: a file in an answer has a small card, it opens in a little window, and the answer waits below`, { skip }, async () => {
   const p = await signedIn(how);
   const row = (await sheet()).Out, col = 1 + row[2].findIndex((x, i) => i > 1 && x), at = (r, value) => tell('friend', { tab: 'Out', row: r, col, value });
   await at(3, `Which list?\n📎 park.png\n${D}a1/view`); await at(4, `Here you go.\n[Shopping list.pdf](${D}s1/view)\n— Pipi`); await at(5, '');
@@ -93,7 +93,76 @@ for (const [where, how] of [['on a phone', {}], ['on a computer', WIDE]]) test(`
   assert.equal(await p.run(() => document.querySelector('.you').innerText.includes('drive.google')), false, 'the card says it already');
   await p.wait(650); // A fresh page waits a moment, so a double tap never opens something.
   await p.run(() => [...document.querySelectorAll('.filecard')].at(-1).click()); await p.sees('Download'); assert.ok(await p.run(() => document.querySelector('.onefile svg')), 'not a photo, so a small sign');
-  await p.tap('Back'); await p.sees('Here you go.'); assert.equal(await p.run(() => document.querySelector('.onefile')), null);
+  assert.equal(await p.run(() => document.body.innerText.includes('Soba can’t show')), false, 'only a photo needs these words');
+  await p.tap('Close'); await shut(p); await p.sees('Here you go.');
+  // A friend's photo: Google shows it to you, but not to Soba. So Soba says what to tap.
+  await p.wait(650); await p.run(() => document.querySelector('.filecard').click()); await p.sees('Soba can’t show this photo here. Tap “Open” to see it.');
+});
+test('on a computer the first card is open by itself: its photo opens on top of it, and your list and the card stay', { skip }, async () => {
+  const p = await signedIn(WIDE), row = (await sheet()).In, col = 1 + row[2].findIndex((x, i) => i > 1 && x);
+  await tell('friend', { tab: 'In', row: 4, col, value: `Look:\n📎 bowl.png\n${D}bowl-1/view\nNice?` }); await p.run(() => store.refresh()); await p.sees('bowl.png'); await p.wait(650);
+  const first = () => p.run(() => document.querySelector('.reading h1, .reading .big')?.innerText); const title = await first();
+  await p.run(() => document.querySelector('.filecard').click()); await p.sees('Download'); assert.equal(await first(), title, 'the card stays below it'); assert.ok(await p.run(() => document.querySelector('.list')), 'and so does the list');
+  await p.tap('Close'); await shut(p); assert.equal(await first(), title); assert.ok(await p.run(() => document.querySelector('.filecard')));
+  await p.tap('Files'); await p.tap('bowl.png'); await p.sees('Download'); await p.tap('Close'); await shut(p); assert.ok(await p.run(() => document.querySelector('.filerow'))); assert.deepEqual(p.errors.filter((e) => !/404 .*\/files\/bowl-1\?/.test(e)), []);
+});
+const shut = (p) => p.until(() => !document.querySelector('.onefile'));
+/** An answer with a photo and a PDF, long enough to scroll. */
+const answer = async (how) => {
+  const p = await signedIn(how), col = 1 + (await sheet()).Out[2].findIndex((x, i) => i > 1 && x), at = (r, value) => tell('friend', { tab: 'Out', row: r, col, value });
+  await p.run(() => { store.photo = () => { const c = Object.assign(document.createElement('canvas'), { width: 400, height: 300 }); c.getContext('2d').fillRect(0, 0, 400, 300); return new Promise((ok) => { c.toBlob(ok); }); }; });
+  await at(3, 'Which bowl?'); await at(4, `${'A long story about a bowl.\n\n'.repeat(30)}📎 bowl.png\n${D}bowl/view\n📎 menu.pdf\n${D}menu/view\n— Pipi`); await at(5, '');
+  await p.run(() => store.refresh()); await p.tap('Which bowl?'); await p.sees('A long story'); await p.wait(650); return p;
+};
+const spots = (p) => p.run(() => { const r = document.querySelector('.onefile').getBoundingClientRect(), x = r.left + r.width / 2; return { above: { x, y: r.top / 2 }, below: { x, y: (r.bottom + innerHeight) / 2 }, left: { x: r.left / 2, y: r.top + 90 }, inside: { x: r.left + 4, y: r.top + r.height / 2 } }; });
+for (const [where, how] of [['a phone', {}], ['a computer', WIDE]]) test(`on ${where}: one tap next to the photo closes it. So do Esc, the x and the browser's Back, and your page is just as you left it`, { skip }, async () => {
+  const p = await answer(how), at = () => p.run(() => [history.state, [...document.querySelectorAll('.scroll')].map((e) => Math.round(e.scrollTop)).join(), document.querySelector('.talk textarea:not([hidden])') && [...document.querySelectorAll('.talk textarea')].map((e) => e.value).join('|')]);
+  await p.tap('Your reply'); await p.type('The blue'); await p.spot('bowl.png'); const before = await at(), home = before[0]; assert.ok(/[1-9]/.test(before[1]), 'you scrolled down');
+  for (const way of ['above', 'below', 'left', 'Esc', 'x', 'Back']) {
+    await p.tap('bowl.png'); await p.sees('Download'); await p.until(() => document.querySelector('.onefile canvas')); await p.wait(400); const where = await spots(p);
+    await p.tapAt(where.inside); await p.wait(60); assert.ok(await p.run(() => document.querySelector('.onefile')), 'a tap on the window itself does nothing');
+    if (way === 'Esc') await p.key('Escape'); else if (way === 'x') await p.tap('Close'); else if (way === 'Back') await p.run(() => history.back()); else await p.tapAt(where[way]);
+    await shut(p); assert.deepEqual(await at(), before, way);
+    assert.match(await p.run(() => document.activeElement.innerText), /bowl\.png/, 'the keyboard goes on where you were');
+  }
+  if (how !== WIDE) { await p.tap('Back'); await p.sees('3 things for you'); assert.equal(await p.run(() => history.state), home - 1, 'one step back is still one page back'); }
+  assert.deepEqual(p.errors, []);
+});
+test('no small print below an open photo. Only after “Share” it says who can open the link', { skip }, async () => {
+  const p = await answer({ width: 375, height: 667 }); await p.tap('bowl.png'); await p.until(() => document.querySelector('.onefile canvas')); await p.wait(400);
+  const words = () => p.run(() => document.querySelector('.onefile').innerText.trim().split('\n').filter(Boolean)), fits = () => p.run(() => { const e = document.querySelector('.onefile .inside'), r = e.getBoundingClientRect(); return e.scrollHeight <= e.clientHeight && r.top >= 20 && innerHeight - r.bottom >= 20; });
+  const calm = await words(); assert.equal(calm.at(-1), 'Share', calm.join(' | ')); assert.ok(await fits());
+  await p.run(() => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (x) => { window.copied = x; } }, configurable: true }); });
+  await p.tap('Share'); await p.sees('The link is copied. Only people who may see the file can open it.'); assert.equal(await p.run(() => window.copied), `${D}bowl/view`); assert.ok(await fits(), 'the words still fit');
+  await p.run(() => { store.toast = null; store.changed?.(); Object.defineProperty(navigator, 'share', { value: async (x) => { window.shared = x; }, configurable: true }); });
+  await p.tap('Share'); await p.until(() => document.querySelector('.onefile [role=status]').innerText === 'Only people who may see the file can open it.'); assert.equal(await p.run(() => window.shared.url), `${D}bowl/view`);
+  await p.run(() => { Object.defineProperty(navigator, 'share', { value: async () => { throw new DOMException('no', 'AbortError'); }, configurable: true }); store.toast = null; store.changed?.(); });
+  await p.tap('Share'); await p.wait(200); assert.equal((await words()).at(-1), 'Share', 'you closed it without sharing? Then nothing is said'); assert.deepEqual(p.errors, []);
+});
+test('a very flat photo: the x stays on the photo, not on its name', { skip }, async () => {
+  const p = await answer();
+  await p.run(() => { store.photo = () => { const c = Object.assign(document.createElement('canvas'), { width: 1200, height: 60 }); c.getContext('2d').fillRect(0, 0, 1200, 60); return new Promise((ok) => { c.toBlob(ok); }); }; });
+  await tell('friend', { tab: 'Out', row: 4, col: 1 + (await sheet()).Out[2].findIndex((x, i) => i > 1 && x), value: `📎 flat.png\n${D}flat/view\n— Pipi` }); await p.run(() => store.refresh());
+  await p.until(() => document.querySelector('.filecard canvas')); await p.wait(650); await p.tap('flat.png'); await p.until(() => document.querySelector('.onefile canvas')); await p.wait(400);
+  const [x, name] = await p.run(() => ['.round', 'h2'].map((e) => { const r = document.querySelector(`.onefile ${e}`).getBoundingClientRect(); return [r.top, r.bottom]; })); assert.ok(x[1] <= name[0], `${x} and ${name}`);
+});
+test('with the phone on its side, all of the little window fits', { skip }, async () => {
+  const p = await answer({ width: 740, height: 360 }); await p.tap('bowl.png'); await p.until(() => document.querySelector('.onefile canvas')); await p.wait(400);
+  assert.ok(await p.run(() => { const e = document.querySelector('.onefile .inside'); return e.scrollHeight <= e.clientHeight; }), 'nothing is cut off at the bottom'); assert.deepEqual(p.errors, []);
+});
+test('a double tap on a photo doesn’t close it again, and two quick taps to close it never go back two pages', { skip }, async () => {
+  const p = await answer(), file = await p.spot('bowl.png'), step = await p.run(() => history.state);
+  await p.tapAt(file); await p.until(() => document.querySelector('.onefile')); await p.tapAt((await spots(p)).above); await p.wait(200); assert.ok(await p.run(() => document.querySelector('.onefile')));
+  await p.wait(300); await p.run(() => { const x = document.querySelector('.onefile > .round'); x.click(); x.click(); }); await shut(p); await p.wait(200);
+  assert.equal(await p.run(() => history.state), step); await p.sees('A long story');
+  await p.run(() => history.forward()); await p.sees('Download'); await p.wait(400); await p.key('Escape'); await shut(p); await p.key('Escape'); await p.wait(100); await p.sees('A long story'); assert.deepEqual(p.errors, []);
+});
+test('the card goes away, or you sign out somewhere else, while its photo is open: the window never stays alone', { skip }, async () => {
+  const p = await answer(); await p.tap('bowl.png'); await p.sees('Download'); await p.wait(400);
+  const col = 1 + (await sheet()).Out[2].findIndex((x, i) => i > 1 && x); for (const row of [3, 4]) await tell('friend', { tab: 'Out', row, col, value: '' });
+  await p.run(() => store.refresh()); await p.wait(100); await p.sees('Download'); await p.tap('Close'); await shut(p); await p.wait(650); await p.tap('Back'); await p.sees('for you');
+  await p.tap('More', '.tabs'); await p.tap('Files'); await p.wait(650);
+  await p.run(() => store.leave()); await p.sees('Just look around'); assert.equal(await p.run(() => document.querySelector('dialog')), null); assert.deepEqual(p.errors, []);
 });
 /** What the small cards show: the real colour of a photo, or only a sign. */
 const faces = (p) => p.run(() => [...document.querySelectorAll('.filecard')].map((e) => { const c = e.querySelector('canvas'); return c ? [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data].slice(0, 3).join(' ') : 'sign'; }));
@@ -162,7 +231,7 @@ test('no net for a moment? The photo comes the next time you open it', { skip },
   await p.run(() => { window.real = window.fetch; window.fetch = (url, more) => (String(url).includes('/drive/') ? Promise.reject(new TypeError('no net')) : real(url, more)); });
   await p.tap('More', '.tabs'); await p.tap('Files'); await p.tap('park.png'); await p.sees('Download'); await p.wait(300);
   assert.equal(await p.run(() => document.querySelector('.onefile canvas')), null);
-  await p.run(() => { window.fetch = real; }); await p.tap('Back'); await p.wait(300); await p.tap('park.png');
+  await p.run(() => { window.fetch = real; }); await p.tap('Close'); await shut(p); await p.tap('park.png');
   await p.until(() => document.querySelector('.onefile canvas')?.width === 40);
 });
 test('you sign out while a photo is still coming: then nothing of it stays open', { skip }, async () => {
@@ -188,5 +257,5 @@ test('looking around: no files yet, then the one you added, without a link', { s
   await p.run(() => { const t = new DataTransfer(); t.items.add(new File(['made up'], 'lake.txt', { type: 'text/plain' })); document.querySelector('.talk').dispatchEvent(new DragEvent('drop', { dataTransfer: t, bubbles: true, cancelable: true })); });
   await count(p, 1); await send(p); await count(p, 0);
   await p.tap('More', '.tabs'); await p.tap('lake.txt'); await p.sees('This is made-up data, so the file isn’t saved.');
-  assert.equal(await p.run(() => document.querySelectorAll('.onefile ~ * a').length), 0);
+  assert.equal(await p.run(() => document.querySelectorAll('.onefile a').length), 0);
 });
