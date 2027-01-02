@@ -128,6 +128,10 @@ for (const [where, how] of [['a phone', {}], ['a computer', WIDE]]) test(`on ${w
   if (how !== WIDE) { await p.tap('Back'); await p.sees('3 things for you'); assert.equal(await p.run(() => history.state), home - 1, 'one step back is still one page back'); }
   assert.deepEqual(p.errors, []);
 });
+test('with the phone on its side, all of the little window fits', { skip }, async () => {
+  const p = await answer({ width: 740, height: 360 }); await p.tap('bowl.png'); await p.until(() => document.querySelector('.onefile canvas')); await p.wait(400);
+  assert.ok(await p.run(() => { const e = document.querySelector('.onefile .inside'); return e.scrollHeight <= e.clientHeight; }), 'nothing is cut off at the bottom'); assert.deepEqual(p.errors, []);
+});
 test('a double tap on a photo doesn’t close it again, and two quick taps to close it never go back two pages', { skip }, async () => {
   const p = await answer(), file = await p.spot('bowl.png'), step = await p.run(() => history.state);
   await p.tapAt(file); await p.until(() => document.querySelector('.onefile')); await p.tapAt((await spots(p)).above); await p.wait(200); assert.ok(await p.run(() => document.querySelector('.onefile')));
