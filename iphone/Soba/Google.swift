@@ -27,17 +27,19 @@ struct GoogleSheets: Backend {
     func clear(_ area: Area) async throws {
         _ = try await send("POST", "\(base)/\(Self.escape(area.a1)):clear", Data("{}".utf8))
     }
-    /// Google looks and empties in one step, so something newer in there stays. Only in the very same blink, about a tenth of a second, two changes can still cross.
-    func takeOut(_ box: Area, _ words: String) async throws {
-        guard let tab = try await tabs().first(where: { $0.title == box.tab })?.sheetId else { return } // Without its number, Google would look in the first tab.
+    /// Google looks and writes in one step, so something newer in there stays.
+    func swap(_ area: Area, _ old: String, _ new: String) async throws -> Int {
+        guard let tab = try await tabs().first(where: { $0.title == area.tab })?.sheetId else { return 0 } // Without its number, Google would look in the first tab.
         struct Body: Encodable {
-            struct Spot: Encodable { var sheetId, startRowIndex, endRowIndex, startColumnIndex, endColumnIndex: Int }
-            struct Find: Encodable { var range: Spot; var find: String; var replacement = "", matchCase = true, matchEntireCell = true }
+            struct Spot: Encodable { var sheetId, startRowIndex: Int; var endRowIndex: Int?; var startColumnIndex: Int; var endColumnIndex: Int? }
+            struct Find: Encodable { var range: Spot; var find, replacement: String; var matchCase = true, matchEntireCell = true }
             struct Step: Encodable { var findReplace: Find }
             var requests: [Step]
         }
-        let spot = Body.Spot(sheetId: tab, startRowIndex: box.row - 1, endRowIndex: box.row, startColumnIndex: box.col - 1, endColumnIndex: box.col)
-        _ = try await send("POST", "https://sheets.googleapis.com/v4/spreadsheets/\(sheetID):batchUpdate", JSONEncoder().encode(Body(requests: [.init(findReplace: .init(range: spot, find: words))])))
+        struct Reply: Decodable { struct R: Decodable { var findReplace: F? }; struct F: Decodable { var occurrencesChanged: Int? }; var replies: [R]? }
+        let spot = Body.Spot(sheetId: tab, startRowIndex: area.row - 1, endRowIndex: area.rows.map { area.row - 1 + $0 }, startColumnIndex: area.col - 1, endColumnIndex: area.cols.map { area.col - 1 + $0 })
+        let data = try await send("POST", "https://sheets.googleapis.com/v4/spreadsheets/\(sheetID):batchUpdate", JSONEncoder().encode(Body(requests: [.init(findReplace: .init(range: spot, find: old, replacement: new))])))
+        return try JSONDecoder().decode(Reply.self, from: data).replies?.first?.findReplace?.occurrencesChanged ?? 0
     }
     func append(under area: Area, _ row: [String]) async throws -> Area {
         struct Body: Encodable { var majorDimension = "ROWS"; var values: Grid }

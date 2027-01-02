@@ -596,22 +596,45 @@ final class SobaTests: XCTestCase {
         XCTAssertEqual(left, all.filter { $0 != pot }, "only a time isn't a finished thing any more")
         await changed { try await soba.wipe(pot) } // Two times? Then it's gone already.
     }
-    /// The rows moved, or someone wrote there? Then other words never go.
+    /// The rows moved, or someone wrote there? Then other words never go, not even when they're the very same.
     func testDeletingNeverHitsOtherWords() async throws {
-        for late in [false, true] { // Before the first look, or just before Google empties the box.
-            for work in [{ (s: isolated DemoSheet) in s.moveUp("Bin", 2...3) }, { (s: isolated DemoSheet) in s.set("Bin", 23, 2, "New words") }, { (s: isolated DemoSheet) in s.set("Bin", 23, 1, "2027-01-01 09:00 JST") }] as [@Sendable (isolated DemoSheet) -> Void] {
-                let (sheet, soba) = make(), all = try await soba.load().bin, pot = try XCTUnwrap(all.first { $0.row == 23 })
-                let twin = DemoSheet(); await work(twin); var want = await twin.tabs["Bin"]!
+        typealias Work = @Sendable (isolated DemoSheet) -> Void
+        let up: Work = { $0.moveUp("Bin", 2...2) }, down: Work = { $0.addRow("Bin", 2) }, time: Work = { $0.set("Bin", 23, 1, "2027-01-01 09:00 JST") }, words: Work = { $0.set("Bin", 23, 2, "New words") }
+        func start() async throws -> (DemoSheet, Soba, Binned) { // Row 22, 23 and 24 say the very same thing. Only their times are different.
+            let (sheet, soba) = make(); for r in 22...24 { await sheet.set("Bin", r, 2, "Task | What: Water the plants | Priority: Low | Status: Done | Until: (blank) | Note: Done") }
+            return (sheet, soba, try await soba.load().bin.first { $0.row == 23 }!)
+        }
+        for (name, work) in [("up", up), ("down", down), ("time", time), ("words", words)] {
+            for late in [false, true] { // Before the first look, or just before Google marks the box: nothing at all changes.
+                let (sheet, soba, mine) = try await start(), (twin, _, _) = try await start(); await work(twin)
                 if late { await sheet.beforeNextWrite(work) } else { await work(sheet) }
-                await changed { try await soba.wipe(pot) }
-                let now = await sheet.tabs["Bin"]!
-                if late, want.at(23, 2) == pot.text { want[22][1] = "" } // Only its time is another one. It's still the one you chose.
-                XCTAssertEqual(now, want)
+                await changed { try await soba.wipe(mine) }
+                let now = await sheet.tabs["Bin"]!, want = await twin.tabs["Bin"]!; XCTAssertEqual(now, want, "\(name), \(late)")
             }
         }
-        let (sheet, soba) = make(), old = try await soba.load().bin[0]; await sheet.stick()
-        do { try await soba.wipe(old); XCTFail("it's still there") } catch { XCTAssertTrue((error as? SobaError)?.text.contains("still in Bin") == true, "\(error)") }
-        let kept = try await soba.load().bin[0]; XCTAssertEqual(kept, old)
+        // The rows move between the mark and the end: it's still the right one that goes, and its twins stay.
+        for (name, work, row) in [("up", up, 22), ("down", down, 24)] {
+            let (sheet, soba, mine) = try await start(), (twin, _, _) = try await start(); await work(twin); await twin.set("Bin", row, 2, "")
+            await sheet.beforeNextWrite { $0.beforeNextWrite(work) }
+            try await soba.wipe(mine)
+            let now = await sheet.tabs["Bin"]!, want = await twin.tabs["Bin"]!; XCTAssertEqual(now, want, name)
+        }
+        // Someone writes there between the mark and the end: their words stay.
+        let (other, its, mine) = try await start(); await other.beforeNextWrite { $0.beforeNextWrite(words) }
+        await changed { try await its.wipe(mine) }
+        let box = await other.tabs["Bin"]!.at(23, 2); XCTAssertEqual(box, "New words")
+        // The net drops right after the mark: all the words are still there, and a second try takes them.
+        let (sheet, soba, pot) = try await start(); await sheet.dropAfterNextWrite()
+        do { try await soba.wipe(pot); XCTFail("no net") } catch { XCTAssertEqual((error as? SobaError)?.text, SobaError.unsure().text) }
+        await sheet.offline(false); let left = try await soba.load().bin.first { $0.row == 23 }!; XCTAssertTrue(left.text.hasPrefix(pot.text))
+        try await soba.wipe(left); let rows = try await soba.load().bin.map(\.row); XCTAssertFalse(rows.contains(23)); XCTAssertTrue(rows.contains(22) && rows.contains(24))
+        // Google's search skips it, or it looks like a formula? Then it stays, and you hear it.
+        for odd in [false, true] {
+            let (sheet, soba) = make(); if odd { await sheet.set("Bin", 2, 2, "=1+1") } else { await sheet.stick() }
+            let old = try await soba.load().bin[0]
+            do { try await soba.wipe(old); XCTFail("it's still there") } catch { XCTAssertTrue((error as? SobaError)?.text.contains("still in Bin") == true, "\(error)") }
+            let kept = try await soba.load().bin[0]; XCTAssertEqual(kept, old)
+        }
     }
     /// You deleted something, and your page says so at once. No net? Then it comes back.
     @MainActor func testDeletedFromBinIsGoneAtOnceAndNoNoteBringsItBack() async throws {
@@ -627,6 +650,17 @@ final class SobaTests: XCTestCase {
         let old = try XCTUnwrap(store.data?.bin.first); await sheet.offline(true); await store.wipe(old)
         XCTAssertEqual(store.data?.bin.contains(old), true, "no net, so it's still there")
         await sheet.offline(false); let box = await sheet.tabs["Bin"]!.at(old.row, 2); XCTAssertEqual(box, old.text)
+    }
+    /// A delete that didn't work proves nothing. Are your words really gone? Then you still hear it.
+    @MainActor func testADeleteThatFailedNeverHidesLostWords() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        await store.save("Your request: Buy eggs", show: { $0.ask("Buy eggs") }) { try await $0.ask("Buy eggs"); store.watch("Buy eggs") }
+        try await Soba(backend: sheet).moveToBin(try XCTUnwrap(store.data?[.out].first { $0.cells[0] == "Buy eggs" })); await store.refresh()
+        let eggs = try XCTUnwrap(store.data?.bin.last); XCTAssertEqual(eggs.title, "Buy eggs"); XCTAssertNil(store.notice)
+        await sheet.set("Bin", eggs.row, 2, "Something else") // Written over, so your words are nowhere now.
+        await store.wipe(eggs); await store.refresh()
+        XCTAssertTrue(store.notice?.contains("Buy eggs") == true)
     }
 
     func testTaskChoices() async throws {

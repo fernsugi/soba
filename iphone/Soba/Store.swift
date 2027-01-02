@@ -187,10 +187,13 @@ import SwiftUI
     @ObservationIgnored private var sent: [Sent] = []
     /// What you deleted from Bin while your words of today are still looked after.
     @ObservationIgnored private var wiped: [Binned] = []
+    /// Until it's clear how a delete went, nobody says that your words are lost.
+    @ObservationIgnored private var deleting = 0
     /// Deletes one finished item from Bin for good. The little window asked you already, so this doesn't wait for an Undo.
     func wipe(_ old: Binned) async {
-        if !sent.isEmpty { wiped.append(old) }
-        await save(say("Deleting…"), done: say("Deleted from Bin"), show: { $0.wipe(old) }) { try await $0.wipe(old) }
+        let mine = visit
+        deleting += 1; defer { deleting -= 1 }
+        await save(say("Deleting…"), done: say("Deleted from Bin"), show: { $0.wipe(old) }) { try await $0.wipe(old); if mine == self.visit, !self.sent.isEmpty { self.wiped.append(old) } }
     }
     /// Keeps an eye on a request you just sent. `old` are the words it takes the place of.
     func watch(_ words: String, instead old: String? = nil) {
@@ -264,6 +267,7 @@ import SwiftUI
     }
     /// Are your words gone? Then you get a note with them. Only a reading that began after you sent them counts.
     private func lookForSent(in fresh: Snapshot, from reading: Int) {
+        guard deleting == 0 else { return } // The next look does it.
         sent.removeAll { $0.visit != visit }
         var gone: [Sent] = [], fresh = fresh
         fresh.bin += wiped // You deleted it from Bin yourself? Then it did arrive there, so it isn't lost, and no note brings its words back.

@@ -57,8 +57,8 @@ protocol Backend: Sendable {
     /// Words are stored exactly as typed, so "=1+1" or "+1" never becomes a formula.
     func write(_ area: Area, _ values: Grid) async throws
     func clear(_ area: Area) async throws
-    /// Empties one box, but only if it still says exactly these words.
-    func takeOut(_ box: Area, _ words: String) async throws
+    /// Swaps exactly these words for others, in every box of `area` that says just them. All in one step. Says how many there were.
+    func swap(_ area: Area, _ old: String, _ new: String) async throws -> Int
     /// Adds one row under the block that touches `area`, in a single step, and says where it went.
     func append(under area: Area, _ row: [String]) async throws -> Area
     /// How many rows the tab has, also the empty ones.
@@ -647,19 +647,21 @@ struct Soba {
     }
 
     /// Wipes the words of one finished item in Bin, for good. Only its time stays, so every row keeps its place, and a bro who saves something in that very moment loses nothing.
-    /// The browser has the same one, wipe in web/js/sheet.js.
+    /// Two finished things can have the very same words, and the rows can move in any moment. So the box gets a mark first, one that's nowhere else. Is the right time next to it? Only then Soba empties the box with the mark, wherever it is by now.
     func wipe(_ old: Binned) async throws {
-        func now() async throws -> String? {
-            let line = try await backend.read([Area(tab: "Bin", row: old.row, col: 1, rows: 1, cols: 2)])[0]
-            return line.at(1, 1) == old.when ? line.at(1, 2) : nil
-        }
-        guard try await now() == old.text else { throw SobaError.changed } // The bros made the Book, and the rows moved? Then this could be something else.
-        try await saving { try await backend.takeOut(Area(tab: "Bin", row: old.row, col: 2, rows: 1, cols: 1), old.text) }
+        func line() async throws -> [String] { let g = try await backend.read([Area(tab: "Bin", row: old.row, col: 1, rows: 1, cols: 2)])[0]; return [g.at(1, 1), g.at(1, 2)] }
+        let mine = [old.when, old.text], marked = old.text + " 🗑️ " + UUID().uuidString.prefix(8)
+        guard try await line() == mine else { throw SobaError.changed } // The bros made the Book, and the rows moved? Then this could be something else.
+        // Google's search skips some boxes, like one with a formula. And words that begin like a formula could turn into one. Those stay.
+        let can = old.text.first.map { !"=+'".contains($0) } == true
+        let hit = can ? try await saving { try await backend.swap(Area(tab: "Bin", row: old.row, col: 2, rows: 1, cols: 1), old.text, marked) } : 0
+        guard hit == 1 else { throw try await line() == mine ? SobaError(text: say("Soba can’t delete this one, so it’s still in Bin. You can clear it in your sheet."), changed: true) : SobaError.changed }
         try await afterSaving {
-            let words = try await now()
-            // Google's search skips some boxes, like one with a formula. Clearing it in another way could hit the wrong words, if the rows move in that very moment. So it stays.
-            if words == old.text { throw SobaError(text: say("Soba can’t delete this one, so it’s still in Bin. You can clear it in your sheet."), changed: true) }
-            guard words == "" else { throw SobaError.changed } // The row moved away in that very moment? Then the words are still somewhere, and nobody says “deleted”.
+            var now = [try await line()]
+            if now[0][1] != marked { let g = try await backend.read([Area(tab: "Bin", row: 1, col: 1, rows: nil, cols: 2)])[0]; now = g.indices.map { [g.at($0 + 1, 1), g.at($0 + 1, 2)] } } // It moved.
+            let right = now.contains([old.when, marked])
+            // Not the one you chose? Then it gets its own words back.
+            guard try await backend.swap(Area(tab: "Bin", row: 1, col: 2, rows: nil, cols: 1), marked, right ? "" : old.text) == 1, right else { throw SobaError.changed }
         }
     }
 
