@@ -101,7 +101,10 @@ test('your Book: chapters, pages, and a small wish in Bin that asks first', { sk
   const p = await demo();
   await p.tap('More', '.tabs'); await p.tap('Book'); await p.sees('Good to know'); assert.deepEqual(await texts(p, '.heading'), ['Party', 'Good to know']);
   assert.equal(await p.run(() => document.querySelector('.search')), null, 'a few pages need no search');
-  await p.tap('Who brings what'); await p.sees('You bring the noodles.'); await p.sees('Dec 24, 2 things'); await p.tap('Back'); await p.sees('Good to know'); await p.tap('Back');
+  await p.tap('Who brings what'); await p.sees('You bring the noodles.'); await p.sees('Dec 24, 2 things'); await p.tap('Back'); await p.sees('Good to know');
+  // The same little book as in Bin. On a page inside it's away.
+  await p.tap('Make my Book', '.header'); await p.sees('Make your Book?'); await p.tap('Not now'); await p.sees('Good to know');
+  await p.tap('Who brings what'); await p.sees('You bring the noodles.'); await p.until(() => !document.querySelector('.header [aria-label="Make my Book"]')); await p.tap('Back'); await p.tap('Back');
   await p.tap('Bin'); await p.sees('Demo wish 20'); assert.ok(!(await p.words()).includes('Make my Book'), 'out of the way');
   await p.tap('Make my Book', '.header'); await p.sees('Nothing gets deleted.'); await p.tap('Not now');
   await p.tap('Make my Book', '.header'); await p.sees('Make your Book?'); await p.tap('Make my Book', 'dialog'); await p.sees('Sent to the team 📖');

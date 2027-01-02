@@ -1,0 +1,2 @@
+- The little book, “Make my Book”, is at the top right of your Book now, too, not only in Bin. It still asks first. In the browser and on the iPhone.
+- No pages in your Book yet? Then the page shows you the little book right there. Before, it sent you to Bin.

@@ -59,8 +59,8 @@ export function start(store, root) {
     update();
     focusPage();
   }
-  /** The pages before the one you read. In a wide window they stay open next to it. */
-  const shelf = () => { const n = place.pages.findIndex((p) => !p.room); return n < 0 ? place.pages : place.pages.slice(0, n); };
+  /** The pages before the one you read, and a file is something you read, too. In a wide window they stay open next to it. */
+  const shelf = () => { const n = place.pages.findIndex((p) => !p.room || p.file); return n < 0 ? place.pages : place.pages.slice(0, n); };
   const open = (page) => go({ ...place, pages: [...(WIDE.matches ? shelf() : place.pages), page] });
   /** The arrow on a page leads to the page it belongs to. Often that's the one before. Did you come from another tab? Then it isn't. */
   function back() {
@@ -508,9 +508,7 @@ export function start(store, root) {
     const q = (finds.bin ?? '').trim(), n = shown.bin ?? 40, all = store.data?.bin ?? [], kinds = KINDS.filter((k) => all.some((b) => b.kind === k)), kind = kinds.includes(finds.kind) ? finds.kind : null;
     const list = all.filter((b) => (!kind || b.kind === kind) && (!q || b.matches(q))).reverse();
     const chip = (k) => h('button', { type: 'button', key: k ?? '', 'aria-pressed': String(k === kind), onclick: () => { finds.kind = k; shown.bin = 40; update(); } }, h('span', {}, k ? kindNames()[KINDS.indexOf(k)] : say('All')));
-    // Small and out of the way. It only asks your AIs, and it says first what happens.
-    const make = all.length > 0 && [store.data?.bookOnItsWay ? say('Your Book is on its way') : say('Make my Book'), 'newbook', () => { dialog = 'book'; update(); }];
-    return { name: say('Bin'), tool: make, none: !all.length, some: list.length, content: () => [ // Everything that's finished, newest first. Only titles here: tap one to read it all.
+    return { name: say('Bin'), tool: bookmaker(), none: !all.length, some: list.length, content: () => [ // Everything that's finished, newest first. Only titles here: tap one to read it all.
       all.length ? search('bin') : quiet(say('Bin is empty.')),
       kinds.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': say('What to show') }, [null, ...kinds].map(chip)),
       tooLong('Bin'),
@@ -522,15 +520,18 @@ export function start(store, root) {
       list.length > n && button(say('Show older'), () => { shown.bin = n + 40; update(); }),
     ] };
   }
+  /** The little book at the top right of Bin, and of your Book. Small and out of the way: it only asks your AIs, and it says first what happens. An empty Bin has nothing for a Book yet. */
+  const bookmaker = () => store.data?.bin.length > 0 && [store.data.bookOnItsWay ? say('Your Book is on its way') : say('Make my Book'), 'newbook', () => { dialog = 'book'; update(); }];
   /** Your little library: chapters, and short pages inside. You read, the helpers write. */
   function book() {
-    const all = store.data?.book ?? [], list = store.data?.chapters(finds.book) ?? [];
-    return { name: say('Book'), none: !all.length, some: list.length, content: () => (all.length ? [
+    const all = store.data?.book ?? [], list = store.data?.chapters(finds.book) ?? [], make = bookmaker();
+    return { name: say('Book'), tool: make, none: !all.length, some: list.length, content: () => (all.length ? [
       all.length > 6 && search('book'),
       !list.length && quiet(say('Nothing in your Book matches that.')),
       list.map((c) => [heading(c.name), rows(c.pages.map((p) => h('button', { type: 'button', key: p.row, class: 'row slim', 'aria-current': here === `leaf-${p.row}` ? 'true' : null, onclick: () => open({ leaf: p }) },
         h('span', { class: 'lines' }, h('span', { class: 'title' }, bare(p.title)), filled(hint(p.text)) && h('span', { class: 'state one' }, hint(p.text))), icon('go', 'end'))))]),
-    ] : h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('No pages yet!')), h('p', { class: 'soft' }, store.data.bookOnItsWay ? say('Your AIs are writing it. Look again a bit later.') : say('Open Bin and tap the little book at the top. Your AIs keep the good parts here, short and tidy.')))) };
+    ] : h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('No pages yet!')), h('p', { class: 'soft' }, store.data.bookOnItsWay ? say('Your AIs are writing it. Look again a bit later.') : say('Your AIs keep the good parts here, short and tidy.')),
+      make && !store.data.bookOnItsWay && h('p', { class: 'soft' }, say('Want one now? Tap the little book at the top.')))) };
   }
   /** One page of your Book. If a helper just made it better, you see the newest words. */
   function leaf({ leaf: old }) {
