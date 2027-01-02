@@ -4606,6 +4606,22 @@
           }
         }
       }
+    },
+    "Two things in Bin say the same, with the same time. Soba can’t tell them apart, so both are still there. You can clear one in your sheet." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보관함에 내용도 시간도 똑같은 것이 두 개 있어요. Soba가 구별할 수 없어서 둘 다 그대로 있어요. 시트에서 하나를 직접 지울 수 있어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保管箱に、言葉も時刻もまったく同じものが2つあります。Sobaには見分けられないので、どちらもそのまま残っています。シートで片方を直接消せます。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
