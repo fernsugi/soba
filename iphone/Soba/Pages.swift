@@ -391,7 +391,7 @@ struct BinnedPage: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     var old: Binned
-    @State private var sure = false
+    @State var sure = false // Only on this branch, for the pictures.
     var body: some View {
         let by = old.item?.signed(store.names)
         Page(title: nil) {
