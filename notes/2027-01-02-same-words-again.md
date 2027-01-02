@@ -1,0 +1,1 @@
+- You deleted something from Bin and sent the same words again? If that new one gets lost, Soba tells you now.
