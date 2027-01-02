@@ -193,7 +193,10 @@ import SwiftUI
     func wipe(_ old: Binned) async {
         let mine = visit
         deleting += 1; defer { deleting -= 1 }
-        await save(say("Deleting…"), done: say("Deleted from Bin"), show: { $0.wipe(old) }) { try await $0.wipe(old); if mine == self.visit, !self.sent.isEmpty { self.wiped.append(old) } }
+        func gone() { if mine == visit, !sent.isEmpty { wiped.append(old) } }
+        await save(say("Deleting…"), done: say("Deleted from Bin"), show: { $0.wipe(old) }) {
+            do { try await $0.wipe(old); gone() } catch let e as SobaError where e.maybeSaved { gone(); throw e } // Nobody knows how it went? Then no note brings back what you deleted.
+        }
     }
     /// Keeps an eye on a request you just sent. `old` are the words it takes the place of.
     func watch(_ words: String, instead old: String? = nil) {

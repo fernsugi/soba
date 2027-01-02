@@ -651,6 +651,26 @@ final class SobaTests: XCTestCase {
         XCTAssertEqual(store.data?.bin.contains(old), true, "no net, so it's still there")
         await sheet.offline(false); let box = await sheet.tabs["Bin"]!.at(old.row, 2); XCTAssertEqual(box, old.text)
     }
+    /// The answer to the last step gets lost: it's gone from Bin, and the phone isn't sure. No note brings the words back.
+    @MainActor func testADeleteThatMayHaveWorkedBringsNothingBack() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        await store.save("Your request: Buy eggs", show: { $0.ask("Buy eggs") }) { try await $0.ask("Buy eggs"); store.watch("Buy eggs") }
+        try await Soba(backend: sheet).moveToBin(try XCTUnwrap(store.data?[.out].first { $0.cells[0] == "Buy eggs" })); await store.refresh()
+        let eggs = try XCTUnwrap(store.data?.bin.last); XCTAssertEqual(eggs.title, "Buy eggs")
+        await sheet.beforeNextWrite { $0.beforeNextWrite { $0.dropAfterNextWrite() } }
+        await store.wipe(eggs); XCTAssertEqual(store.toast?.text, SobaError.unsure().text)
+        await sheet.offline(false); await store.refresh(); await store.refresh()
+        let box = await sheet.tabs["Bin"]!.at(eggs.row, 2); XCTAssertEqual(box, "")
+        XCTAssertNil(store.notice); XCTAssertFalse(store.data?.bin.contains { $0.row == eggs.row } == true)
+    }
+    /// The phone looks at the sheet in the middle of a delete: the one with the mark stays out of sight, and its twins don't.
+    func testTheMarkNeverShowsWhileItGoes() async throws {
+        let (sheet, soba) = make(), pot = try await soba.load().bin.first { $0.row == 23 }!
+        await sheet.set("Bin", 23, 2, pot.text + Soba.going + "1a2b3c4d"); await sheet.set("Bin", 24, 2, pot.text)
+        var now = try await soba.load(); now.wipe(pot)
+        XCTAssertFalse(now.bin.contains { $0.row == 23 }); XCTAssertTrue(now.bin.contains { $0.row == 24 && $0.text == pot.text })
+    }
     /// You delete “Buy eggs” from Bin, and then you ask for eggs again. The deleted one is no sign that the new one arrived.
     @MainActor func testTheSameWordsAgainAfterADeleteAreStillLookedAfter() async throws {
         let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())

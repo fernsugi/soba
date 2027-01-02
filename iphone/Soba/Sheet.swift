@@ -426,7 +426,8 @@ struct Snapshot: Equatable {
         edit(&items[item.tab]![i])
     }
     mutating func remove(_ item: Item) { items[item.tab]?.removeAll { $0.id == item.id } }
-    mutating func wipe(_ old: Binned) { bin.removeAll { $0 == old } }
+    /// Also the one that has its mark already. So it never comes back for a blink.
+    mutating func wipe(_ old: Binned) { bin.removeAll { $0 == old || ($0.row == old.row && $0.when == old.when && $0.text.hasPrefix(old.text + Soba.going)) } }
     mutating func ask(_ text: String) {
         let used = Set(self[.out].map(\.col))
         let col = (Soba.firstCol...).first { !used.contains($0) } ?? Soba.firstCol
@@ -646,11 +647,13 @@ struct Soba {
         }
     }
 
+    /// Behind the words that are about to go, before a number that's nowhere else. The browser has the same one.
+    static let going = " 🗑️ "
     /// Wipes the words of one finished item in Bin, for good. Only its time stays, so every row keeps its place, and a bro who saves something in that very moment loses nothing.
     /// Two finished things can have the very same words, and the rows can move in any moment. So the box gets a mark first, one that's nowhere else. Is the right time next to it? Only then Soba empties the box with the mark, wherever it is by now.
     func wipe(_ old: Binned) async throws {
         func line() async throws -> [String] { let g = try await backend.read([Area(tab: "Bin", row: old.row, col: 1, rows: 1, cols: 2)])[0]; return [g.at(1, 1), g.at(1, 2)] }
-        let mine = [old.when, old.text], marked = old.text + " 🗑️ " + UUID().uuidString.prefix(8)
+        let mine = [old.when, old.text], marked = old.text + Self.going + UUID().uuidString.prefix(8).lowercased()
         guard try await line() == mine else { throw SobaError.changed } // The bros made the Book, and the rows moved? Then this could be something else.
         // Google's search skips some boxes, like one with a formula. And words that begin like a formula could turn into one. Those stay.
         let can = old.text.first.map { !"=+'".contains($0) } == true

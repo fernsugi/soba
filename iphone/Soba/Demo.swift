@@ -83,7 +83,8 @@ actor DemoSheet: Backend {
         let g = tabs[a.tab] ?? [], rows = a.row...max(a.row, a.rows.map { a.row + $0 - 1 } ?? g.count)
         let hits = stuck ? [] : rows.filter { g.at($0, a.col) == old }
         for r in hits { set(a.tab, r, a.col, new) }
-        wrote()
+        let lost = dropNext; wrote()
+        if lost { throw URLError(.networkConnectionLost) } // It's done, but the answer never comes.
         return hits.count
     }
     /// A box that Google's search skips, like one with a formula.
