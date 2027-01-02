@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { allFiles, fileAt, filesIn, withoutFiles } from '../js/filelist.js';
 import { GoogleSheets } from '../js/google.js';
-import { Binned, Item, Snapshot } from '../js/sheet.js';
+import { DemoSheet } from '../js/demo.js';
+import { Binned, Item, Snapshot, Soba } from '../js/sheet.js';
 import { demo, sheet, signedIn, skip, tell, WIDE } from './kitchen.mjs';
 
 const D = 'https://drive.google.com/file/d/', DOC = 'https://docs.google.com/document/d/abcdef';
@@ -59,6 +60,36 @@ test('not Soba’s photo means no photo, but a bad moment means: ask again', asy
   for (const status of [403, 404]) assert.equal(await g(status).photo('a1'), null);
   for (const status of [401, 429, 500]) await assert.rejects(g(status).photo('a1'));
 });
+/** One small made-up picture: 1 × 1, a PNG. */
+const DOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const WHEN = '2026-12-26 09:00 JST', HEAD = ['When', 'Name', 'Link', 'Picture'];
+test('a friend’s picture: its small copy in the hidden tab “Pictures” counts, found by its own link, and the newest one wins', async () => {
+  const sheet = new DemoSheet(), soba = new Soba(sheet), size = async (id) => (await soba.picture(id))?.size ?? null;
+  sheet.tabs.Pictures = [HEAD, [WHEN, 'lake.png', `${D}lake-1/view`, DOT], [], [WHEN, 'bowl.png', 'bowl-2', ` ${DOT}\n`], [WHEN, 'lake-10.png', `${D}lake-10/view?usp=drivesdk`, DOT.replace('png', 'webp')]];
+  const blob = await soba.picture('lake-1'); assert.equal(blob.type, 'image/png'); assert.deepEqual(Buffer.from(await blob.arrayBuffer()).toString('base64'), DOT.split(',')[1]);
+  assert.ok(await size('bowl-2'), 'only the number of the file is enough, too'); assert.equal((await soba.picture('lake-10')).type, 'image/webp');
+  for (const id of ['lake', 'lake-', 'ake-1', 'nobody']) assert.equal(await size(id), null, `${id} is another file`);
+  sheet.tabs.Pictures.push([WHEN, 'lake.png', `${D}lake-1/view`, 'data:image/jpeg;base64,AAAA']); assert.deepEqual([(await soba.picture('lake-1')).type, await size('lake-1')], ['image/jpeg', 3], 'put in again');
+});
+test('anything that isn’t a real picture never counts: an SVG, a web address, a formula, half of the letters', async () => {
+  const sheet = new DemoSheet(), soba = new Soba(sheet);
+  for (const words of ['', 'https://example.com/a.png', 'data:image/svg+xml;base64,AAAA', 'data:text/html;base64,AAAA', DOT.slice(0, -5), `${DOT}<b>`, '=IMAGE("x")', 'data:image/png;base64,', '#REF!']) {
+    sheet.tabs.Pictures = [HEAD, [WHEN, 'a.png', `${D}a1/view`, words]]; assert.equal(await soba.picture('a1'), null, words);
+  }
+  sheet.tabs.Pictures = [HEAD, [WHEN, 'a.png', `${D}a1/view`]]; assert.equal(await soba.picture('a1'), null, 'the picture isn’t in yet');
+});
+test('no tab “Pictures”, like in most sheets? Soba looks for it once a minute, not for each photo. No net? Then it asks again', async () => {
+  let now = Date.parse('2026-12-26T11:00:00Z'), reads = 0; const sheet = new DemoSheet(), soba = new Soba(sheet, () => new Date(now)), read = sheet.read.bind(sheet); sheet.read = (x) => { reads += 1; return read(x); };
+  for (const id of ['a', 'b', 'c']) assert.equal(await soba.picture(id), null); assert.equal(reads, 1);
+  sheet.tabs.Pictures = [HEAD, [WHEN, 'a.png', 'a', DOT]]; now += 61000; assert.ok(await soba.picture('a')); assert.equal(reads, 3, 'the links, then only this one picture');
+  sheet.trouble = () => { throw new Error('No net'); }; await assert.rejects(soba.picture('a')); sheet.trouble = null; assert.ok(await soba.picture('a'));
+});
+test('a row goes away in the very moment Soba looks? Then no picture, and never the wrong one', async () => {
+  const sheet = new DemoSheet(), soba = new Soba(sheet), read = sheet.read.bind(sheet); sheet.tabs.Pictures = [HEAD, [WHEN, 'old.png', 'old', DOT], [WHEN, 'a.png', 'a1', DOT], [WHEN, 'b.png', 'b2', DOT]];
+  sheet.read = async (x) => { const got = await read(x); if (sheet.tabs.Pictures[1][2] === 'old') sheet.tabs.Pictures.splice(1, 1); return got; };
+  assert.equal(await soba.picture('a1'), null); assert.ok(await soba.picture('a1'), 'the next time it’s there');
+});
+
 const photo = (p) => p.run(async () => {
   const c = Object.assign(document.createElement('canvas'), { width: 40, height: 30 }), x = c.getContext('2d'); x.fillStyle = '#0a0'; x.fillRect(0, 0, 40, 30);
   const blob = await new Promise((ok) => { c.toBlob(ok, 'image/png'); }), t = new DataTransfer(); t.items.add(new File([blob], 'park.png', { type: 'image/png' }));
@@ -104,8 +135,10 @@ test('on a computer the first card is open by itself: its photo opens on top of 
   const first = () => p.run(() => document.querySelector('.reading h1, .reading .big')?.innerText); const title = await first();
   await p.run(() => document.querySelector('.filecard').click()); await p.sees('Download'); assert.equal(await first(), title, 'the card stays below it'); assert.ok(await p.run(() => document.querySelector('.list')), 'and so does the list');
   await p.tap('Close'); await shut(p); assert.equal(await first(), title); assert.ok(await p.run(() => document.querySelector('.filecard')));
-  await p.tap('Files'); await p.tap('bowl.png'); await p.sees('Download'); await p.tap('Close'); await shut(p); assert.ok(await p.run(() => document.querySelector('.filerow'))); assert.deepEqual(p.errors.filter((e) => !/404 .*\/files\/bowl-1\?/.test(e)), []);
+  await p.tap('Files'); await p.tap('bowl.png'); await p.sees('Download'); await p.tap('Close'); await shut(p); assert.ok(await p.run(() => document.querySelector('.filerow'))); assert.deepEqual(own(p), []);
 });
+/** The browser writes down every “no” from Google. For a friend's picture two of them are normal: the file isn't Soba's, and most sheets have no tab “Pictures”. */
+const own = (p) => p.errors.filter((e) => !/ 404 .*\/files\/(?:bowl-1|friends-\w+)\?| 400 .*=%27Pictures%27!/.test(e));
 const shut = (p) => p.until(() => !document.querySelector('.onefile'));
 /** An answer with a photo and a PDF, long enough to scroll. */
 const answer = async (how) => {
@@ -216,6 +249,17 @@ test('an answer, and an old card in Bin: your photo is on its small card, the lo
   let words = await p.run(() => document.querySelector('.read').innerText); assert.ok(!/drive\.google|https/.test(words), words); assert.ok(words.includes('Here it is:\n\nDo you like it?'), words); assert.ok(words.includes('Pipi') && words.split('bowl.jpg').length === 2, 'the card says the name, and nothing else does');
   await p.tap('Back'); await p.wait(650); await p.tap('More', '.tabs'); await p.tap('Bin'); await p.wait(650); await p.tap('Where is it?'); await p.until(() => document.querySelectorAll('.filecard canvas').length === 3);
   words = await p.run(() => document.querySelector('.read').innerText); assert.ok(!/drive\.google|https/.test(words), words); assert.ok(words.includes('Where is it?') && words.includes('At the lake.'), words); assert.deepEqual(p.errors, []);
+});
+test('a helper puts a small copy of its picture into the sheet: you see it on the card and in the pop-up, and Soba asks nobody else for it', { skip }, async () => {
+  const p = await signedIn(), row = (await sheet()).Out, col = 1 + row[2].findIndex((x, i) => i > 1 && x), say = (tab, r, c, value) => tell('friend', { tab, row: r, col: c, value }), asks = () => p.run(() => window.asks);
+  const green = await p.run(() => { const c = Object.assign(document.createElement('canvas'), { width: 600, height: 400 }), t = c.getContext('2d'); t.fillStyle = '#00ff00'; t.fillRect(0, 0, 600, 400); return c.toDataURL('image/png'); });
+  for (const [r, line] of [HEAD, [WHEN, 'lake.png', `${D}friends-lake/view`, green]].entries()) for (const [c, value] of line.entries()) await say('Pictures', r + 1, c + 1, value);
+  await say('Out', 3, col, 'How does it look?'); await say('Out', 4, col, `Like this!\n📎 lake.png\n${D}friends-lake/view\n📎 other.png\n${D}friends-other/view\n— Mochi`); await say('Out', 5, col, '');
+  await p.run(() => { window.asks = []; const real = window.fetch; window.fetch = (url, more) => { if (/lake|other|Pictures/.test(decodeURIComponent(String(url)))) window.asks.push(decodeURIComponent(new URL(url, location.href).pathname + new URL(url, location.href).search).replace(/^.*(?=\/files|ranges)/, '').replace(/&.*|\?.*/, '')); return real(url, more); }; });
+  await p.run(() => store.refresh()); await p.tap('How does it look?'); await p.until(() => document.querySelector('.filecard canvas')); assert.deepEqual(await faces(p), ['0 255 0', 'sign']);
+  await p.until(() => window.asks.length === 5); assert.deepEqual(await asks(), ['/files/friends-lake', "ranges='Pictures'!C1:C1000", "ranges='Pictures'!C2:D2", '/files/friends-other', "ranges='Pictures'!C1:C1000"]);
+  await p.wait(650); await p.run(() => document.querySelector('.filecard').click()); await p.until(() => document.querySelector('.onefile canvas')?.width === 600); assert.ok(!(await p.words()).includes('can’t show')); await p.tap('Close'); await shut(p);
+  await p.wait(650); await p.run(() => [...document.querySelectorAll('.filecard')].at(-1).click()); await p.sees('Soba can’t show this photo here. Tap “Open” to see it.'); assert.deepEqual(own(p), []);
 });
 test('no net while you look at your card? The sign stays, and the photo comes by itself later', { skip }, async () => {
   const p = await signedIn();

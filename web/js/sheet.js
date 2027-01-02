@@ -114,6 +114,9 @@ const unsure = (marks) => new SobaError(say('The connection dropped while saving
 
 // MARK: what's in the sheet
 
+/** A picture as letters. Only real pictures count. An SVG can hold more than a picture, so it never does. The letters come in fours. */
+const PICTURE = /^data:(image\/(?:png|jpeg|webp));base64,((?:[A-Za-z0-9+/]{4})+(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?)$/;
+
 /** A line like “👉 Pick one: yes / no / later”. */
 const PICK = /^[^\p{L}\p{N}_\r\n]*pick one[^\p{L}\p{N}_\r\n]*[:：](.*)$/gimu;
 /**
@@ -432,6 +435,8 @@ export class Soba {
   /** An older sheet may not have the newest tabs yet. Then everything else still opens. After ten minutes it looks for them again. */
   #newest = ['Custom', 'Book'];
   #missing = 0;
+  /** When did Soba last look for the tab “Pictures”, and there was none? */
+  #noPictures = -Infinity;
   /** What was on its way when the connection dropped. Did it land after all? Then a second try doesn't save it twice. */
   #tried = new Map();
   /** The store checks that the visit is still active after each read and just before each write. */
@@ -518,6 +523,20 @@ export class Soba {
       await this.backend.clear(boxes(item));
     });
     this.#tried.delete(key);
+  }
+
+  /**
+   * A small copy of a friend's picture, or null when there's none. Google shows Soba only the files that Soba saved itself.
+   * So your AIs put a small copy right into your sheet, in the hidden tab “Pictures”: when, name, link and the picture, written as letters. Nobody has to share anything for it.
+   */
+  async picture(id) {
+    if (this.clock() - this.#noPictures < 60000) return null; // Most sheets don't have this tab. So five photos don't ask for it five times.
+    const read = async (place) => (await this.backend.read([{ tab: 'Pictures', col: 3, ...place }]))[0], mine = (link) => String(link ?? '').split(/[^\w-]+/).includes(id);
+    try {
+      const row = (await read({ row: 1, rows: 1000, cols: 1 })).findLastIndex(([link]) => mine(link)) + 1; // Put in again? Then the newest one counts.
+      const [[link, words] = []] = row ? await read({ row, rows: 1, cols: 2 }) : [], [, type, letters] = PICTURE.exec(String(words ?? '').trim()) ?? [];
+      return letters && mine(link) ? new Blob([Uint8Array.from(atob(letters), (c) => c.charCodeAt(0))], { type }) : null; // Did the rows move in between? Then it's no longer the right picture.
+    } catch (e) { if (!e.noTab) throw e; this.#noPictures = this.clock().getTime(); return null; }
   }
 
   /** “New rules are out!”: which house rules in this sheet still have our own old words? A sheet without the Soba tab has none. */
