@@ -410,6 +410,7 @@ export class Snapshot {
   change(item, edit) { const i = this.items[item.tab].find((x) => x.id === item.id); if (i) edit(i); }
   said(item, words) { this.change(item, (i) => { i.cells[i.cells.length - 1] = words; }); }
   remove(item) { this.items[item.tab] = this.items[item.tab].filter((i) => i.id !== item.id); }
+  wipe({ row, time, text }) { this.bin = this.bin.filter((b) => b.row !== row || b.time !== time || b.text !== text); }
   ask(text) {
     const used = new Set(this.items.Out.map((i) => i.col));
     let col = FIRST;
@@ -460,7 +461,8 @@ export class Soba {
       if (i > 2 && [time, from, to, text].some(filled)) s.hall.push({ row: i + 1, time, from, to, text });
     });
     for (let c = FIRST; c <= width(role); c += 1) if (filled(at(role, 2, c))) s.bros.push({ name: at(role, 2, c), role: at(role, 3, c), now: at(role, 4, c) });
-    bin.forEach((_, i) => { if (i > 0 && (filled(at(bin, i + 1, 1)) || filled(at(bin, i + 1, 2)))) s.bin.push(new Binned(i + 1, at(bin, i + 1, 1), at(bin, i + 1, 2))); });
+    // Only a time? You deleted the words.
+    bin.forEach((_, i) => { if (i > 0 && filled(at(bin, i + 1, 2))) s.bin.push(new Binned(i + 1, at(bin, i + 1, 1), at(bin, i + 1, 2))); });
     custom.forEach((_, i) => { if (i > 0 && filled(at(custom, i + 1, 2))) s.custom.push({ row: i + 1, time: at(custom, i + 1, 1), text: at(custom, i + 1, 2) }); });
     book.forEach((_, i) => {
       const [chapter, title, text, from] = [1, 2, 3, 4].map((c) => at(book, i + 1, c).trim());
@@ -517,6 +519,19 @@ export class Soba {
       await this.backend.clear(boxes(item));
     });
     this.#tried.delete(key);
+  }
+  /** Wipes the words of one finished item in Bin, for good. Only its time stays, so every row keeps its place, and a helper who saves something in that very moment loses nothing. */
+  async wipe({ row, time, text }) {
+    const spot = { tab: 'Bin', row, col: 2, rows: 1, cols: 1 }, here = async () => { const [[line = []]] = await this.backend.read([{ ...spot, col: 1, cols: 2 }]); return at([line], 1, 1) === time && at([line], 1, 2) === text; };
+    if (!await here()) throw changed(); // Your helpers made the Book, and the rows moved? Then this could be someone else's.
+    this.beforeWrite();
+    await saving(() => this.backend.takeOut(spot, text));
+    await afterSaving(async () => {
+      if (!await here()) return;
+      this.beforeWrite();
+      await this.backend.clear(spot); // Google doesn't find every kind of words, a number for example. It still says just the same, so now the box gets cleared.
+      if (await here()) throw unsure();
+    });
   }
 
   async #same(item) {

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { serve } from '../dev/server.mjs';
-import { address, browser, demo, skip, texts, typed } from './kitchen.mjs';
+import { address, browser, demo, HALF, PHONE, skip, texts, typed, WIDE } from './kitchen.mjs';
 
 test('Your own Google values stay out of the normal start', { skip }, async () => {
   const { CONFIG } = await import(`data:text/javascript,${encodeURIComponent(await (await fetch(`${address}/config.js`)).text())}`);
@@ -96,6 +96,19 @@ test('the team is quiet for days: the row and the page say it, and one tap moves
   await p.run(() => store.quick(store.data.items.Draft[0], 'send')); await p.sees('Undo'); await p.gone('Undo'); await p.until(() => !store.saving);
   await p.run(() => store.refresh()); await later(2); await p.sees('You said send · 2 days'); await p.tap('To Demo Friend'); await p.sees('Nothing has happened here for 2 days.'); assert.deepEqual(await buttons(), []);
   assert.deepEqual(p.errors, []); await p.close();
+});
+test('a finished one goes away for good: it asks once, and never comes back', { skip }, async () => {
+  for (const look of [PHONE, HALF, WIDE]) {
+    const p = await demo(look), phone = look === PHONE, top = look === WIDE ? '.reading .header' : '.header', bin = async () => { if (phone) { await p.tap('More', '.tabs'); await p.tap('Bin', '.page'); } else await p.tap('Bin', '.side'); await p.sees('Demo wish 20'); };
+    await bin(); await p.tap('Demo wish 19'); await p.sees('I help with questions'); await p.until(() => document.querySelector('.read')?.innerText.includes('Demo wish 19'));
+    await p.tap('Delete', top); await p.sees('Delete this for good?'); assert.deepEqual(await texts(p, 'dialog button, dialog p'), ['Delete', 'Keep it'], 'few words');
+    await p.tap('Keep it', 'dialog'); await p.until(() => !document.querySelector('dialog') && document.querySelector('.read')?.innerText.includes('Demo wish 19')); await p.tap('Delete', top); await p.tap('Delete', 'dialog'); await p.sees('Deleted for good');
+    await p.until(() => !document.body.innerText.includes('Demo wish 19') && document.body.innerText.includes('Demo wish 20'));
+    await p.run(() => history.forward()); await p.wait(150); assert.ok(!(await p.words()).includes('Demo wish 19'), 'not even with “Forward”');
+    await p.run(() => history.back()); await p.wait(150); assert.ok(!(await p.words()).includes('Demo wish 19'));
+    await p.run(() => store.refresh()); assert.ok(!(await p.words()).includes('Demo wish 19'));
+    assert.deepEqual(p.errors, []); await p.close();
+  }
 });
 test('your Book: chapters, pages, and a small wish in Bin that asks first', { skip }, async () => {
   const p = await demo();

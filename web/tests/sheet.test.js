@@ -203,6 +203,27 @@ test('nothing is written to Bin when the item changed', async () => {
   await changed(soba.moveToBin(done));
   assert.equal(sheet.writes, 0);
 });
+test('a wiped one in Bin: its words are gone, and every row keeps its place', async () => {
+  const [sheet, soba] = make(), s = await soba.load(), [first, second] = s.bin, rows = sheet.tabs.Bin.length, rest = structuredClone(sheet.tabs.Bin);
+  await soba.wipe(second);
+  same([sheet.get('Bin', second.row, 1), sheet.get('Bin', second.row, 2)], [second.time, '']); rest[second.row - 1] = [second.time, '']; same(sheet.tabs.Bin, rest);
+  const now = (await soba.load()).bin; assert.ok(!now.some((b) => b.row === second.row)); assert.equal(now.length, s.bin.length - 1);
+  await soba.moveToBin(s.items.Task[1]); same([sheet.tabs.Bin.length, sheet.get('Bin', second.row, 2)], [rows + 1, '']); // The next one goes to the end, never into the gap.
+  const last = (await soba.load()).bin.at(-1); await soba.wipe(last); await soba.moveToBin(s.items.Task[0]); assert.equal(sheet.tabs.Bin.length, rows + 2, 'also when the last one is wiped');
+  sheet.set('Bin', first.row, 2, 'Something newer'); const before = structuredClone(sheet.tabs.Bin);
+  await changed(soba.wipe(first)); same(sheet.tabs.Bin, before); // Somebody else's words are never wiped.
+});
+test('wiping looks at the very same words, also in that very moment', async () => {
+  const [sheet, soba] = make(), old = (await soba.load()).bin[0], takeOut = sheet.takeOut.bind(sheet);
+  sheet.trouble = (what) => { if (what === 'takeOut') sheet.set('Bin', old.row, 2, 'A row that just moved here'); };
+  await soba.wipe(old); assert.equal(sheet.get('Bin', old.row, 2), 'A row that just moved here');
+  sheet.trouble = null; sheet.set('Bin', old.row, 2, old.text);
+  sheet.takeOut = async () => {}; await soba.wipe(old); assert.equal(sheet.get('Bin', old.row, 2), '', 'Google didn’t find the words, so the box is cleared');
+  sheet.set('Bin', old.row, 2, old.text); sheet.takeOut = takeOut; sheet.clear = async () => {};
+  const done = []; sheet.takeOut = async () => { done.push(1); throw new SobaError('No connection right now. Please try again.', { maybeSaved: true }); };
+  await assert.rejects(soba.wipe(old), (e) => e.maybeSaved); same([sheet.get('Bin', old.row, 2), done.length], [old.text, 1]);
+  sheet.takeOut = async () => {}; await assert.rejects(soba.wipe(old), (e) => e.maybeSaved); // It never says “deleted” when it isn't.
+});
 test('Bin reads everything back, word for word', async () => {
   const soba = new Soba(new DemoSheet()), s = await soba.load();
   for (const item of [s.items.Out[0], s.items.Draft[0], s.items.In[0], s.items.Task[1]]) {

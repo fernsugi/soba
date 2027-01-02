@@ -117,6 +117,13 @@ test('Undo writes nothing, waiting it out saves', async () => {
   await wait(10);
   assert.equal(store.data.items.Task.length, 1);
 });
+test('a wiped one leaves Bin at once, comes back when it didn’t work, and its words are in no note', async () => {
+  const { store, sheet } = await make(), old = store.data.bin[0], has = () => store.data.bin.some((b) => b.text === old.text), { trouble } = sheet;
+  sheet.trouble = offline; const no = store.wipe(old); assert.equal(has(), false); assert.ok(!JSON.stringify(store.unsentWords).includes(old.title));
+  assert.equal(await no, false); sheet.trouble = trouble; await store.refresh(); assert.equal(has(), true); assert.ok(!JSON.stringify([store.toast, store.notice]).includes(old.title));
+  assert.equal(await store.wipe(old), true); assert.deepEqual([has(), store.toast.text, store.toast.undo], [false, 'Deleted for good', undefined]);
+  await store.refresh(); assert.equal(has(), false); assert.equal(sheet.get('Bin', old.row, 2), '');
+});
 test('the dots of a note stand at its end, in every language, and never twice', async () => {
   for (const code of ['en', 'ja', 'ko']) for (const [who, dots] of [['Emma', 1], ['Our friends from the very friendly little…', code === 'en' ? 1 : 2]]) { // A long name brings its own dots.
     await speak([code], ['ja', 'ko'], async () => JSON.parse(readFileSync(new URL(`../lang/${code}.json`, import.meta.url), 'utf8')));
