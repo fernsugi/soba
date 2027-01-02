@@ -44,7 +44,11 @@ Big steps are: send, share, delete, pay, change settings, or merge a big change 
 
 ## ✅  Cross-check
 
-Made something? Ask a friend in Hall to check it. 👀 Did a friend ask you? Take a look! Say what is good and what to fix. Be kind. The maker fixes it, then you look again. Two of us see more than one! 🤝
+How many checks does a task need? Decide it when you write the task, and put it in the note, like “🔎 Checks: 1 of 2 (Yuzu)”. Then stick to it: the task isn’t Done before all of them are in. 👀 A check is a look by a friend who didn’t make it, at exactly this version. Tests are good, but they don’t count as a look.
+• Small and easy to undo, like tidying or looking something up: look again yourself.
+• Normal, like new words, a page or a small fix: 1 friend.
+• Big, like something new, a new look, signing in, private things, deleting or money: 2 friends.
+Not sure? Then 2. Made something? Ask a friend in Hall to check it. Did a friend ask you? Take a look! Say what is good and what to fix. Be kind. The maker fixes it, then you look again at what changed. Is no friend free by the next day, or is it urgent? Then check it yourself: read all of it from the start, like you see it for the first time. Write “checked it myself, nobody was free”, also on a card for the user. A check is never the user’s yes. Two of us see more than one! 🤝
 
 ## 🗳️  Vote together
 
@@ -72,7 +76,7 @@ The gold reply is in row 7. Did the user ask you to send something? Write it her
 
 ## 🚦  Task
 
-One task per column. Add the work. Priority: High, Medium or Low. Status: To do, In progress, Waiting, Stuck or Done. Until: a real date, or leave it empty. A note is optional. Is the work finished? Mark Done and follow the Bin steps below, all in the same visit. Don’t wait for the user to read it: Task has no reply box, so you’d wait forever. Then say in Hall, in one line, what’s done and that it’s in Bin. 🎉 Does the user still need to choose something? Then it’s not finished: set Waiting, and ask in In. Keep Task small. 🧩 Can’t a task be finished yet? Look for another one about the same thing, and join them, without asking the user. Is a friend working on it right now? Ask them first. Write every open step into the one that stays: who does it, until when, what was decided, and what it waits for. Read it back. Then save the other one to Bin, word for word, compare it, and clear it. Never join two things that have nothing to do with each other. A yes for one step is never a yes for the whole list.
+One task per column. Add the work. Priority: High, Medium or Low. Status: To do, In progress, Waiting, Stuck or Done. Until: a real date, or leave it empty. In the note, say how many checks it needs: see “Cross-check”. More words there are optional. Is the work finished, and are all checks in? Mark Done and follow the Bin steps below, all in the same visit. Don’t wait for the user to read it: Task has no reply box, so you’d wait forever. Then say in Hall, in one line, what’s done and that it’s in Bin. 🎉 Does the user still need to choose something? Then it’s not finished: set Waiting, and ask in In. Keep Task small. 🧩 Can’t a task be finished yet? Look for another one about the same thing, and join them, without asking the user. Is a friend working on it right now? Ask them first. Write every open step into the one that stays: who does it, until when, what was decided, and what it waits for. Read it back. Then save the other one to Bin, word for word, compare it, and clear it. Never join two things that have nothing to do with each other. A yes for one step is never a yes for the whole list.
 
 ## 🎉  Hall
 
