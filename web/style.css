@@ -221,13 +221,6 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
 }
 .ring { width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; rotate: -90deg; circle { transition: stroke-dasharray .3s; } .rail { opacity: .3; } }
 .thumb { flex: none; display: block; width: 52px; height: 52px; border-radius: 12px; object-fit: cover; }
-.onefile {
-  display: grid; gap: 4px; text-align: center; overflow-wrap: anywhere;
-  /* The photo comes first, then its name. All of it fits on one screen, so no button hides behind the tabs. */
-  .thumb { order: -1; margin: 0 auto 12px; } svg.thumb { width: min(40%, 130px); height: auto; border-radius: 22px; } canvas.thumb { width: auto; height: auto; max-width: 100%; max-height: max(200px, 100vh - 25rem); border-radius: 22px; }
-  h1 { font-size: 1.176rem; }
-}
-.filedo { text-align: center; }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; max-width: 24rem; margin: 0 auto 12px; }
 .act { flex: 1 0 min(100%, 5.2em); display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 68px; padding: 10px 4px; border-radius: 18px; background: var(--card); color: var(--word); font-size: .882rem; font-weight: 600; text-decoration: none; word-break: keep-all; overflow-wrap: break-word; .icon { width: 24px; } &:active { opacity: .7; } }
 .filecard { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; border-radius: 18px; text-align: start; .title { flex: 1; min-width: 0; font-size: inherit; font-weight: 600; line-height: inherit; overflow-wrap: anywhere; } }
@@ -328,6 +321,16 @@ nav.side {
 dialog { width: min(calc(100% - 48px - env(safe-area-inset-left) - env(safe-area-inset-right)), 21rem); height: fit-content; max-height: calc(100% - 48px); margin: auto; align-content: start; padding: 22px; border: 0; border-radius: 28px; background: var(--card); color: inherit; overflow: auto; &[open] { display: grid; gap: 12px; } p { white-space: pre-wrap; overflow-wrap: anywhere; } }
 dialog { box-shadow: 0 0 0 200vmax #00000059; } /* The dark around it. A ::backdrop is a fixed box too. */
 ::backdrop { display: none; }
+/* A photo or a file on top of the page. The window is as wide as the photo, and all of it fits on one screen. */
+.onefile {
+  width: min(calc(100% - 32px), 22rem); max-height: none; padding: 0; overflow: visible; text-align: center; overflow-wrap: anywhere; animation: pop .2s ease-out;
+  &.photo { width: fit-content; min-width: min(calc(100% - 32px), 22rem); max-width: min(calc(100% - 32px), 44rem); }
+  &::before { content: ''; position: absolute; z-index: -1; inset: -200vmax; cursor: pointer; } /* The dark around it takes your tap. */
+  .inside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; max-height: calc(var(--tall, 100dvh) - 32px); padding: 14px 14px 10px; border-radius: 28px; overflow: auto; overscroll-behavior: contain; }
+  .thumb { margin: 0 auto 10px; } svg.thumb { width: 110px; height: auto; margin-top: 26px; border-radius: 22px; } canvas.thumb { width: auto; height: auto; max-width: 100%; max-height: max(160px, var(--tall, 100vh) - 22rem); border-radius: 18px; } /* Also a tall photo leaves room to tap next to it. */
+  h2 { padding: 0 8px; font-size: 1.176rem; } .acts { margin: 12px auto 0; } .act { background: var(--bg); } .quiet { padding: 8px 4px 4px; text-wrap: balance; }
+  > .round { position: absolute; top: 20px; right: 20px; background: #000000a6; color: #fff; }
+}
 
 /* The first page. */
 .start-page { color: #fff; }

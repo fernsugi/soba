@@ -45,7 +45,7 @@ export function start(store, root) {
   let known = {}; // The files in your sheet, and the photos you looked at.
   let shelves = new Map(); // Photos and files that you didn't send yet, for each box.
   const scrolls = new Map(), folds = new Set(), finds = {}, shown = {};
-  let drawn = [], card = null, gone = null, seenUndo = 0, dialog = null, menu = false, edit = null, live = null, pause = 0;
+  let drawn = [], card = null, gone = null, seenUndo = 0, dialog = null, menu = false, edit = null, live = null, pause = 0, shutting = false;
   /** In a wide window: the page that opened by itself, and which row is open. */
   let auto = null, here = null;
 
@@ -59,8 +59,12 @@ export function start(store, root) {
     update();
     focusPage();
   }
-  /** The pages before the one you read, and a file is something you read, too. In a wide window they stay open next to it. */
-  const shelf = () => { const n = place.pages.findIndex((p) => !p.room || p.file); return n < 0 ? place.pages : place.pages.slice(0, n); };
+  /** A photo or a file opens in a little window on top of the page you're on. That page stays as it was. */
+  const onTop = () => place.pages.at(-1)?.file;
+  const below = () => (onTop() ? place.pages.slice(0, -1) : place.pages);
+  const openFile = (file) => { place = { ...place, pages: [...below(), { file }] }; trail.length = step + 1; trail.push(place); step += 1; history.pushState(step, ''); [menu, way] = [false, null]; update(); };
+  /** The pages before the one you read. In a wide window they stay open next to it. */
+  const shelf = () => { const pages = below(), n = pages.findIndex((p) => !p.room); return n < 0 ? pages : pages.slice(0, n); };
   const open = (page) => go({ ...place, pages: [...(WIDE.matches ? shelf() : place.pages), page] });
   /** The arrow on a page leads to the page it belongs to. Often that's the one before. Did you come from another tab? Then it isn't. */
   function back() {
@@ -77,9 +81,10 @@ export function start(store, root) {
     store.typing(false); edit = null; update();
   }
   addEventListener('popstate', (e) => {
-    const to = Number.isInteger(e.state) && trail[e.state] ? e.state : 0;
-    [menu, edit, way] = [false, null, to < step ? 'back' : 'open'];
-    step = to; place = trail[to];
+    const to = Number.isInteger(e.state) && trail[e.state] ? e.state : 0, { tab } = place, pages = below();
+    const back = to < step; step = to; place = trail[to]; shutting = false;
+    if (tab === place.tab && pages.length === below().length && below().every((p, i) => p === pages[i])) { [menu, way] = [false, null]; update(); return; } // Only the little window with a file came or went.
+    [menu, edit, way] = [false, null, back ? 'back' : 'open'];
     store.typing(false);
     update();
     focusPage();
@@ -432,7 +437,6 @@ export function start(store, root) {
   const many = (room) => (room === 'files' ? files() : store.data?.[room])?.length;
   const fileName = (f) => (filled(f.name) ? f.name : { words: say('A Google Doc'), table: say('A Google Sheet'), slides: say('Google Slides') }[f.kind] ?? say('A file in Google Drive'));
   const aboutFile = (f) => [f.from ?? say('Your team'), f.when, f.site].filter(filled).join(' · ');
-  const openFile = (f) => go({ ...place, pages: [...place.pages, { room: `file-${f.id}`, file: f }] }); // On top of the page that talks about it.
   /** The photo itself when Soba saved it. Before that, and for all other files, a small sign. */
   const look = (f) => { const paint = known.photos?.get(f.id); return paint ? h('canvas', { class: 'thumb', key: 'photo', role: 'img', 'aria-label': fileName(f), born: paint }) : fileSign(f.kind); };
   async function fetchPhoto(f) {
@@ -469,16 +473,26 @@ export function start(store, root) {
   /** The files that a text talks about, each on a small card. A photo that Soba saved shows itself there. */
   const fileCards = (text, how) => { const all = filesIn(text, how).filter((f) => f.id !== store.sheetID); return all.length > 0 && h('div', { class: 'filecards', key: `cards-${all[0].id}` }, all.map(fileCard)); };
   const fileCard = (f) => { const all = files().find((x) => x.id === f.id) ?? f; fetchPhoto(all); return h('button', { type: 'button', key: `file-${f.id}`, class: 'card filecard', onclick: () => openFile(all) }, look(all), h('span', { class: 'title' }, fileName(all)), icon('go', 'end')); };
-  function onefile({ file: old }) {
-    const f = files().find((x) => x.id === old.id) ?? old;
+  let since = 0, aside = false;
+  /** One photo or file in its little window: the photo first, then its name and what you can do with it. A tap next to it closes it, and so do Esc, the browser's Back and the x. */
+  function fileWindow(old) {
+    const f = files().find((x) => x.id === old.id) ?? old, note = store.toast && !store.toast.undo && store.toast.text;
     fetchPhoto(f);
+    const shut = () => { if (!shutting) { shutting = true; back(); } }; // Two quick taps never go back two pages.
+    const next = (e) => { // Is it next to the window? The dark around it belongs to the window, see `.onefile::before`.
+      const r = e.currentTarget.getBoundingClientRect(); return e.target === e.currentTarget && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+    };
     const door = (href, picture, words) => h('a', { class: 'act', href, target: '_blank', rel: 'noopener noreferrer' }, icon(picture), words);
-    return { content: () => [h('div', { class: 'onefile', key: f.id }, h('h1', { class: 'name', tabindex: -1 }, fileName(f)), look(f), h('p', { class: 'soft' }, aboutFile(f)), f.url && f.kind === 'photo' && known.photos?.get(f.id) === false && h('p', { class: 'soft', key: 'closed' }, say('Soba can’t show this photo here. Tap “Open” to see it.'))),
-      h('div', { class: 'filedo', key: 'do' }, f.url ? [h('div', { class: 'acts' }, door(f.url, 'open', say('Open')), f.get && door(f.get, 'down', say('Download')), h('button', { type: 'button', class: 'act', onclick: () => shareFile(f) }, icon('share'), say('Share'))),
-        quiet(say('Soba shares only the link. Only people who may see the file can open it.'))] : quiet(say('This is made-up data, so the file isn’t saved.')))] };
+    return h('dialog', { key: `file-${f.id}`, class: known.photos?.get(f.id) ? 'onefile photo' : 'onefile', 'aria-labelledby': 'file',
+      onpointerdown: (e) => { aside = next(e) && e.timeStamp - since > 350; }, onclick: (e) => { if (aside && next(e)) shut(); }, // The second tap of a double tap, or a mouse that only ends up there, doesn't close it.
+      oncancel: (e) => { e.preventDefault(); shut(); }, onclose: (e) => { if (e.target.isConnected) shut(); }, born: (el) => { since = performance.now(); aside = false; el.showModal(); }, leave: (el) => el.close() }, // Closed like this, the keyboard goes back to where it was.
+      h('div', { class: 'inside' }, look(f), h('h2', { id: 'file', tabindex: -1, autofocus: true }, fileName(f)), h('p', { class: 'soft' }, aboutFile(f)),
+        f.url && f.kind === 'photo' && known.photos?.get(f.id) === false && h('p', { class: 'soft', key: 'closed' }, say('Soba can’t show this photo here. Tap “Open” to see it.')),
+        f.url && h('div', { class: 'acts' }, door(f.url, 'open', say('Open')), f.get && door(f.get, 'down', say('Download')), h('button', { type: 'button', class: 'act', onclick: () => shareFile(f) }, icon('share'), say('Share'))),
+        h('p', { class: 'quiet', role: 'status' }, note || (f.url ? say('Soba shares only the link. Only people who may see the file can open it.') : say('This is made-up data, so the file isn’t saved.')))),
+      h('button', { type: 'button', class: 'round', 'aria-label': say('Close'), onclick: shut }, icon('close')));
   }
   function room(name) {
-    if (name.startsWith('file-')) return onefile(place.pages.findLast((p) => p.room === name));
     if (name === 'files') { const list = files(), n = shown.files ?? 40; return { name: say('Files'), content: () => (list.length ? [
       rows(list.slice(0, n).map((f) => h('button', { type: 'button', key: f.id, class: 'row filerow', onclick: () => openFile(f) }, look(f), h('span', { class: 'lines' }, h('span', { class: 'title' }, fileName(f)), h('span', { class: 'state' }, aboutFile(f))), icon('go', 'end')))),
       list.length > n && button(say('Show older'), () => { shown.files = n + 40; update(); }),
@@ -634,13 +648,13 @@ export function start(store, root) {
 
   function main() {
     live = null;
-    const tops = shelf(), read = place.pages.length > tops.length ? place.pages.at(-1) : null, desk = DESK.matches;
+    const pages = below(), tops = shelf(), read = pages.length > tops.length ? pages.at(-1) : null, desk = DESK.matches;
     const at = tops.at(-1)?.room ?? (desk && place.tab === 'more' ? 'bin' : place.tab);
-    const reading = (p) => (p.file ? onefile(p) : p.old ? binned(p) : p.leaf ? leaf(p) : itemPage(p)), name = (p) => (p.file ? p.room : p.old ? `bin-${p.old.row}` : p.leaf ? `leaf-${p.leaf.row}` : p.item.id);
+    const reading = (p) => (p.old ? binned(p) : p.leaf ? leaf(p) : itemPage(p)), name = (p) => (p.old ? `bin-${p.old.row}` : p.leaf ? `leaf-${p.leaf.row}` : p.item.id);
     const list = () => ({ home, hall, tasks, more }[at]?.() ?? room(at));
     here = null;
     if (!desk) {
-      const key = [place.tab, ...place.pages.map((p) => p.room ?? (p.item ? `${p.item.tab}-${p.item.col}` : name(p)))].join('/'), page = read ? reading(read) : list();
+      const key = [place.tab, ...pages.map((p) => p.room ?? (p.item ? `${p.item.tab}-${p.item.col}` : name(p)))].join('/'), page = read ? reading(read) : list();
       return [pane(page, key, { free: !!page.title, top: page.title ? h('header', { class: 'header' }, h('div', {}, h('h1', { tabindex: -1 }, page.title), status()),
         h('span', { class: page.big || !store.data ? 'mood off' : 'mood' }, bowl(mood()))) : over(page) }), tabs()];
     }
@@ -659,7 +673,7 @@ export function start(store, root) {
     const right = open ? reading(open) : { content: () => (page.alone ? firstStep() : h('div', { class: 'clear', key: 'clear' }, bowl(mood()), at === 'home' ? [h('p', { class: 'big' }, say('Nothing needs you')), h('p', { class: 'soft' }, say('Enjoy your noodles.'))]
       : page.some !== 0 && h('p', { class: 'soft' }, say('Pick one on the left.')))) };
     return [side(at), pane(page, `list-${at}`, { as: 'section', look: 'list', top: titled(page), note: false }),
-      pane(right, open ? `read-${here}` : `none-${at}`, { look: 'reading', note: false, top: h('header', { class: 'header over' }, toast(), open?.file && link(say('Back'), 'back', back), right.menu && right.menu.map(([label, symbol, act]) => link(label, symbol, act))) })];
+      pane(right, open ? `read-${here}` : `none-${at}`, { look: 'reading', note: false, top: h('header', { class: 'header over' }, toast(), right.menu && right.menu.map(([label, symbol, act]) => link(label, symbol, act))) })];
   }
 
   const things = (n) => (n === 1 ? say('1 thing for you') : say('{n} things for you', { n }));
@@ -747,7 +761,7 @@ export function start(store, root) {
     if (was === 'open' && (store.phase !== 'open' || store.who !== whose)) forget(); // Someone else at this computer starts fresh, too.
     was = store.phase; whose = store.who; wanted = new Set();
     const parts = store.phase === 'open' ? main() : [welcome()], look = store.phase !== 'open' ? 'app start-page' : !DESK.matches ? 'app' : parts.length > 2 ? 'app desk three' : 'app desk';
-    const next = [h('div', { class: look, key: 'app' }, parts), windows()].filter(Boolean);
+    const next = [h('div', { class: look, key: 'app' }, parts), store.phase === 'open' && store.data && onTop() && fileWindow(onTop()), windows()].filter(Boolean);
     const busy = document.activeElement !== document.body;
     draw(root, drawn, next);
     drawn = next;
