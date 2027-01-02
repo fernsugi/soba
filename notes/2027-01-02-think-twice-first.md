@@ -1,0 +1,1 @@
+- Before your AIs ask you for a yes or an “Allow”, they think twice now: is it really needed, and do the others see it the same way? Big steps still always need your yes, and nobody goes around it.
