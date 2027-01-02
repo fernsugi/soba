@@ -57,6 +57,8 @@ protocol Backend: Sendable {
     /// Words are stored exactly as typed, so "=1+1" or "+1" never becomes a formula.
     func write(_ area: Area, _ values: Grid) async throws
     func clear(_ area: Area) async throws
+    /// Empties one box, but only if it still says exactly these words.
+    func takeOut(_ box: Area, _ words: String) async throws
     /// Adds one row under the block that touches `area`, in a single step, and says where it went.
     func append(under area: Area, _ row: [String]) async throws -> Area
     /// How many rows the tab has, also the empty ones.
@@ -424,6 +426,7 @@ struct Snapshot: Equatable {
         edit(&items[item.tab]![i])
     }
     mutating func remove(_ item: Item) { items[item.tab]?.removeAll { $0.id == item.id } }
+    mutating func wipe(_ old: Binned) { bin.removeAll { $0 == old } }
     mutating func ask(_ text: String) {
         let used = Set(self[.out].map(\.col))
         let col = (Soba.firstCol...).first { !used.contains($0) } ?? Soba.firstCol
@@ -640,6 +643,23 @@ struct Soba {
         try await afterSaving {
             try await same(item)
             try await backend.clear(column(item.tab, item.col))
+        }
+    }
+
+    /// Wipes the words of one finished item in Bin, for good. Only its time stays, so every row keeps its place, and a bro who saves something in that very moment loses nothing.
+    /// The browser has the same one, wipe in web/js/sheet.js.
+    func wipe(_ old: Binned) async throws {
+        func now() async throws -> String? {
+            let line = try await backend.read([Area(tab: "Bin", row: old.row, col: 1, rows: 1, cols: 2)])[0]
+            return line.at(1, 1) == old.when ? line.at(1, 2) : nil
+        }
+        guard try await now() == old.text else { throw SobaError.changed } // The bros made the Book, and the rows moved? Then this could be something else.
+        try await saving { try await backend.takeOut(Area(tab: "Bin", row: old.row, col: 2, rows: 1, cols: 1), old.text) }
+        try await afterSaving {
+            let words = try await now()
+            // Google's search skips some boxes, like one with a formula. Clearing it in another way could hit the wrong words, if the rows move in that very moment. So it stays.
+            if words == old.text { throw SobaError(text: say("Soba can’t delete this one, so it’s still in Bin. You can clear it in your sheet."), changed: true) }
+            guard words == "" else { throw SobaError.changed } // The row moved away in that very moment? Then the words are still somewhere, and nobody says “deleted”.
         }
     }
 

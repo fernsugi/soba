@@ -27,6 +27,18 @@ struct GoogleSheets: Backend {
     func clear(_ area: Area) async throws {
         _ = try await send("POST", "\(base)/\(Self.escape(area.a1)):clear", Data("{}".utf8))
     }
+    /// Google looks and empties in one step, so something newer in there stays. Only in the very same blink, about a tenth of a second, two changes can still cross.
+    func takeOut(_ box: Area, _ words: String) async throws {
+        guard let tab = try await tabs().first(where: { $0.title == box.tab })?.sheetId else { return } // Without its number, Google would look in the first tab.
+        struct Body: Encodable {
+            struct Spot: Encodable { var sheetId, startRowIndex, endRowIndex, startColumnIndex, endColumnIndex: Int }
+            struct Find: Encodable { var range: Spot; var find: String; var replacement = "", matchCase = true, matchEntireCell = true }
+            struct Step: Encodable { var findReplace: Find }
+            var requests: [Step]
+        }
+        let spot = Body.Spot(sheetId: tab, startRowIndex: box.row - 1, endRowIndex: box.row, startColumnIndex: box.col - 1, endColumnIndex: box.col)
+        _ = try await send("POST", "https://sheets.googleapis.com/v4/spreadsheets/\(sheetID):batchUpdate", JSONEncoder().encode(Body(requests: [.init(findReplace: .init(range: spot, find: words))])))
+    }
     func append(under area: Area, _ row: [String]) async throws -> Area {
         struct Body: Encodable { var majorDimension = "ROWS"; var values: Grid }
         struct Reply: Decodable { struct U: Decodable { var updatedRange: String }; var updates: U }
@@ -35,10 +47,12 @@ struct GoogleSheets: Backend {
         return spot
     }
 
-    func rows(of tab: String) async throws -> Int {
-        struct Reply: Decodable { struct S: Decodable { var properties: P }; struct P: Decodable { var title: String; var gridProperties: G? }; struct G: Decodable { var rowCount: Int? }; var sheets: [S]? }
-        let data = try await send("GET", "https://sheets.googleapis.com/v4/spreadsheets/\(sheetID)?fields=" + Self.escape("sheets.properties(title,gridProperties.rowCount)"))
-        return try JSONDecoder().decode(Reply.self, from: data).sheets?.first { $0.properties.title == tab }?.properties.gridProperties?.rowCount ?? 0
+    func rows(of tab: String) async throws -> Int { try await tabs().first { $0.title == tab }?.gridProperties?.rowCount ?? 0 }
+    private struct TabInfo: Decodable { struct G: Decodable { var rowCount: Int? }; var sheetId: Int?; var title: String; var gridProperties: G? }
+    private func tabs() async throws -> [TabInfo] {
+        struct Reply: Decodable { struct S: Decodable { var properties: TabInfo }; var sheets: [S]? }
+        let data = try await send("GET", "https://sheets.googleapis.com/v4/spreadsheets/\(sheetID)?fields=" + Self.escape("sheets.properties(sheetId,title,gridProperties.rowCount)"))
+        return try JSONDecoder().decode(Reply.self, from: data).sheets?.map(\.properties) ?? []
     }
 
     static func escape(_ s: String) -> String {

@@ -76,6 +76,16 @@ actor DemoSheet: Backend {
         try write(spot, [row])
         return spot
     }
+    /// Like Google: one step, and only when the box says exactly these words.
+    func takeOut(_ box: Area, _ words: String) throws {
+        try online()
+        if let work = meanwhile { meanwhile = nil; work(self) }
+        if !stuck, (tabs[box.tab] ?? []).at(box.row, box.col) == words { set(box.tab, box.row, box.col, "") }
+        wrote()
+    }
+    /// A box that Google's search skips, like one with a formula.
+    func stick() { stuck = true }
+    private var stuck = false
     func clear(_ a: Area) throws {
         try online()
         for r in 0..<(a.rows ?? 0) { for c in 0..<(a.cols ?? 0) { set(a.tab, a.row + r, a.col + c, "") } }

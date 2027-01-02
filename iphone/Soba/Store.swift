@@ -185,6 +185,13 @@ import SwiftUI
         var old: Set<Int>
     }
     @ObservationIgnored private var sent: [Sent] = []
+    /// What you deleted from Bin while your words of today are still looked after.
+    @ObservationIgnored private var wiped: [Binned] = []
+    /// Deletes one finished item from Bin for good. The little window asked you already, so this doesn't wait for an Undo.
+    func wipe(_ old: Binned) async {
+        if !sent.isEmpty { wiped.append(old) }
+        await save(say("Deleting…"), done: say("Deleted from Bin"), show: { $0.wipe(old) }) { try await $0.wipe(old) }
+    }
     /// Keeps an eye on a request you just sent. `old` are the words it takes the place of.
     func watch(_ words: String, instead old: String? = nil) {
         sent.removeAll { $0.item == nil && $0.words == old?.trimmed }
@@ -258,7 +265,9 @@ import SwiftUI
     /// Are your words gone? Then you get a note with them. Only a reading that began after you sent them counts.
     private func lookForSent(in fresh: Snapshot, from reading: Int) {
         sent.removeAll { $0.visit != visit }
-        var gone: [Sent] = []
+        var gone: [Sent] = [], fresh = fresh
+        fresh.bin += wiped // You deleted it from Bin yourself? Then it did arrive there, so it isn't lost, and no note brings its words back.
+        defer { if sent.isEmpty { wiped = [] } } // Nobody needs it any more, so the phone forgets it, too.
         sent.removeAll { s in
             guard reading > s.turn else { return false }
             let fate = fate(of: s, in: fresh)
@@ -309,7 +318,7 @@ import SwiftUI
     /// Your words are gone from every box and note, and from the phone's memory.
     private func forget() {
         left = true; noteWaits = false; notice = nil
-        lostOnes = []; sent = []; doubts = []; words = [:]; realWords = [:]; versions = [:]
+        lostOnes = []; sent = []; wiped = []; doubts = []; words = [:]; realWords = [:]; versions = [:]
         remember()
     }
     /// Only says that something is missing, never what.

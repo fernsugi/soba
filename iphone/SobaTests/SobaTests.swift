@@ -586,6 +586,49 @@ final class SobaTests: XCTestCase {
         XCTAssertEqual(writes, 0)
     }
 
+    func testYouCanDeleteOneThingFromBinForGood() async throws {
+        let (sheet, soba) = make()
+        let before = await sheet.tabs["Bin"]!, all = try await soba.load().bin, pot = try XCTUnwrap(all.first { $0.text.contains("big pot") })
+        try await soba.wipe(pot)
+        let after = await sheet.tabs["Bin"]!, left = try await soba.load().bin
+        XCTAssertEqual(after.count, before.count, "every row keeps its place")
+        for r in 1...before.count { XCTAssertEqual((1...2).map { after.at(r, $0) }, r == pot.row ? [pot.when, ""] : (1...2).map { before.at(r, $0) }, "row \(r)") }
+        XCTAssertEqual(left, all.filter { $0 != pot }, "only a time isn't a finished thing any more")
+        await changed { try await soba.wipe(pot) } // Two times? Then it's gone already.
+    }
+    /// The rows moved, or someone wrote there? Then other words never go.
+    func testDeletingNeverHitsOtherWords() async throws {
+        for late in [false, true] { // Before the first look, or just before Google empties the box.
+            for work in [{ (s: isolated DemoSheet) in s.moveUp("Bin", 2...3) }, { (s: isolated DemoSheet) in s.set("Bin", 23, 2, "New words") }, { (s: isolated DemoSheet) in s.set("Bin", 23, 1, "2027-01-01 09:00 JST") }] as [@Sendable (isolated DemoSheet) -> Void] {
+                let (sheet, soba) = make(), all = try await soba.load().bin, pot = try XCTUnwrap(all.first { $0.row == 23 })
+                let twin = DemoSheet(); await work(twin); var want = await twin.tabs["Bin"]!
+                if late { await sheet.beforeNextWrite(work) } else { await work(sheet) }
+                await changed { try await soba.wipe(pot) }
+                let now = await sheet.tabs["Bin"]!
+                if late, want.at(23, 2) == pot.text { want[22][1] = "" } // Only its time is another one. It's still the one you chose.
+                XCTAssertEqual(now, want)
+            }
+        }
+        let (sheet, soba) = make(), old = try await soba.load().bin[0]; await sheet.stick()
+        do { try await soba.wipe(old); XCTFail("it's still there") } catch { XCTAssertTrue((error as? SobaError)?.text.contains("still in Bin") == true, "\(error)") }
+        let kept = try await soba.load().bin[0]; XCTAssertEqual(kept, old)
+    }
+    /// You deleted something, and your page says so at once. No net? Then it comes back.
+    @MainActor func testDeletedFromBinIsGoneAtOnceAndNoNoteBringsItBack() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        await store.open(sheet)
+        await store.save("Your request: Buy eggs", show: { $0.ask("Buy eggs") }) { try await $0.ask("Buy eggs"); store.watch("Buy eggs") }
+        await store.refresh()
+        try await Soba(backend: sheet).moveToBin(try XCTUnwrap(store.data?[.out].first { $0.cells[0] == "Buy eggs" })); await store.refresh()
+        let eggs = try XCTUnwrap(store.data?.bin.last); XCTAssertEqual(eggs.title, "Buy eggs")
+        await store.wipe(eggs); XCTAssertEqual(store.toast?.text, "Deleted from Bin"); XCTAssertEqual(store.toast?.undo, false)
+        await store.refresh()
+        XCTAssertFalse(store.data?.bin.contains(eggs) == true); XCTAssertNil(store.notice, "you deleted it yourself, so it isn't lost")
+        let old = try XCTUnwrap(store.data?.bin.first); await sheet.offline(true); await store.wipe(old)
+        XCTAssertEqual(store.data?.bin.contains(old), true, "no net, so it's still there")
+        await sheet.offline(false); let box = await sheet.tabs["Bin"]!.at(old.row, 2); XCTAssertEqual(box, old.text)
+    }
+
     func testTaskChoices() async throws {
         let (sheet, soba) = make()
         try await soba.setTask(try await soba.load()[.task][0], status: "Waiting")

@@ -242,6 +242,17 @@ final class TwoPeopleTests: XCTestCase {
         // The made-up data has no sign-in to end.
         await next.openDemo(); await next.leave(); XCTAssertFalse(next.stillLeaving); XCTAssertEqual(Keychain.read(), "taro")
     }
+    /// You delete something from Bin? Then Google gets one box, just these words, and the number of the tab that's really called Bin.
+    func testDeletingAsksGoogleForOneBoxAndTheseWords() async throws {
+        let google = GoogleSheets(sheetID: "test", auth: GoogleAuth(clientID: "test.apps.googleusercontent.com")), words = "Out | Your request: “Tea?” ~*?\nYes | 1 + 1"
+        let rows = try await google.rows(of: "Bin"); XCTAssertEqual(rows, 90)
+        try await google.takeOut(Area(tab: "Bin", row: 5, col: 2, rows: 1, cols: 1), words)
+        try await google.takeOut(Area(tab: "Lost", row: 5, col: 2, rows: 1, cols: 1), words)
+        XCTAssertEqual(TwoGoogles.wiped.count, 1, "no such tab? Then nothing goes out")
+        let box: NSDictionary = ["sheetId": 7, "startRowIndex": 4, "endRowIndex": 5, "startColumnIndex": 1, "endColumnIndex": 2]
+        let want: NSDictionary = ["requests": [["findReplace": ["range": box, "find": words, "replacement": "", "matchCase": true, "matchEntireCell": true] as NSDictionary] as NSDictionary] as NSArray]
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: Data((TwoGoogles.wiped.first ?? "{}").utf8)) as? NSDictionary, want)
+    }
     /// The same through the whole app: a slow start as Miso, sign out, and Taro signs in.
     @MainActor func testTheWholeAppKeepsThemApart() async throws {
         TwoGoogles.slow = ["miso": 0.4]
@@ -270,7 +281,9 @@ private final class TwoGoogles: URLProtocol {
     nonisolated(unsafe) static var short = false
     /// An empty box for everything the app asked for, so a whole look works. Not for a whole start: then the app would ask if it may send notes, and nobody taps in a test.
     nonisolated(unsafe) static var full = false
-    static func reset() { lock.withLock { names = [] }; slow = [:]; ended = []; refused = []; forgetful = false; short = false; full = false }
+    /// What the app sent to delete something.
+    nonisolated(unsafe) static var wiped: [String] = []
+    static func reset() { lock.withLock { names = [] }; wiped = []; slow = [:]; ended = []; refused = []; forgetful = false; short = false; full = false }
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host()?.hasSuffix("googleapis.com") == true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
@@ -292,6 +305,8 @@ private final class TwoGoogles: URLProtocol {
             Self.lock.withLock { Self.names.append(who) }
             wait = Self.slow["sheet"] ?? 0
             if Self.refused.contains(who) { code = 401 }
+            if request.url?.path().hasSuffix(":batchUpdate") == true { Self.wiped.append(words) }
+            if request.url?.query(percentEncoded: false)?.contains("sheets.properties") == true { body = #"{"sheets": [{"properties": {"sheetId": 0, "title": "Hall"}}, {"properties": {"sheetId": 7, "title": "Bin", "gridProperties": {"rowCount": 90}}}]}"# }
             if Self.full {
                 let boxes = request.url?.query()?.components(separatedBy: "ranges=").count ?? 1
                 body = #"{"valueRanges": [\#(Array(repeating: "{}", count: boxes - 1).joined(separator: ","))]}"#

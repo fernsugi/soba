@@ -386,10 +386,12 @@ private struct BinList: View {
     }
 }
 
-/// One finished item, to read again. Nothing here can be changed.
+/// One finished item, to read again. Nothing here can be changed, but you can delete it.
 struct BinnedPage: View {
     @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
     var old: Binned
+    @State private var sure = false
     var body: some View {
         let by = old.item?.signed(store.names)
         Page(title: nil) {
@@ -420,6 +422,16 @@ struct BinnedPage: View {
             }.padding(.horizontal, 4)
         }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Button("Delete", systemImage: "trash") { sure = true }
+                // The one thing in Soba that can't come back. So it asks once, and there's no Undo after it.
+                .alert("Delete this from Bin for good?", isPresented: $sure) {
+                    Button("Keep it", role: .cancel) {}
+                    Button("Delete", role: .destructive) { dismiss(); Task { await store.wipe(old) } }
+                } message: {
+                    if old.text.contains("https://drive.google.com/") { Text("Photos and files stay in your Drive.") }
+                }
+        }
     }
 }
 extension Binned {
