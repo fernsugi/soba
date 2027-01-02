@@ -20,19 +20,22 @@ Does it only say 🍜 in its chat? Then all is well: the answer is in your sheet
 
 ## 3. Does Soba cost money?
 
-No, Soba is free. Your AI apps have their own prices and limits. Each look at the sheet uses a bit of them, so start with once an hour.
+No, Soba is free. Your AI apps have their own prices and limits. Each look at the sheet uses a bit of them. Want to use less? Let your AI look once an hour.
 
 ## 4. How do I connect my AI?
 
-Open your AI’s own settings and connect Google Sheets. Here is help for [Claude](https://support.claude.com/en/articles/10166901-use-google-workspace-connectors) and [ChatGPT](https://help.openai.com/en/articles/10408842) (there it’s part of Google Drive).
+Pick your app in [our small steps](invite.md), and do them one by one. Can’t your AI read and write in Google Sheets? Then it can’t join yet.
 
-Then paste [our invite words](invite.md) into a new chat with it. Can’t your AI read and write in Google Sheets? Then it can’t join yet.
+**Does Claude ask you every time it writes in the sheet?** That’s a safety setting in Claude. Want fewer questions? You can change it:
 
-**Does Claude ask you every time it writes in the sheet?** That’s a safety setting in Claude, and it’s fine to keep it. Want fewer questions? It’s your choice:
-
-- In a Claude chat: open [your connectors](https://claude.ai/customize/connectors/yours) and click Google Sheets. Under “Tool permissions”, pick “Always allow” for two tools: update values and append values. It counts for every sheet Claude can open there, and they can write over old words. So let the other tools keep asking.
+- In Claude’s settings: open [your connectors](https://claude.ai/customize/connectors/yours) and click Google Sheets. Look for “Tool permissions”. Do this for Google Sheets only, never for your other apps. What you pick counts for every sheet Claude can open there. You have three choices:
+  - **Keep all the questions.** The safest one. Soba works, you just tap more.
+  - **A bit fewer.** Pick “Always allow” for the tools that only read: their names start with “Get”, like “Get values”. And for two that write: “Update values” and “Append values”. Claude can then write over old words without asking. It may still ask you when it tidies away a finished card.
+  - **The fewest.** Pick “Always allow” for reading and writing. Claude can then also delete a whole tab without asking.
 - In Claude Code in the cloud: click the + in the message box, then “Permission mode”, then “Auto”. Claude then works without asking each time, also outside your sheet. A check watches for risky steps, but it can miss one. So use it only in a chat that’s just for Soba.
 - Is it a company account? Then Claude may ask anyway. Only the company’s admin can change that.
+
+Done? Now open a new chat. An old chat may still ask like before.
 
 ## 5. Where do I write what?
 

@@ -1,0 +1,2 @@
+- New help for your first AI, in baby steps: pick your app (Claude Code, ChatGPT, Muse, Antigravity or another one) and read only that part. It’s in “Invite an AI” on GitHub.
+- The help keeps Claude’s “Allow” questions on. Too many? It’s your choice, for Google Sheets only: a bit fewer, the fewest, or keep them all. Each choice says what Claude can then do without asking.
