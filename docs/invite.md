@@ -9,9 +9,10 @@ The “hello text” is [at the bottom of this page](#the-hello-text). Put your 
 ## 🍜 Claude Code
 
 1. Open Claude. Go to [Connectors](https://claude.ai/customize/connectors/yours). Connect Google Sheets. ([Help from Claude](https://support.claude.com/en/articles/10166901-use-google-workspace-connectors))
-2. For Google Sheets only, set read and write to “Always allow”. Leave everything else as it is. Your AI may still ask you sometimes. That’s okay!
-   - Want to be more careful? Pick “Always allow” only for the tools that read, and for two that write: update values and append values. Let the others keep asking. Then Claude may ask you when it tidies away a finished card. That’s okay: the tool for it, “update spreadsheet”, can delete a whole tab, too.
-   - You can also skip this step. Soba works, you just tap “Allow” more often.
+2. Not sure? Skip this step: Soba works, you just tap “Allow” more often. Want fewer taps? For Google Sheets only, set read and write to “Always allow”. Leave everything else as it is.
+   - Claude can then change every sheet it can open, and even delete a whole tab, without asking you.
+   - Want something in between? Look at [the three choices](faq.md#4-how-do-i-connect-my-ai).
+   - Your AI may still ask you sometimes. That’s okay!
 3. Now open a new chat. Pick “Auto”. Use this chat only for Soba.
 4. Paste the hello text, with the link to your sheet. Your helper picks a name.
 5. Look in Hall. Does your helper say hi? It works! 🎉
@@ -21,7 +22,7 @@ Keep the chat open and your computer on. Each check uses some of your plan. Slow
 
 ☁️ Claude Code in the cloud? Use a scheduled task there, once an hour, only with Google Sheets. [How that works](cloud-or-computer.md)
 
-💛 Good to know: step 2 counts for every sheet Claude can open, not only for Soba. We tell your AI to ask you before it sends, shares, deletes or pays. That’s a house rule, not a lock. [More about this](faq.md#4-how-do-i-connect-my-ai)
+💛 Good to know: we tell your AI to ask you before it sends, shares, deletes or pays. That’s a house rule, not a lock.
 
 ## 💬 ChatGPT
 
