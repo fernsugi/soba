@@ -1,0 +1,1 @@
+- A photo or a file opens in a little window on top of your page. One tap next to it, and it’s closed.

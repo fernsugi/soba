@@ -124,6 +124,26 @@ test('a wiped one leaves Bin at once, comes back when it didn’t work, and its 
   assert.equal(await store.wipe(old), true); assert.deepEqual([has(), store.toast.text, store.toast.undo], [false, 'Deleted from Bin', undefined]);
   await store.refresh(); assert.equal(has(), false); assert.equal(sheet.get('Bin', old.row, 2), '');
 });
+test('words you sent a moment ago and then deleted from Bin don’t come back in a note. Another one that gets lost still does', async () => {
+  const LONG = 'Tea? With milk, please', find = (store, words) => store.data.items.Out.find((i) => i.cells[0] === words), old = (store, words) => store.data.bin.find((b) => b.item?.cells[0] === words);
+  const helper = (sheet, store, words, said = '') => { const { col, cells } = find(store, words); sheet.tabs.Bin.push([stamp(new Date()), `Out | Your request: ${words} | Agent’s answer: ${cells[1] || '(blank)'} | Your reply: ${said || '(blank)'}`]); [3, 4, 5].forEach((row) => sheet.set('Out', row, col, '')); };
+  const quiet = ({ store, memory }, why) => assert.deepEqual([store.notice, store.unsaved, memory.getItem('soba.unsent')], [null, false, null], why);
+  // You move it to Bin yourself, or a helper does.
+  for (const way of ['you', 'a helper']) {
+    const all = await make({ undo: 5 }), { store, sheet } = all; await store.ask('Tea?');
+    if (way === 'you') { store.finish(find(store, 'Tea?')); await wait(40); } else helper(sheet, store, 'Tea?');
+    await store.refresh(); assert.equal(await store.wipe(old(store, 'Tea?')), true); await store.refresh(); await store.refresh(); quiet(all, way); assert.equal(old(store, 'Tea?'), undefined);
+  }
+  // A reply that a helper tidied away with its card.
+  const all = await make(), { store, sheet } = all, card = store.data.items.Out.find((i) => i.cells[1]), [question] = card.cells;
+  await store.answer(card, 'Thank you, lovely!'); helper(sheet, store, question, 'Thank you, lovely!'); await store.refresh(); assert.equal(await store.wipe(old(store, question)), true); await store.refresh(); quiet(all, 'a reply');
+  // Two that look alike. One is deleted, and someone writes over the other one: only that one gets its note, whichever it is.
+  for (const [gone, lost] of [['Tea?', LONG], [LONG, 'Tea?']]) {
+    const { store, sheet } = await make(); await store.ask('Tea?'); await store.ask(LONG); helper(sheet, store, gone); await store.refresh();
+    await store.wipe(old(store, gone)); sheet.set('Out', 3, find(store, lost).col, 'Someone else’s words'); await store.refresh();
+    assert.ok(store.notice.includes(`Your request: ${lost}”`), store.notice); await store.seen(); assert.equal(store.notice, null, 'and only that one');
+  }
+});
 test('the dots of a note stand at its end, in every language, and never twice', async () => {
   for (const code of ['en', 'ja', 'ko']) for (const [who, dots] of [['Emma', 1], ['Our friends from the very friendly little…', code === 'en' ? 1 : 2]]) { // A long name brings its own dots.
     await speak([code], ['ja', 'ko'], async () => JSON.parse(readFileSync(new URL(`../lang/${code}.json`, import.meta.url), 'utf8')));

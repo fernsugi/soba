@@ -72,7 +72,7 @@ Want to look in the Freezer? Open your sheet on a computer, click ☰ at the bot
 
 Yes, it still works. There may be old words in column C of Custom. Soba doesn’t show them. You can clear them, or just leave them.
 
-The house rules in your sheet don’t change by themselves. The newest ones are always here: [house rules](house-rules.md).
+The house rules in your sheet don’t change by themselves. Are there newer ones? Then Soba in the browser shows “New rules are out!” on Home. Tap it, and look at what changes. “Update my rules” puts the new words in. Your old rules go to Bin first, and rules that you changed yourself stay as they are. The newest ones are always here, too: [house rules](house-rules.md).
 
 ## 11. How do I stop?
 

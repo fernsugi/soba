@@ -1,9 +1,10 @@
 // Everything the page knows and does. It shows each change at once, and saves in order behind the scenes.
 import { fileLines, fileNote } from './filelist.js';
+import { dayLine, mark, stopped } from './rules.js';
 import { BOOK_WISH, filled, number, shown, Soba, SobaError, stamp } from './sheet.js';
 import { say } from './words.js';
 
-const SHEET = 'soba.sheet', WORDS = 'soba.words', UNSENT = 'soba.unsent', SINCE = 'soba.since';
+const SHEET = 'soba.sheet', WORDS = 'soba.words', UNSENT = 'soba.unsent', SINCE = 'soba.since', LATER = 'soba.later';
 const paused = () => say('Google lets us in for one hour at a time.');
 
 /** This browser's own small memory, or one that only lasts while the page is open. */
@@ -58,6 +59,8 @@ export class Store {
   isDemo = false;
   /** You signed out, and the last save is still on its way. The screen is empty already. */
   leaving = false;
+  /** The house rules in this sheet that still have our old words. Mostly there are none. */
+  oldRules = [];
   /** Goes up with every Undo, so Home can bring the last card back. */
   undone = 0;
   undoTime = 5000;
@@ -76,6 +79,8 @@ export class Store {
   #soba = null;
   /** When this browser first saw the words of a card, by its code. */
   #times = {};
+  /** The visit that looked at the house rules already. Once is enough. */
+  #looked = 0;
   /** Goes up with every sheet you open or close, so an old save never touches a new visit. */
   #visit = 0;
   /** The files you just sent, until they're in your Drive. So you see your photo right away. */
@@ -93,6 +98,8 @@ export class Store {
   #refused = [];
   /** Requests and replies you just sent. Two people can write in the same box in the same second, so the next readings look if yours is still there. */
   #sent = [];
+  /** What you deleted from Bin while your words of today are still looked after. */
+  #wiped = [];
   /** Words that may not be in the sheet: whose they are, and a note with them. */
   #lostOnes = [];
   /** The notes this tab keeps in the browser. Another tab's notes are left alone. */
@@ -279,7 +286,7 @@ export class Store {
     for (const place of Object.keys(words)) if (place.startsWith(`${this.#me} `)) delete words[place];
     this.#store(WORDS, Object.keys(words).length ? JSON.stringify(words) : '');
     this.#store(UNSENT, notes.length ? JSON.stringify(notes) : '');
-    this.#store(SINCE, ''); this.#store(SHEET, '');
+    this.#store(SINCE, ''); this.#store(LATER, ''); this.#store(SHEET, '');
   }
   /**
    * Signs out, here or because another tab did. Signing out means stop, in every tab: the sheet leaves the screen at once, and a tap you could still undo never goes out.
@@ -321,7 +328,7 @@ export class Store {
   #hide() { this.#stop(); this.#visit += 1; this.#blank(); }
   #blank() {
     this.#turn += 1; this.#refused = []; this.#fresh.clear(); this.#real = null; this.#held = null; this.#typing = false;
-    Object.assign(this, { data: null, saving: false, toast: null, paused: false });
+    Object.assign(this, { data: null, saving: false, toast: null, paused: false, oldRules: [] });
   }
 
   // MARK: reading
@@ -366,6 +373,7 @@ export class Store {
       this.#lookFor(fresh); this.#noteTimes(fresh);
       if (this.#typing && this.data) this.#held = fresh; else { this.#held = null; this.#real = fresh; this.#show(); this.#strays(); }
       this.updated = new Date(Date.now()); this.problem = ''; this.#gap = 0; this.#quietUntil = 0;
+      if (!this.isDemo && this.#looked !== this.#visit) this.#lookAtRules(soba);
     } catch (e) {
       if (mine !== this.#turn) return;
       if (e.keyEnded) return this.#pause();
@@ -379,16 +387,46 @@ export class Store {
       sent.forEach((c) => this.#lose(c)); this.#remember();
     }
   }
+  /** Nobody waits for this one, and no net is no trouble: then it looks again on your next visit. */
+  async #lookAtRules(soba) {
+    const visit = this.#looked = this.#visit, list = await soba.oldRules().catch(() => []);
+    if (visit === this.#visit && this.phase === 'open' && list.length) { this.oldRules = list; this.changed(); }
+  }
+  /** Did it stop in the middle? Then Home keeps saying so until it's finished. */
+  get halfRules() { return stopped(this.oldRules); }
+  /** Can Soba put the new rules in? Not without the line that says the day. */
+  get canUpdateRules() { return !!dayLine(this.oldRules); }
+  /** Home tells you about new rules. You said “Later”? Then it comes back once, after three days, and again with the next new rules. */
+  get newRules() {
+    const { at = 0, times = 0, rules } = this.#stored(LATER, {})[number(this.#place)] ?? {};
+    return this.halfRules || (this.oldRules.length > 0 && (rules !== mark() || (times < 2 && Date.now() - at > 3 * 864e5)));
+  }
+  rulesLater() {
+    if (this.#over) return;
+    const all = this.#stored(LATER, {}), place = number(this.#place), last = all[place], rules = mark();
+    all[place] = { rules, at: Date.now(), times: last?.rules === rules ? last.times + 1 : 1 };
+    this.#store(LATER, JSON.stringify(all)); this.changed();
+  }
+  async updateRules() {
+    const list = this.oldRules, visit = this.#visit;
+    if (!list.length) return;
+    this.oldRules = []; // One tap is enough.
+    const saved = await this.save(say('New rules for your AIs'), { done: say('Done! Your AIs read the new rules on their next visit.') }, (soba) => soba.updateRules(list));
+    if (!saved && visit === this.#visit && this.#soba) await this.#lookAtRules(this.#soba); // What's still old? You see it fresh.
+  }
   #pause() { this.paused = true; this.problem = paused(); }
   /** Is what you just sent still there? If someone wrote over it, or a helper tidied a moment too fast, you get a note with your words.
    *  A reply counts until a helper has taken it, also when your phone was asleep. Is the page closed? Then Soba forgets it. */
   #lookFor(fresh) {
     this.#sent = this.#sent.filter((x) => x.soba === this.#soba && (x.item || Date.now() < x.until));
+    // You deleted it from Bin yourself? Then it did arrive there, so it isn't lost, and no note brings its words back.
+    const seen = { items: fresh.items, bin: [...fresh.bin, ...this.#wiped.filter((w) => w.soba === this.#soba).map((w) => w.old)] };
     for (const x of this.#sent.splice(0)) {
-      const fate = this.#fate(x, fresh);
+      const fate = this.#fate(x, seen);
       if (fate === 'there') this.#sent.push(x);
       if (fate === 'lost') { this.#lose({ demo: this.isDemo, who: this.#me, note: x.item ? say('Reply: {words}', { words: x.words }) : say('Your request: {words}', { words: x.words }) }); this.#remember(); }
     }
+    if (!this.#sent.length) this.#wiped = []; // Nobody needs it any more, so the page forgets it, too.
   }
   /** What happened to your words? They're still “there”, they're “settled” (a helper has them, or nobody can know), or they're “lost”. The iPhone app has the same rules. */
   #fate({ words, item, before, others, bin: known, until }, fresh) {
@@ -611,7 +649,10 @@ export class Store {
   }
   finish(item) { this.soon(item.tab === 'Out' && item.needsYou ? say('Done! Moving to Bin…') : say('Moving to Bin…'), { show: (s) => s.remove(item) }, (soba) => soba.moveToBin(item)); }
   /** Deletes one finished item from Bin for good. The little window asked you already, so this doesn't wait for an Undo. */
-  wipe(old) { return this.save(say('Deleting…'), { done: say('Deleted from Bin'), show: (s) => s.wipe(old) }, (soba) => soba.wipe(old)); }
+  wipe(old) {
+    if (this.#sent.length) this.#wiped.push({ soba: this.#soba, old });
+    return this.save(say('Deleting…'), { done: say('Deleted from Bin'), show: (s) => s.wipe(old) }, (soba) => soba.wipe(old));
+  }
   sendDraft(item, who) {
     this.soon(say('Telling the team to send it to {name}…', { name: who }).replace('……', '…'), { note: say('Telling the team to send a draft'), done: say('Your team knows 📨'), show: (s) => s.said(item, 'send') }, (soba) => this.#reply(soba, item, 'send'));
   }
