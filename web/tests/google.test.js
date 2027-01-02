@@ -19,17 +19,36 @@ test('the sign-in asks for the light access, and for nothing you gave another ap
   assert.deepEqual(asked.map((o) => [o.scope, o.include_granted_scopes, o.prompt]), [['https://www.googleapis.com/auth/drive.file', false, 'select_account'], ['https://www.googleapis.com/auth/drive.file', false, '']]);
 });
 test('not sure who you are? Then nobody comes in, so your words never end up with someone else', async (t) => {
-  const old = globalThis.google; let net = [];
-  globalThis.google = { accounts: { oauth2: { hasGrantedAllScopes: () => true, initTokenClient: (o) => ({ requestAccessToken: () => o.callback({ access_token: 'made-up', expires_in: 3600 }) }) } } };
-  t.after(() => { globalThis.google = old; }); t.mock.method(globalThis, 'fetch', async () => net.shift()());
+  const old = globalThis.google, keys = []; let net = [], key = 'first';
+  globalThis.google = { accounts: { oauth2: { hasGrantedAllScopes: () => true, initTokenClient: (o) => ({ requestAccessToken: () => o.callback({ access_token: key, expires_in: 3600 }) }) } } };
+  t.after(() => { globalThis.google = old; }); t.mock.method(globalThis, 'fetch', async (url, more) => { keys.push(more.headers.Authorization); return net.shift()(); });
   const g = Object.assign(new Google({ clientID: 'made-up.apps.googleusercontent.com' }), { prepare: async () => {} });
   const nobody = async () => ({ json: async () => ({ error: { code: 500 } }) }), noNet = async () => { throw new Error('no net'); };
   net = [noNet, someone]; await g.signIn();
   assert.equal(g.who, '7', 'the second try is enough');
-  net = [noNet, nobody];
+  net = [noNet, nobody]; key = 'unknown';
   await assert.rejects(g.signIn({ again: true }), /We can’t reach Google right now/);
   assert.equal(g.who, '7', 'still the same person');
-  await assert.rejects(g.sheet('one').read([{ tab: 'In' }]), (e) => e.keyEnded, 'and a key we don’t know is never used');
+  net = [async () => ({ status: 200, text: async () => '{}' })]; await g.sheet('one').read([{ tab: 'In' }]); assert.equal(keys.at(-1), 'Bearer first', 'a key we don’t know is never used, and the old one still works');
+  const fresh = Object.assign(new Google({ clientID: 'made-up.apps.googleusercontent.com' }), { prepare: async () => {} }); net = [noNet, nobody];
+  await assert.rejects(fresh.signIn(), /We can’t reach Google right now/); await assert.rejects(fresh.sheet('one').read([{ tab: 'In' }]), (e) => e.keyEnded, 'nobody was here before, so nobody comes in');
+});
+test('somebody else in Google’s window: what you save meanwhile goes out as you, and after that your sheet gets no key any more', async (t) => {
+  const old = globalThis.google, keys = []; let key = 'miso', wait = null;
+  globalThis.google = { accounts: { oauth2: { hasGrantedAllScopes: () => true, initTokenClient: (o) => ({ requestAccessToken: () => o.callback({ access_token: key, expires_in: 3600, picked_file_ids: 'a' }) }) } } };
+  t.after(() => { globalThis.google = old; }); t.mock.method(globalThis, 'fetch', async (url, more) => {
+    if (!url.includes('/about?')) { keys.push(more.headers.Authorization); return { status: 200, text: async () => '{}' }; }
+    const user = { permissionId: more.headers.Authorization, emailAddress: 'made up' }; await wait; return { json: async () => ({ user }) };
+  });
+  const g = Object.assign(new Google({ clientID: 'made-up.apps.googleusercontent.com' }), { prepare: async () => {} });
+  await g.signIn(); const sheet = g.sheet('one'), save = () => sheet.write({ tab: 'In', row: 6, col: 3 }, [['Blue']]);
+  for (const [who, after] of [['miso', null], ['yuzu', 'signedOut']]) {
+    let go; wait = new Promise((ok) => { go = ok; }); key = who; const window = g.pickPhotos(['a']); await new Promise((ok) => { setTimeout(ok, 5); });
+    await save(); assert.deepEqual([keys.at(-1), g.who], ['Bearer miso', 'Bearer miso'], 'Google hasn’t said yet who it is');
+    go(); assert.deepEqual(await window, ['a']); assert.equal(g.who, `Bearer ${who}`);
+    if (after) await assert.rejects(save(), (e) => e[after]); else await save();
+  }
+  assert.ok(!keys.includes('Bearer yuzu'));
 });
 test('every “no” has a next step', () => {
   const noHall = 'We can’t find the Hall tab here. Is this your Soba? If you gave the tab a new name, change it back.';

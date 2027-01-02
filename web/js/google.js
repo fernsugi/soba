@@ -207,6 +207,18 @@ const stopped = () => Object.assign(new SobaError(say('You closed Google’s win
 /** The values from config.js, or none. During a trial the doors to Google show only at the address with #try at the end. */
 export const values = ({ trial = false, ...own }, end = '') => (trial && end !== '#try' ? {} : own);
 
+/** Asks Google whose key this is, so your words never go on with another account. Not sure who? Then nobody new comes in, and you can try again. */
+async function whose(key) {
+  for (let left = 2; left > 0; left -= 1) {
+    try {
+      const r = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress)', { headers: { Authorization: `Bearer ${key}` }, cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
+      const { user } = await r.json();
+      if (user.permissionId) return user;
+    } catch { /* Once more. */ }
+  }
+  throw new SobaError(say('We can’t reach Google right now. Please try again.'));
+}
+
 /** Google's own window, for signing in and for picking your sheet. No password ever reaches this page. */
 export class Google {
   #key = ''; #until = 0; #email = ''; #ready = null;
@@ -252,23 +264,11 @@ export class Google {
       }).requestAccessToken();
     });
     if (!oauth2.hasGrantedAllScopes(answer, SCOPE)) throw new SobaError(say('Please tick the box for the files you pick when you sign in.'));
-    this.#key = answer.access_token; this.#until = Date.now() + (Number(answer.expires_in) - 60) * 1000;
-    await this.#ask();
+    const until = Date.now() + (Number(answer.expires_in) - 60) * 1000, user = await whose(answer.access_token);
+    // The key, its time and its person change all at once. Until here the old key counts, so nothing you save meanwhile goes out as somebody else. Is it somebody else? Then a sheet from before gets no key any more.
+    if (this.who && this.who !== user.permissionId) this.#round += 1;
+    this.#key = answer.access_token; this.#until = until; this.who = user.permissionId; this.#email = user.emailAddress ?? '';
     return answer;
-  }
-  /** Asks Google whose key this is, so your words never go on with another account. Not sure who? Then nobody comes in, and you can try again. */
-  async #ask() {
-    for (let left = 2; left > 0; left -= 1) {
-      try {
-        const r = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress)', { headers: { Authorization: `Bearer ${this.#key}` }, cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
-        const { user } = await r.json();
-        if (!user.permissionId) continue;
-        this.who = user.permissionId; this.#email = user.emailAddress ?? '';
-        return;
-      } catch { /* Once more. */ }
-    }
-    this.#key = ''; this.#until = 0;
-    throw new SobaError(say('We can’t reach Google right now. Please try again.'));
   }
   create() { return makeSheet(this.#key); }
   sheet(id) {
