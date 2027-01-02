@@ -5,6 +5,7 @@ import { bowl, face, fileSign, icon, topping } from './art.js';
 import { draw, h } from './dom.js';
 import { invite } from './invite.js';
 import { bare, marks, rows as inRows } from './marks.js';
+import { difference } from './rules.js';
 import { around, filled, FULL, has, hint, KINDS, kindNames, noName, PRIORITIES, saysSend, short, STATUSES, shown as label, voices, when } from './sheet.js';
 import { choices, days, language, preference, say, useLanguage } from './words.js';
 
@@ -345,8 +346,10 @@ export function start(store, root) {
     return {
       title: !store.data ? 'Soba' : alone ? say('Welcome!') : n === 0 ? say('All clear') : things(n), big: store.data && !top && !alone, first: top, alone,
       content: () => (alone && !WIDE.matches ? firstStep() : WIDE.matches ? [ // Here the first one is open already, on the right.
+        store.newRules && newRules(),
         n > 0 && rows(mine.map(itemRow)), team.length > 0 && [heading(say('With the team')), rows(team.map(itemRow))], !n && !team.length && quiet(say('What you ask shows up here.')),
       ] : [
+        store.newRules && newRules(),
         top ? focusCard(top) : h('div', { class: 'clear', key: 'clear' }, bowl(mood()), h('p', { class: 'big' }, say('Nothing needs you')), h('p', { class: 'soft' }, say('Enjoy your noodles.'))),
         next.length > 0 && [heading(say('Next')), rows(next.map(itemRow))],
         team.length > 0 && [heading(say('With the team')), rows(team.map(itemRow))],
@@ -385,6 +388,16 @@ export function start(store, root) {
     ghost.animate([{}, { transform: 'translateX(-60%)', opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' }).finished.finally(() => ghost.remove());
   }
 
+  /** Our house rules have new words, and this sheet still has the old ones. One quiet line tells you. Nothing changes before you tap. */
+  const rulesPage = () => (!store.oldRules.length ? quiet(say('Your rules are up to date.')) : [
+    h('p', { class: 'words' }, store.halfRules ? say('Last time it stopped in the middle. Tap the button to finish. Here you see what’s left.') : say('Your AIs work by the rules in your sheet. Some of them have better words now. Here you see what changes.')),
+    store.canUpdateRules ? [h('p', { class: 'words' }, say('Your old rules go to Bin first. Rules that you changed yourself stay as they are.')), button(say('Update my rules'), () => { back(); store.updateRules(); }, 'gold', { key: 'update' })]
+      : [h('p', { class: 'words' }, say('In your sheet, the line that says when the rules changed is different. Your AIs look there for new rules. So Soba changes nothing here.')), h('p', { class: 'words' }, say('Want the new rules? Ask your AIs on Home: “Please bring our Soba rules up to date.”')),
+        h('a', { class: 'plain wide', key: 'rules', href: 'https://github.com/fernsugi/soba/blob/main/docs/house-rules.md', target: '_blank', rel: 'noopener noreferrer' }, icon('open'), say('See the newest rules'))],
+    store.newRules && !store.halfRules && button(say('Later'), () => { back(); store.rulesLater(); }, '', { key: 'later' }),
+    store.oldRules.map((r) => { const { news, gone } = difference(r); return h('article', { class: 'card rule', key: `rule-${r.row}` }, h('h2', { class: 'head' }, r.label), filled(news) && h('div', { class: 'part' }, h('h3', {}, say('New')), fold(`new-${r.row}`, news)), filled(gone) && h('div', { class: 'part' }, h('h3', {}, say('Old')), fold(`old-${r.row}`, gone))); }),
+  ]);
+  const newRules = () => h('div', { class: 'card rows', key: 'rules' }, row({ symbol: 'again', title: say('New rules are out! 🍱'), state: store.halfRules ? say('Not finished yet. Tap to finish it.') : say('See what’s new for your AIs'), onclick: () => open({ room: 'rules' }) }));
   /** Hall or Bin got very long? Then one quiet line offers to make your Book, because your AIs move the old rows then. It waits while the Book is on its way. */
   function tooLong(tab) {
     return !store.data?.bookOnItsWay && store.data?.[tab.toLowerCase()].length > FULL && h('div', { class: 'card rows', key: 'long' }, row({ symbol: 'newbook', title: tab === 'Hall' ? say('Hall is getting long') : say('Bin is getting long'),
@@ -426,6 +439,7 @@ export function start(store, root) {
   function more() {
     const line = (room, name, symbol, count) => h('button', { type: 'button', key: room, class: 'row slim', onclick: () => open({ room }) }, icon(symbol, 'lead'), h('span', { class: 'title' }, name), count !== undefined && h('span', { class: 'soft' }, count), icon('go', 'end'));
     return { title: say('More'), content: () => [
+      store.oldRules.length > 0 && newRules(),
       rows(rooms().map(([room, name, symbol]) => line(room, name, symbol, many(room)))),
       lastLine(),
     ] };
@@ -498,6 +512,7 @@ export function start(store, root) {
       list.length > n && button(say('Show older'), () => { shown.files = n + 40; update(); }),
     ] : h('div', { class: 'clear plain-bowl' }, bowl(mood()), h('p', { class: 'big' }, say('No files yet!')), h('p', { class: 'soft' }, say('Add one with the + on Home. Files from your AIs show up here, too.')))) }; }
     if (name === 'invite') return { name: say('Invite an AI'), content: inviting };
+    if (name === 'rules') return { name: say('New rules'), content: rulesPage };
     if (name === 'book') return book();
     if (name === 'bros') return { name: say('The bros'), content: () => (!store.data.bros.length ? firstBro() : [rows(store.data.bros.map((b) => h('article', { class: 'bro', key: b.name }, face(color(b.name), !filled(b.now)),
       h('h2', {}, b.name), h('p', { class: filled(b.now) ? 'busy' : 'soft' }, filled(b.now) ? linked(b.now) : say('Free right now')), filled(b.role) && fold(`bro-${b.name}`, b.role)))), store.isDemo && quiet(say('They’re only made up here. Soba works with the real ones, but it isn’t made by OpenAI, Anthropic or Google.')), link(say('Invite an AI'), 'open', () => open({ room: 'invite' }), { class: 'plain wide' })]) };
