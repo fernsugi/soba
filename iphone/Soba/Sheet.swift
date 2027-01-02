@@ -542,7 +542,7 @@ struct Soba {
             }
         }
         s.bin = bin.indices.compactMap { i in
-            spots[1].row + i >= Long.bin.first && (bin.at(i + 1, 1).filled || bin.at(i + 1, 2).filled) ? Binned(row: spots[1].row + i, when: bin.at(i + 1, 1), text: bin.at(i + 1, 2)) : nil
+            spots[1].row + i >= Long.bin.first && bin.at(i + 1, 2).filled ? Binned(row: spots[1].row + i, when: bin.at(i + 1, 1), text: bin.at(i + 1, 2)) : nil
         }
         for (l, spot, last) in [(Long.hall, spots[0], s.hall.last?.row), (Long.bin, spots[1], s.bin.last?.row)] {
             if spot.row > l.first { if last == nil { return nil }; s.older.insert(l.tab) }

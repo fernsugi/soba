@@ -11,10 +11,8 @@ The “hello text” is [at the bottom of this page](#the-hello-text). Put your 
 ## 🍜 Claude Code
 
 1. Open Claude. Go to [Connectors](https://claude.ai/customize/connectors/yours). Connect Google Sheets. ([Help from Claude](https://support.claude.com/en/articles/10166901-use-google-workspace-connectors))
-2. For Google Sheets only, set read and write to “Always allow”. Leave everything else as it is. Your AI may still ask you sometimes. That’s okay!
-   - Good to know: Claude can then change every sheet it can open, and even delete a whole tab, without asking you.
-   - Want more questions? Look at [the three choices](faq.md#4-how-do-i-connect-my-ai).
-   - You can also skip this step. Soba works, you just tap “Allow” more often.
+2. Change nothing else there. Claude may ask you before it writes. Is it your Soba sheet? Then tap “Allow”.
+   - You’re away? Then it waits for you. That’s okay!
 3. Now open a new chat. Pick “Auto”. Use this chat only for Soba.
    - Good to know: “Auto” looks out for risky steps, but it can miss one.
 4. Paste the hello text, with the link to your sheet. Your helper picks a name.
@@ -22,6 +20,8 @@ The “hello text” is [at the bottom of this page](#the-hello-text). Put your 
 6. In the same chat, type `/loop 30m` and that name, like: `/loop 30m Mochi`
 
 Keep the chat open and your computer on. Each check uses some of your plan. Slower? Change 30m to 60m.
+
+**Too many questions?** Look at [the three choices](faq.md#4-how-do-i-connect-my-ai). Good to know: with “Always allow” for reading and writing, Claude can change every sheet it can open, and even delete a whole tab, without asking you.
 
 ☁️ Claude Code in the cloud? Use a scheduled task there, once an hour, only with Google Sheets. [How that works](cloud-or-computer.md)
 

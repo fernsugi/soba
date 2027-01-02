@@ -98,6 +98,8 @@ export class Store {
   #refused = [];
   /** Requests and replies you just sent. Two people can write in the same box in the same second, so the next readings look if yours is still there. */
   #sent = [];
+  /** What you deleted from Bin while your words of today are still looked after. */
+  #wiped = [];
   /** Words that may not be in the sheet: whose they are, and a note with them. */
   #lostOnes = [];
   /** The notes this tab keeps in the browser. Another tab's notes are left alone. */
@@ -417,11 +419,14 @@ export class Store {
    *  A reply counts until a helper has taken it, also when your phone was asleep. Is the page closed? Then Soba forgets it. */
   #lookFor(fresh) {
     this.#sent = this.#sent.filter((x) => x.soba === this.#soba && (x.item || Date.now() < x.until));
+    // You deleted it from Bin yourself? Then it did arrive there, so it isn't lost, and no note brings its words back.
+    const seen = { items: fresh.items, bin: [...fresh.bin, ...this.#wiped.filter((w) => w.soba === this.#soba).map((w) => w.old)] };
     for (const x of this.#sent.splice(0)) {
-      const fate = this.#fate(x, fresh);
+      const fate = this.#fate(x, seen);
       if (fate === 'there') this.#sent.push(x);
       if (fate === 'lost') { this.#lose({ demo: this.isDemo, who: this.#me, note: x.item ? say('Reply: {words}', { words: x.words }) : say('Your request: {words}', { words: x.words }) }); this.#remember(); }
     }
+    if (!this.#sent.length) this.#wiped = []; // Nobody needs it any more, so the page forgets it, too.
   }
   /** What happened to your words? They're still “there”, they're “settled” (a helper has them, or nobody can know), or they're “lost”. The iPhone app has the same rules. */
   #fate({ words, item, before, others, bin: known, until }, fresh) {
@@ -643,6 +648,11 @@ export class Store {
     try { const blob = await soba.backend.photo(id); return visit === this.#visit && !this.#over && !this.leaving ? blob : null; } catch { return undefined; }
   }
   finish(item) { this.soon(item.tab === 'Out' && item.needsYou ? say('Done! Moving to Bin…') : say('Moving to Bin…'), { show: (s) => s.remove(item) }, (soba) => soba.moveToBin(item)); }
+  /** Deletes one finished item from Bin for good. The little window asked you already, so this doesn't wait for an Undo. */
+  wipe(old) {
+    if (this.#sent.length) this.#wiped.push({ soba: this.#soba, old });
+    return this.save(say('Deleting…'), { done: say('Deleted from Bin'), show: (s) => s.wipe(old) }, (soba) => soba.wipe(old));
+  }
   sendDraft(item, who) {
     this.soon(say('Telling the team to send it to {name}…', { name: who }).replace('……', '…'), { note: say('Telling the team to send a draft'), done: say('Your team knows 📨'), show: (s) => s.said(item, 'send') }, (soba) => this.#reply(soba, item, 'send'));
   }

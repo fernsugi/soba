@@ -81,6 +81,12 @@ export function start(store, root) {
     place = trail[step] = { ...place, pages: shelf() }; // “Back” has nothing to go back to here: this one is done.
     store.typing(false); edit = null; update();
   }
+  /** You deleted this one. So no page that you opened before shows it again, not even with “Forward”. */
+  function forgetOld({ row, time, text }) {
+    const cut = (pages) => { const n = pages.findIndex(({ old }) => old?.row === row && old.time === time && old.text === text); return n < 0 ? pages : pages.slice(0, n); };
+    trail.forEach((p, i) => { trail[i] = { ...p, pages: cut(p.pages) }; }); place = trail[step];
+    for (const id of Object.keys(last)) last[id] = cut(last[id]);
+  }
   addEventListener('popstate', (e) => {
     const to = Number.isInteger(e.state) && trail[e.state] ? e.state : 0, { tab } = place, pages = below();
     const back = to < step; step = to; place = trail[to]; shutting = false;
@@ -568,11 +574,11 @@ export function start(store, root) {
   }
   const big = (title, how) => h('h1', { class: title.length > 90 ? 'title long' : 'title', tabindex: -1 }, linked(title, false, how));
 
-  /** One finished item, to read again. Nothing here can be changed. */
+  /** One finished item, to read again. Nothing here can be changed, but you can delete it. */
   function binned({ old }) {
     const it = old.item, tab = it?.tab, w = it?.signed(names()), c = w?.cells ?? [], how = { exact: tab === 'Draft' };
     const parts = { In: [[say('Why'), wordsOnly(c[1] ?? '')], [say('How'), wordsOnly(c[2] ?? '')]], Out: [], Draft: [[say('Where'), c[0], how], [say('Words'), c[2], how], [say('Why'), c[3]]], Task: [[say('Status'), label(c[2])], [say('Priority'), label(c[1])], [say('Until'), c[3]]] };
-    return { content: () => h('article', { class: 'read' },
+    return { tool: [say('Delete'), 'trash', () => { dialog = { old }; update(); }], content: () => h('article', { class: 'read' },
       h('div', { class: 'top' }, old.label && tag(old.label), tab === 'Out' ? you(asked(`old-${old.row}`, wordsOnly(old.title, true)), fileCards(c[0], { own: store.isDemo })) : [it && tab !== 'Task' && by(w.name), big(tab === 'In' && w.name ? c[0].trim() : old.title, how)], h('p', { class: 'time' }, when(old.time))),
       it ? [parts[tab].map((p) => part(...p)), tab === 'Out' && [answers(c[1]), fileCards(c[1])], tab === 'In' && fileCards(c.slice(0, 3).join('\n')), tab === 'Task' && filled(c[4]) && h('div', { class: 'part voice' }, by(w.name), h('p', { class: 'words' }, linked(c[4], true))),
         tab !== 'Task' && filled(it.said) && youSaid(it)] : part(null, old.text.replaceAll(' | ', '\n\n'))) };
@@ -688,7 +694,7 @@ export function start(store, root) {
     const right = open ? reading(open) : { content: () => (page.alone ? firstStep() : h('div', { class: 'clear', key: 'clear' }, bowl(mood()), at === 'home' ? [h('p', { class: 'big' }, say('Nothing needs you')), h('p', { class: 'soft' }, say('Enjoy your noodles.'))]
       : page.some !== 0 && h('p', { class: 'soft' }, say('Pick one on the left.')))) };
     return [side(at), pane(page, `list-${at}`, { as: 'section', look: 'list', top: titled(page), note: false }),
-      pane(right, open ? `read-${here}` : `none-${at}`, { look: 'reading', note: false, top: h('header', { class: 'header over' }, toast(), right.menu && right.menu.map(([label, symbol, act]) => link(label, symbol, act))) })];
+      pane(right, open ? `read-${here}` : `none-${at}`, { look: 'reading', note: false, top: h('header', { class: 'header over' }, toast(), (right.menu || (right.tool ? [right.tool] : [])).map(([label, symbol, act]) => link(label, symbol, act))) })];
   }
 
   const things = (n) => (n === 1 ? say('1 thing for you') : say('{n} things for you', { n }));
@@ -751,6 +757,7 @@ export function start(store, root) {
     if (dialog === 'book') return store.data?.bookOnItsWay ? box('book', shut, title(say('Your Book is on its way 📖')), h('p', {}, say('Your AIs are writing it. Look again a bit later.')), button(say('OK'), shut, 'gold'))
       : box('book', shut, title(say('Make your Book? 📖')), h('p', {}, say('Your AIs write the good parts of Hall and Bin in your Book. Then the old rows move to the Freezer, a hidden tab in your sheet. Nothing gets deleted.')),
         button(say('Make my Book'), () => { dialog = null; store.makeBook(); }, 'gold'), button(say('Not now'), shut));
+    if (dialog?.old) return box('wipe', shut, title(say('Delete this from Bin for good?')), filesIn(dialog.old.text).length > 0 && h('p', {}, say('Photos and files stay in your Drive.')), button(say('Delete'), () => wipe(dialog.old), 'red'), button(say('Keep it'), shut));
     if (dialog !== 'leave') return null;
     const files = [...shelves.values()].flatMap((k) => k.files), words = store.unsentWords.join('\n\n'), leave = () => { dialog = null; store.leave(); update(); };
     const copy = async (e) => { try { await navigator.clipboard.writeText(words); leave(); } catch { e.target.textContent = say('Copying didn’t work'); } };
@@ -759,6 +766,8 @@ export function start(store, root) {
       !store.isDemo && files.length > 0 && h('p', {}, say('These files aren’t sent yet, and signing out forgets them: {names}', { names: files.map((f) => f.file.name).join(', ') })),
       words && button(say('Copy my words and sign out'), copy, 'gold'), button(store.isDemo ? say('Close') : say('Sign out'), leave, 'red'), button(say('Cancel'), shut));
   }
+  /** The one thing in Soba that can't come back. So it asked once, and there's no Undo after it. */
+  function wipe(old) { dialog = null; store.wipe(old); leave(old); forgetOld(old); update(); }
   const box = (key, shut, ...kids) => h('dialog', { key, 'aria-labelledby': 'asks', oncancel: (e) => { e.preventDefault(); shut(); }, born: (el) => el.showModal() }, kids);
 
   // MARK: drawing
