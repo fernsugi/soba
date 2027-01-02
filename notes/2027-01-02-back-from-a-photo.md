@@ -1,0 +1,1 @@
+- On a computer, a photo from the first card on Home opens next to your list now, and “Back” brings you to the card again. Before, there was no way back.
