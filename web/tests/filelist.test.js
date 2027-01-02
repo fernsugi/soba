@@ -93,7 +93,10 @@ for (const [where, how] of [['on a phone', {}], ['on a computer', WIDE]]) test(`
   assert.equal(await p.run(() => document.querySelector('.you').innerText.includes('drive.google')), false, 'the card says it already');
   await p.wait(650); // A fresh page waits a moment, so a double tap never opens something.
   await p.run(() => [...document.querySelectorAll('.filecard')].at(-1).click()); await p.sees('Download'); assert.ok(await p.run(() => document.querySelector('.onefile svg')), 'not a photo, so a small sign');
+  assert.equal(await p.run(() => document.body.innerText.includes('Soba can’t show')), false, 'only a photo needs these words');
   await p.tap('Back'); await p.sees('Here you go.'); assert.equal(await p.run(() => document.querySelector('.onefile')), null);
+  // A friend's photo: Google shows it to you, but not to Soba. So Soba says what to tap.
+  await p.wait(650); await p.run(() => document.querySelector('.filecard').click()); await p.sees('Soba can’t show this photo here. Tap “Open” to see it.');
 });
 /** What the small cards show: the real colour of a photo, or only a sign. */
 const faces = (p) => p.run(() => [...document.querySelectorAll('.filecard')].map((e) => { const c = e.querySelector('canvas'); return c ? [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data].slice(0, 3).join(' ') : 'sign'; }));

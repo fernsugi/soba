@@ -443,6 +443,7 @@ export function start(store, root) {
     const small = await (oneByOne = oneByOne.then(() => smallCopy(f.id, photos)).catch(() => null)); // One that doesn't open never stops the next one.
     if (known.photos !== photos) return; // You signed out while it came: then nothing of it stays.
     if (small === undefined) photos.delete(f.id); // No net? Then the page asks again next time.
+    if (small === null) { photos.set(f.id, false); update(); } // Google shows it to you, but not to Soba.
     if (!small) return;
     photos.set(f.id, (canvas) => { canvas.width = small.width; canvas.height = small.height; canvas.getContext('2d').drawImage(small, 0, 0); });
     update();
@@ -472,7 +473,7 @@ export function start(store, root) {
     const f = files().find((x) => x.id === old.id) ?? old;
     fetchPhoto(f);
     const door = (href, picture, words) => h('a', { class: 'act', href, target: '_blank', rel: 'noopener noreferrer' }, icon(picture), words);
-    return { content: () => [h('div', { class: 'onefile', key: f.id }, h('h1', { class: 'name', tabindex: -1 }, fileName(f)), look(f), h('p', { class: 'soft' }, aboutFile(f))),
+    return { content: () => [h('div', { class: 'onefile', key: f.id }, h('h1', { class: 'name', tabindex: -1 }, fileName(f)), look(f), h('p', { class: 'soft' }, aboutFile(f)), f.url && f.kind === 'photo' && known.photos?.get(f.id) === false && h('p', { class: 'soft', key: 'closed' }, say('Soba can’t show this photo here. Tap “Open” to see it.'))),
       h('div', { class: 'filedo', key: 'do' }, f.url ? [h('div', { class: 'acts' }, door(f.url, 'open', say('Open')), f.get && door(f.get, 'down', say('Download')), h('button', { type: 'button', class: 'act', onclick: () => shareFile(f) }, icon('share'), say('Share'))),
         quiet(say('Soba shares only the link. Only people who may see the file can open it.'))] : quiet(say('This is made-up data, so the file isn’t saved.')))] };
   }
