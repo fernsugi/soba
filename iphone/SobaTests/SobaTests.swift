@@ -471,6 +471,158 @@ final class SobaTests: XCTestCase {
         await store.refresh(); XCTAssertEqual(store.data?.hall.last?.text, "Message 1200"); XCTAssertEqual(store.problem, "")
         await store.refresh(); XCTAssertEqual(store.data?.hall.count, 400)
     }
+    /// Stands between the app and the made-up sheet, and writes down which rows of Hall and Bin the app asks for. Like Google, it leaves out empty ends, and says no to a row that isn't there.
+    private actor Ear: Backend {
+        private(set) var sheet: DemoSheet
+        private let spare: Int
+        private var asked: [String] = [], late = false, gate: CheckedContinuation<Void, Never>?
+        init(_ tabs: [String: [[String]]], spare: Int = 0) { sheet = DemoSheet(tabs); self.spare = spare }
+        func show(_ tabs: [String: [[String]]]) { sheet = DemoSheet(tabs) }
+        /// What the app asked for since the last time.
+        func heard() -> [String] { defer { asked = [] }; return asked }
+        /// The next answer is ready at once, but it only arrives after `letGo`.
+        func holdNext() { late = true }
+        func letGo() { gate?.resume(); gate = nil }
+        func holds() async throws { for _ in 0..<1_000 where gate == nil { try await Task.sleep(for: .milliseconds(5)) } }
+
+        func read(_ areas: [Area]) async throws -> [[[String]]] {
+            let long = areas.filter { ["Hall", "Bin"].contains($0.tab) }
+            if !long.isEmpty { asked.append(long.map(\.a1).joined(separator: " ")) }
+            for a in long { let end = try await rows(of: a.tab); if a.row > end { throw SobaError(text: "There is no row \(a.row).", noTab: true) } }
+            let grids = try await sheet.read(areas).map { g -> [[String]] in
+                let lines = g.map { Array($0.prefix(($0.lastIndex { !$0.isEmpty } ?? -1) + 1)) }
+                return Array(lines.prefix((lines.lastIndex { !$0.isEmpty } ?? -1) + 1))
+            }
+            if late { late = false; await withCheckedContinuation { gate = $0 } }
+            return grids
+        }
+        func rows(of tab: String) async throws -> Int { max(1, await sheet.tabs[tab]?.count ?? 0) + spare }
+        func write(_ a: Area, _ values: [[String]]) async throws { try await sheet.write(a, values) }
+        func clear(_ a: Area) async throws { try await sheet.clear(a) }
+        /// `Backend` gets this one soon: it empties one box, but only if it still says these words.
+        func takeOut(_ a: Area, _ words: String) async throws { if try await sheet.read([a])[0].at(1, 1) == words { try await sheet.clear(a) } }
+        func append(under a: Area, _ row: [String]) async throws -> Area { try await sheet.append(under: a, row) }
+    }
+    private func line(_ tab: String, _ n: String) -> [String] {
+        tab == "Hall" ? ["", "2026-12-27 16:30 JST", "Nyx", "Everyone", "New \(n)"] : ["2026-12-27 16:30 JST", "New \(n)"]
+    }
+    /// The made-up sheet, with this many rows in Hall and Bin.
+    private func sheet(hall: Int, bin: Int) -> [String: [[String]]] {
+        var tabs = DemoSheet.sample
+        tabs["Hall"] = tabs["Hall"]!.prefix(3) + (0..<(hall - 3)).map { line("Hall", "\($0 + 4)") }
+        tabs["Bin"] = tabs["Bin"]!.prefix(1) + (0..<(bin - 1)).map { line("Bin", "\($0 + 2)") }
+        return tabs
+    }
+    /// The look every 30 seconds asks only for the last ten rows of a long Hall and Bin, and for the new ones below them.
+    func testAQuickLookAsksOnlyForTheNewRows() async throws {
+        var tabs = sheet(hall: 300, bin: 200), now = Date(timeIntervalSince1970: 1_798_282_800)
+        let ear = Ear(tabs), soba = Soba(backend: ear, clock: { now }), all = "'Hall'!A1:E 'Bin'!A1:B"
+        /// One quick look: what it asked for, what it shows, and if a page that has just opened shows the same.
+        func look() async throws -> (asked: [String], s: Snapshot, same: Bool) {
+            await ear.show(tabs)
+            let s = try await soba.load(quick: true), asked = await ear.heard(), full = try await Soba(backend: ear).load(); _ = await ear.heard()
+            return (asked, s, s == full)
+        }
+        var it = try await look(); XCTAssertEqual(it.asked, [all], "the first time it reads everything")
+        tabs["Hall"]! += [line("Hall", "a"), line("Hall", "b")]; tabs["Bin"]!.append(line("Bin", "c"))
+        it = try await look(); XCTAssertEqual(it.asked, ["'Hall'!A291:E 'Bin'!A191:B"]); XCTAssertTrue(it.same)
+        XCTAssertEqual(it.s.hall.last?.text, "New b"); XCTAssertEqual(it.s.hall.last?.row, 302); XCTAssertEqual(it.s.bin.last?.text, "New c"); XCTAssertEqual(it.s.bin.count, 200)
+        it = try await look(); XCTAssertEqual(it.asked, ["'Hall'!A293:E 'Bin'!A192:B"]); XCTAssertTrue(it.same)
+        // Someone corrects one of the last messages: you see it at once. Further up, it's there after five minutes.
+        tabs["Hall"]![295][4] = "A better word"
+        it = try await look(); XCTAssertEqual(it.asked, ["'Hall'!A293:E 'Bin'!A192:B", all]); XCTAssertTrue(it.same)
+        tabs["Hall"]![19][4] = "An old word"; now += 299
+        it = try await look(); XCTAssertEqual(it.asked, ["'Hall'!A293:E 'Bin'!A192:B"]); XCTAssertFalse(it.same)
+        now += 1
+        it = try await look(); XCTAssertEqual(it.asked, [all]); XCTAssertTrue(it.same)
+        now -= 3_600 // Someone set the clock back.
+        it = try await look(); XCTAssertEqual(it.asked, [all])
+        now += 3_600
+        // The old rows go to the Freezer. Google says no to the place where the last ones were, and Soba reads everything.
+        tabs["Hall"]!.removeSubrange(3..<203); tabs["Bin"]!.removeSubrange(1...)
+        it = try await look(); XCTAssertEqual(Set(it.asked), ["'Hall'!A293:E 'Bin'!A192:B", all]); XCTAssertEqual(it.asked.last, all); XCTAssertTrue(it.same); XCTAssertEqual(it.s.bin, [])
+    }
+    /// Whatever the bros do with Hall and Bin: a quick look shows the same as reading everything.
+    func testAQuickLookAlwaysShowsTheSame() async throws {
+        var seed = 7, short = 0, now = Date(timeIntervalSince1970: 1_798_282_800)
+        func dice(_ n: Int) -> Int { seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648; return seed * n / 2_147_483_648 }
+        for round in 0..<40 {
+            let newest = round % 4 == 3 // Also when we read only the newest 200 rows.
+            var tabs = sheet(hall: 3 + dice(60) + (newest ? 200 : 0), bin: 1 + dice(60) + (newest ? 200 : 0))
+            let ear = Ear(tabs, spare: round % 2 * 40), soba = Soba(backend: ear, clock: { now }, onlyNewest: newest), other = Soba(backend: ear, onlyNewest: newest)
+            _ = try await soba.load(); _ = try await other.load()
+            for step in 0..<25 {
+                let tab = dice(2) == 0 ? "Bin" : "Hall", top = tab == "Hall" ? 3 : 1, n = "\(round)-\(step)"
+                var g = tabs[tab]!, old = false
+                let any = min(g.count, top + dice(max(1, g.count - top))), kind = dice(10)
+                switch kind {
+                case 0: g.append(line(tab, n))
+                case 1: g += ["a", "b", "c"].map { line(tab, n + $0) }
+                case 2: let free = g.indices.first { $0 >= top && !g[$0].contains(where: \.filled) } ?? g.count; g.replaceSubrange(free..<min(g.count, free + 1), with: [line(tab, n)]) // Google puts a new row in the first empty one.
+                case 3: g.removeSubrange(top..<min(g.count, top + dice(g.count))) // The old rows go to the Freezer.
+                case 4: if any < g.count { g.remove(at: any) }
+                case 5: g.insert(line(tab, n), at: any)
+                case 6: g += [[], [], line(tab, n)] // Someone left empty rows.
+                case 7: g += Array(repeating: [], count: 29) + [["", "a stray word far away"]]
+                case 8: if any < g.count { g[any] = line(tab, "changed " + n) }; old = true
+                default: if any < g.count { g[any] = [] }; old = true
+                }
+                tabs[tab] = g; await ear.show(tabs)
+                if old { _ = try await soba.load(quick: true); _ = try await other.load(); now += 300 } // Only a change in an old row may come later.
+                _ = await ear.heard()
+                let quick = try await soba.load(quick: true), asked = await ear.heard(), full = try await other.load()
+                XCTAssertTrue(quick == full, "round \(round), step \(step), kind \(kind)")
+                if asked.count == 1, !asked[0].contains("'Hall'!A1:E") || !asked[0].contains("'Bin'!A1:B") { short += 1 }
+            }
+        }
+        XCTAssertGreaterThan(short, 400, "many looks are short")
+    }
+    /// A slow old look never brings back a message that was taken out. (Tofu found that.)
+    func testASlowOldLookBringsNothingBack() async throws {
+        for quick in [true, false] {
+            var tabs = sheet(hall: 100, bin: 100), now = Date(timeIntervalSince1970: 1_798_282_800)
+            let ear = Ear(tabs), soba = Soba(backend: ear, clock: { now })
+            _ = try await soba.load(); now += 60
+            await ear.holdNext()
+            let slow = Task { try await soba.load(quick: quick) }; try await ear.holds()
+            tabs["Hall"]![19][4] = "(taken out)"; await ear.show(tabs); now += 1
+            let full = try await soba.load(); XCTAssertEqual(full.hall[16].text, "(taken out)")
+            await ear.letGo(); let old = try await slow.value; XCTAssertEqual(old.hall[16].text, "New 20")
+            let next = try await soba.load(quick: true); XCTAssertTrue(next == full, "quick: \(quick)")
+        }
+    }
+    /// Only the app's own look is quick. When you come back, pull the page down or sent something a moment ago, Soba reads everything.
+    @MainActor func testOnlyTheQuietLookIsQuick() async throws {
+        let ear = Ear(sheet(hall: 300, bin: 200)), store = Store(info: [:], memory: Self.memory()), box = UUID()
+        let all = ["'Hall'!A1:E 'Bin'!A1:B"], new = ["'Hall'!A291:E 'Bin'!A191:B"]
+        await store.open(ear); var asked = await ear.heard(); XCTAssertEqual(asked, all)
+        await store.quietRefresh(); asked = await ear.heard(); XCTAssertEqual(asked, new)
+        await store.refresh(); asked = await ear.heard(); XCTAssertEqual(asked, all)
+        await store.cameBack(); asked = await ear.heard(); XCTAssertEqual(asked, all)
+        await store.quietRefresh(); asked = await ear.heard(); XCTAssertEqual(asked, new)
+        // You came back with half words in a box, and then there was no net. The full reading still comes.
+        store.typing(true, by: box); await store.cameBack(); asked = await ear.heard(); XCTAssertEqual(asked, [])
+        store.typing(false, by: box); await ear.sheet.offline(true); await store.quietRefresh(); XCTAssertNotEqual(store.problem, ""); _ = await ear.heard()
+        await ear.sheet.offline(false); await store.quietRefresh(); asked = await ear.heard(); XCTAssertEqual(asked, all); XCTAssertEqual(store.problem, "")
+        await store.quietRefresh(); asked = await ear.heard(); XCTAssertEqual(asked, new)
+        // For two minutes after you sent something, Soba looks everywhere for it.
+        let ok = await store.save("Your request: Noodles?") { try await $0.ask("Noodles?") }; XCTAssertTrue(ok); store.watch("Noodles?"); _ = await ear.heard()
+        await store.quietRefresh(); asked = await ear.heard(); XCTAssertEqual(asked, all); XCTAssertNil(store.notice)
+        // The next person's page begins with nothing.
+        let other = Ear(sheet(hall: 40, bin: 30)); await store.leave(); await store.open(other); asked = await other.heard(); XCTAssertEqual(asked, all)
+        await store.quietRefresh(); XCTAssertEqual(store.data?.hall.count, 37); XCTAssertEqual(store.data?.bin.count, 29); asked = await other.heard(); XCTAssertEqual(asked, ["'Hall'!A31:E 'Bin'!A21:B"])
+    }
+    /// The same with only the newest 200 rows. Their first row moves on with every new message, and “Show older” still works.
+    @MainActor func testAQuickLookWithOnlyTheNewestRows() async throws {
+        let ear = Ear(sheet(hall: 900, bin: 20)), store = Store(info: [:], memory: Self.memory()); store.onlyNewest = true
+        await store.open(ear); await store.refresh(); XCTAssertEqual(store.data?.hall.count, 200); _ = await ear.heard()
+        for n in ["a", "b", "c"] { _ = try await ear.append(under: Area(tab: "Hall", row: 900, col: 1, rows: 1, cols: 5), line("Hall", n)); await store.quietRefresh() }
+        let asked = await ear.heard(); XCTAssertEqual(asked, ["'Hall'!A891:E 'Bin'!A11:B", "'Hall'!A892:E 'Bin'!A11:B", "'Hall'!A893:E 'Bin'!A11:B"])
+        XCTAssertEqual(store.data?.hall.last?.text, "New c"); XCTAssertEqual(store.data?.hall.first?.text, "New 703"); XCTAssertEqual(store.data?.hall.count, 201)
+        // No net for a moment? Then the older rows come with the next quiet look.
+        await ear.sheet.offline(true); await store.older("Hall"); XCTAssertEqual(store.data?.hall.count, 201)
+        await ear.sheet.offline(false); await store.quietRefresh(); XCTAssertEqual(store.data?.hall.count, 400); XCTAssertEqual(store.data?.hall.first?.text, "New 504")
+    }
     /// 7. Newer words can end an older question.
     func testANewerLineEndsAnOlderQuestion() {
         func out(_ answer: String) -> Item { Item(tab: .out, col: 3, cells: ["Hi", answer, ""]) }
