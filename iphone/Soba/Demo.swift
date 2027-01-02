@@ -76,6 +76,20 @@ actor DemoSheet: Backend {
         try write(spot, [row])
         return spot
     }
+    /// Like Google: one step, and only the boxes that say exactly these words.
+    func swap(_ a: Area, _ old: String, _ new: String) throws -> Int {
+        try online()
+        if let work = meanwhile { meanwhile = nil; work(self) }
+        let g = tabs[a.tab] ?? [], rows = a.row...max(a.row, a.rows.map { a.row + $0 - 1 } ?? g.count)
+        let hits = stuck ? [] : rows.filter { g.at($0, a.col) == old }
+        for r in hits { set(a.tab, r, a.col, new) }
+        let lost = dropNext; wrote()
+        if lost { throw URLError(.networkConnectionLost) } // It's done, but the answer never comes.
+        return hits.count
+    }
+    /// A box that Google's search skips, like one with a formula.
+    func stick() { stuck = true }
+    private var stuck = false
     func clear(_ a: Area) throws {
         try online()
         for r in 0..<(a.rows ?? 0) { for c in 0..<(a.cols ?? 0) { set(a.tab, a.row + r, a.col + c, "") } }

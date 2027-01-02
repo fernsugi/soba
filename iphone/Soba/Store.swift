@@ -185,10 +185,23 @@ import SwiftUI
         var old: Set<Int>
     }
     @ObservationIgnored private var sent: [Sent] = []
+    /// What you deleted from Bin while your words of today are still looked after.
+    @ObservationIgnored private var wiped: [Binned] = []
+    /// Until it's clear how a delete went, nobody says that your words are lost.
+    @ObservationIgnored private var deleting = 0
+    /// Deletes one finished item from Bin for good. The little window asked you already, so this doesn't wait for an Undo.
+    func wipe(_ old: Binned) async {
+        let mine = visit, seen = real?.bin ?? []
+        deleting += 1; defer { deleting -= 1 }
+        func gone() { if mine == visit, !sent.isEmpty { wiped.append(old) } }
+        await save(say("Deleting…"), done: say("Deleted from Bin"), show: { $0.wipe(old) }) {
+            do { try await $0.wipe(old, seen: seen); gone() } catch let e as SobaError where e.maybeSaved { gone(); throw e } // Nobody knows how it went? Then no note brings back what you deleted.
+        }
+    }
     /// Keeps an eye on a request you just sent. `old` are the words it takes the place of.
     func watch(_ words: String, instead old: String? = nil) {
         sent.removeAll { $0.item == nil && $0.words == old?.trimmed }
-        if !isDemo { sent.append(Sent(words: words.trimmed, visit: visit, turn: turn, until: Date() + lookTime, old: Set((real?.bin ?? []).map(Self.code)))) }
+        if !isDemo { sent.append(Sent(words: words.trimmed, visit: visit, turn: turn, until: Date() + lookTime, old: Set(binned.map(Self.code)))) }
     }
     /// The same for a reply in a gold box.
     func watch(_ words: String, to item: Item) {
@@ -200,10 +213,12 @@ import SwiftUI
         // Is this very card in Bin since a few minutes, without your new words? Then a bro is tidying it right now, so that copy isn't old.
         func tidying(_ b: Binned) -> Bool { b.when >= ago && b.item.map { copy in Self.same(copy, item) && before.contains { Self.says(copy, $0) } } == true }
         // You changed your reply? Then Bin counts as it was before your first one.
-        let old = last?.old ?? Set((real?.bin ?? []).filter { !tidying($0) }.map(Self.code))
+        let old = last?.old ?? Set(binned.filter { !tidying($0) }.map(Self.code))
         let others = (last?.others ?? []) + (real?[item.tab] ?? []).filter { $0.col != item.col && !Self.same($0, item) }
         sent.append(Sent(words: words.trimmed, item: item, visit: visit, turn: turn, until: Date() + lookTime, before: before, others: others, old: old))
     }
+    /// All that Bin has, and what you deleted from it a moment ago. You send the same words again? Then that one is only an older copy. (Tofu found that.)
+    private var binned: [Binned] { (real?.bin ?? []) + wiped }
     private static func code(_ row: Binned) -> Int { [row.when, row.text].hashValue }
     /// The words alone. Spaces and line breaks can come out in another way.
     private static func flat(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
@@ -257,8 +272,11 @@ import SwiftUI
     }
     /// Are your words gone? Then you get a note with them. Only a reading that began after you sent them counts.
     private func lookForSent(in fresh: Snapshot, from reading: Int) {
+        guard deleting == 0 else { return } // The next look does it.
         sent.removeAll { $0.visit != visit }
-        var gone: [Sent] = []
+        var gone: [Sent] = [], fresh = fresh
+        fresh.bin += wiped // You deleted it from Bin yourself? Then it did arrive there, so it isn't lost, and no note brings its words back.
+        defer { if sent.isEmpty { wiped = [] } } // Nobody needs it any more, so the phone forgets it, too.
         sent.removeAll { s in
             guard reading > s.turn else { return false }
             let fate = fate(of: s, in: fresh)
@@ -309,7 +327,7 @@ import SwiftUI
     /// Your words are gone from every box and note, and from the phone's memory.
     private func forget() {
         left = true; noteWaits = false; notice = nil
-        lostOnes = []; sent = []; doubts = []; words = [:]; realWords = [:]; versions = [:]
+        lostOnes = []; sent = []; wiped = []; doubts = []; words = [:]; realWords = [:]; versions = [:]
         remember()
     }
     /// Only says that something is missing, never what.

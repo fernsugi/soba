@@ -1,0 +1,1 @@
+- iPhone app: something in Bin shouldn’t stay? Open it and tap the small trash can. Soba asks once, and then its words are gone from Bin for good.

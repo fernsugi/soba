@@ -13,6 +13,7 @@ actor LookAround: Backend {
     func read(_ areas: [Area]) async throws -> [Grid] { try await sheet.read(areas) }
     func rows(of tab: String) async throws -> Int { try await sheet.rows(of: tab) }
     func clear(_ area: Area) async throws { try await sheet.clear(area) }
+    func swap(_ area: Area, _ old: String, _ new: String) async throws -> Int { try await sheet.swap(area, old, new) }
     func append(under area: Area, _ row: [String]) async throws -> Area { try await sheet.append(under: area, row) }
     func write(_ area: Area, _ values: Grid) async throws {
         try await sheet.write(area, values)

@@ -4494,6 +4494,134 @@
           }
         }
       }
+    },
+    "Delete" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "삭제"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除"
+          }
+        }
+      }
+    },
+    "Delete this from Bin for good?" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보관함에서 완전히 삭제할까요?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保管箱から完全に削除しますか？"
+          }
+        }
+      }
+    },
+    "Photos and files stay in your Drive." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진과 파일은 Google 드라이브에 그대로 남아 있어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真やファイルは、Googleドライブに残ります。"
+          }
+        }
+      }
+    },
+    "Keep it" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그대로 두기"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残しておく"
+          }
+        }
+      }
+    },
+    "Deleting…" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "삭제하는 중…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除しています…"
+          }
+        }
+      }
+    },
+    "Deleted from Bin" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보관함에서 삭제했어요"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保管箱から削除しました"
+          }
+        }
+      }
+    },
+    "Soba can’t delete this one, so it’s still in Bin. You can clear it in your sheet." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이건 Soba에서 삭제할 수 없어서 아직 보관함에 있어요. 시트에서 직접 지울 수 있어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これはSobaでは削除できないので、まだ保管箱に残っています。シートで直接消せます。"
+          }
+        }
+      }
+    },
+    "Two things in Bin say the same, with the same time. Soba can’t tell them apart, so both are still there. You can clear one in your sheet." : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보관함에 내용도 시간도 똑같은 것이 두 개 있어요. Soba가 구별할 수 없어서 둘 다 그대로 있어요. 시트에서 하나를 직접 지울 수 있어요."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保管箱に、言葉も時刻もまったく同じものが2つあります。Sobaには見分けられないので、どちらもそのまま残っています。シートで片方を直接消せます。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

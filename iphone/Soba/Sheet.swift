@@ -57,6 +57,8 @@ protocol Backend: Sendable {
     /// Words are stored exactly as typed, so "=1+1" or "+1" never becomes a formula.
     func write(_ area: Area, _ values: Grid) async throws
     func clear(_ area: Area) async throws
+    /// Swaps exactly these words for others, in every box of `area` that says just them. All in one step. Says how many there were.
+    func swap(_ area: Area, _ old: String, _ new: String) async throws -> Int
     /// Adds one row under the block that touches `area`, in a single step, and says where it went.
     func append(under area: Area, _ row: [String]) async throws -> Area
     /// How many rows the tab has, also the empty ones.
@@ -350,7 +352,7 @@ struct Binned: Identifiable, Hashable {
     var id: Int { row }
 
     init(row: Int, when: String, text: String) {
-        self.row = row; self.when = when; self.text = text; item = Self.read(text)
+        self.row = row; self.when = when; self.text = Soba.unmarked(text); item = Self.read(self.text)
     }
     private static func read(_ text: String) -> Item? {
         guard let cut = text.range(of: " | "), let tab = Tab(rawValue: text[..<cut.lowerBound].trimmingCharacters(in: .whitespaces)) else { return nil }
@@ -424,6 +426,7 @@ struct Snapshot: Equatable {
         edit(&items[item.tab]![i])
     }
     mutating func remove(_ item: Item) { items[item.tab]?.removeAll { $0.id == item.id } }
+    mutating func wipe(_ old: Binned) { bin.removeAll { $0 == old } }
     mutating func ask(_ text: String) {
         let used = Set(self[.out].map(\.col))
         let col = (Soba.firstCol...).first { !used.contains($0) } ?? Soba.firstCol
@@ -641,6 +644,38 @@ struct Soba {
             try await same(item)
             try await backend.clear(column(item.tab, item.col))
         }
+    }
+
+    /// Behind the words that are about to go, before a number that's nowhere else. The browser has the same one.
+    static let going = " 🗑️ "
+    /// The net dropped in the middle of a delete? Then the mark is still in the sheet, but Soba never shows it.
+    static func unmarked(_ words: String) -> String {
+        words.range(of: going + #"[0-9a-f]{8}\z"#, options: .regularExpression).map { String(words[..<$0.lowerBound]) } ?? words
+    }
+    /// Wipes the words of one finished item in Bin, for good. Only its time stays, so every row keeps its place, and a bro who saves something in that very moment loses nothing.
+    /// Two finished things can have the very same words, and the rows can move in any moment. So the box gets a mark first, one that's nowhere else. Is the right time next to it? Only then Soba empties the box with the mark, wherever it is by now.
+    /// `page` is what you saw when you tapped. Were there two alike, and a bro moved one of them away a blink ago? Then the other one stays, too.
+    func wipe(_ old: Binned, seen page: [Binned] = []) async throws {
+        func all() async throws -> [[String]] { let g = try await backend.read([Area(tab: "Bin", row: 1, col: 1, rows: nil, cols: 2)])[0]; return g.indices.map { [g.at($0 + 1, 1), g.at($0 + 1, 2)] } }
+        func twins(_ lines: [[String]]) -> Bool { lines.filter { $0[0] == old.when && Self.unmarked($0[1]) == old.text }.count > 1 }
+        let alike = SobaError(text: say("Two things in Bin say the same, with the same time. Soba can’t tell them apart, so both are still there. You can clear one in your sheet."), changed: true)
+        let lines = try await all(), was = old.row <= lines.count ? lines[old.row - 1][1] : ""
+        guard was.filled, lines[old.row - 1][0] == old.when, Self.unmarked(was) == old.text else { throw SobaError.changed } // The bros made the Book, and the rows moved? Then this could be something else.
+        guard !twins(lines), !twins(page.map { [$0.when, $0.text] }) else { throw alike }
+        // Google's search skips some boxes, like one with a formula. And words that begin like a formula could turn into one. Those stay.
+        let marked = old.text + Self.going + UUID().uuidString.prefix(8).lowercased(), can = old.text.first.map { !"=+'".contains($0) } == true
+        let hit = can ? try await stillThere { try await backend.swap(Area(tab: "Bin", row: old.row, col: 2, rows: 1, cols: 1), was, marked) } : 0
+        let now = try await all(), mine = now.filter { $0[1] == marked }
+        guard hit == 1 else { throw now == lines ? SobaError(text: say("Soba can’t delete this one, so it’s still in Bin. You can clear it in your sheet."), changed: true) : SobaError.changed }
+        let column = Area(tab: "Bin", row: 1, col: 2, rows: nil, cols: 1), right = mine.first?[0] == old.when, two = right && twins(now)
+        // Not the one you chose? Or nobody can tell? Then it gets its own words back.
+        guard right, !two else { _ = try await stillThere { try await backend.swap(column, marked, was) }; throw two ? alike : SobaError.changed }
+        // Only from here on, words can be gone.
+        guard try await saving({ try await backend.swap(column, marked, "") }) == 1 else { throw SobaError.changed }
+    }
+    /// The net drops before the last step? No words are gone yet, for sure. So you just try again.
+    private func stillThere<T>(_ work: () async throws -> T) async throws -> T {
+        do { return try await work() } catch var e as SobaError { e.maybeSaved = false; throw e }
     }
 
     // MARK: helpers
