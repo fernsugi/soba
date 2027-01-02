@@ -28,7 +28,10 @@ Pick your app in [our small steps](invite.md), and do them one by one. Can’t y
 
 **Does Claude ask you every time it writes in the sheet?** That’s a safety setting in Claude. Want fewer questions? Change it first, then open a new chat:
 
-- In Claude’s settings: open [your connectors](https://claude.ai/customize/connectors/yours) and click Google Sheets. Under “Tool permissions”, pick “Always allow” for the tools that read, and for two that write: update values and append values. That’s enough for Soba, so let the others keep asking. Do this for Google Sheets only, never for your other apps. It counts for every sheet Claude can open there, and it can write over old words without asking. Don’t like that? Keep the questions. Soba works, you just tap more.
+- In Claude’s settings: open [your connectors](https://claude.ai/customize/connectors/yours) and click Google Sheets. Look for “Tool permissions”. Do this for Google Sheets only, never for your other apps. What you pick counts for every sheet Claude can open there. You have three choices:
+  - **Keep all the questions.** The safest one. Soba works, you just tap more.
+  - **A bit fewer.** Pick “Always allow” for the tools that read, and for two that write: update values and append values. Claude can then write over old words without asking. It may still ask you when it tidies away a finished card.
+  - **The fewest.** Pick “Always allow” for reading and writing. Claude can then also delete a whole tab without asking.
 - In Claude Code in the cloud: click the + in the message box, then “Permission mode”, then “Auto”. Claude then works without asking each time, also outside your sheet. A check watches for risky steps, but it can miss one. So use it only in a chat that’s just for Soba.
 - Is it a company account? Then Claude may ask anyway. Only the company’s admin can change that.
 
