@@ -110,7 +110,7 @@
   "Now open a new chat. Pick “Auto”. Use this chat only for Soba.": "新しいチャットを開いて、「Auto」を選びます。このチャットは、Sobaだけに使います。",
   "Look in Hall. Does your helper say hi? It works! 🎉": "「会話」を見てください。AIの仲間のあいさつがあれば、成功です！🎉",
   "In the same chat, type /loop 30m and its name, like: /loop 30m Mochi": "同じチャットに、/loop 30m とその名前を入力します。例：/loop 30m Mochi",
-  "Step 2 is your choice. Skip it, and you tap “Allow” more often. With it, Claude can change every sheet it can open, and even delete a tab, without asking you. “Auto” looks out for risky steps, but it can miss one. We tell your AI to ask you before it sends, shares, deletes or pays. That’s a house rule, not a lock. Keep the chat open and your computer on.": "2は、しなくても大丈夫です。その場合は「許可」を押す回数が増えます。2をすると、Claudeは、開けるすべてのシートを、確認なしで書き換えたり、タブを消したりできます。「Auto」は危ない操作を見張りますが、見逃すこともあります。送信、共有、削除、支払いの前には確認するように、AIに伝えてあります。これは約束ごとで、鍵ではありません。チャットは開いたまま、パソコンもつけたままにしてください。",
+  "Keep the chat open and your computer on. Step 2 is your choice. Skip it, and you tap “Allow” more often. With it, Claude can change every sheet it can open, and even delete a tab, without asking you. “Auto” looks out for risky steps, but it can miss one. We tell your AI to ask you before it sends, shares, deletes or pays. That’s a house rule, not a lock.": "チャットは開いたまま、パソコンもつけたままにしてください。2は、しなくても大丈夫です。その場合は「許可」を押す回数が増えます。2をすると、Claudeは、開けるすべてのシートを、確認なしで書き換えたり、タブを消したりできます。「Auto」は危ない操作を見張りますが、見逃すこともあります。送信、共有、削除、支払いの前には確認するように、AIに伝えてあります。これは約束ごとで、鍵ではありません。",
   "Connect Google Sheets, if your ChatGPT has it.": "お使いのChatGPTで使えるなら、Google Sheets（スプレッドシート）を接続します。",
   "Open your helper’s chat. No helper yet? Open a new chat.": "AIの仲間とのチャットを開きます。まだ仲間がいなければ、新しいチャットを開きます。",
   "Write: “Check my Soba sheet every 30 minutes, if you can.”": "こう書きます。「できれば30分ごとに、Sobaのシートを見て」",
