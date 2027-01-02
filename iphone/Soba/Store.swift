@@ -198,7 +198,7 @@ import SwiftUI
     /// Keeps an eye on a request you just sent. `old` are the words it takes the place of.
     func watch(_ words: String, instead old: String? = nil) {
         sent.removeAll { $0.item == nil && $0.words == old?.trimmed }
-        if !isDemo { sent.append(Sent(words: words.trimmed, visit: visit, turn: turn, until: Date() + lookTime, old: Set((real?.bin ?? []).map(Self.code)))) }
+        if !isDemo { sent.append(Sent(words: words.trimmed, visit: visit, turn: turn, until: Date() + lookTime, old: Set(binned.map(Self.code)))) }
     }
     /// The same for a reply in a gold box.
     func watch(_ words: String, to item: Item) {
@@ -210,10 +210,12 @@ import SwiftUI
         // Is this very card in Bin since a few minutes, without your new words? Then a bro is tidying it right now, so that copy isn't old.
         func tidying(_ b: Binned) -> Bool { b.when >= ago && b.item.map { copy in Self.same(copy, item) && before.contains { Self.says(copy, $0) } } == true }
         // You changed your reply? Then Bin counts as it was before your first one.
-        let old = last?.old ?? Set((real?.bin ?? []).filter { !tidying($0) }.map(Self.code))
+        let old = last?.old ?? Set(binned.filter { !tidying($0) }.map(Self.code))
         let others = (last?.others ?? []) + (real?[item.tab] ?? []).filter { $0.col != item.col && !Self.same($0, item) }
         sent.append(Sent(words: words.trimmed, item: item, visit: visit, turn: turn, until: Date() + lookTime, before: before, others: others, old: old))
     }
+    /// All that Bin has, and what you deleted from it a moment ago. You send the same words again? Then that one is only an older copy. (Tofu found that.)
+    private var binned: [Binned] { (real?.bin ?? []) + wiped }
     private static func code(_ row: Binned) -> Int { [row.when, row.text].hashValue }
     /// The words alone. Spaces and line breaks can come out in another way.
     private static func flat(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }

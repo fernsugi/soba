@@ -651,6 +651,18 @@ final class SobaTests: XCTestCase {
         XCTAssertEqual(store.data?.bin.contains(old), true, "no net, so it's still there")
         await sheet.offline(false); let box = await sheet.tabs["Bin"]!.at(old.row, 2); XCTAssertEqual(box, old.text)
     }
+    /// You delete “Buy eggs” from Bin, and then you ask for eggs again. The deleted one is no sign that the new one arrived.
+    @MainActor func testTheSameWordsAgainAfterADeleteAreStillLookedAfter() async throws {
+        let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
+        func ask() async { await store.save("Your request: Buy eggs", show: { $0.ask("Buy eggs") }) { try await $0.ask("Buy eggs"); store.watch("Buy eggs") }; await store.refresh() }
+        func eggs() throws -> Item { try XCTUnwrap(store.data?[.out].first { $0.cells[0] == "Buy eggs" }) }
+        await store.open(sheet); await ask()
+        try await Soba(backend: sheet).moveToBin(try eggs()); await store.refresh()
+        await store.wipe(try XCTUnwrap(store.data?.bin.last)); await store.refresh(); XCTAssertNil(store.notice)
+        await ask(); XCTAssertNil(store.notice)
+        await sheet.set("Out", 3, try eggs().col, "Buy milk"); await store.refresh() // Someone wrote over it.
+        XCTAssertTrue(store.notice?.contains("Buy eggs") == true)
+    }
     /// A delete that didn't work proves nothing. Are your words really gone? Then you still hear it.
     @MainActor func testADeleteThatFailedNeverHidesLostWords() async throws {
         let sheet = DemoSheet(), store = Store(info: [:], memory: Self.memory())
