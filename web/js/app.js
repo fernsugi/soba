@@ -462,18 +462,23 @@ export function start(store, root) {
   async function fetchPhoto(f) {
     const photos = (known.photos ??= new Map());
     wanted.add(f.id);
-    if (!f.drive || photos.has(f.id) || !['photo', 'other'].includes(f.kind)) return;
-    photos.set(f.id, null); // On its way.
+    const again = photos.get(f.id) === false && !before.has(f.id); // You open the card again? Then Soba looks again. Your AI may have put its picture in by now. Until then the old “no” stays, so nothing jumps.
+    if (!f.drive || (photos.has(f.id) && !again) || !['photo', 'other'].includes(f.kind)) return;
+    if (!again) photos.set(f.id, null); // On its way.
     const small = await (oneByOne = oneByOne.then(() => smallCopy(f.id, photos)).catch(() => null)); // One that doesn't open never stops the next one.
     if (known.photos !== photos) return; // You signed out while it came: then nothing of it stays.
-    if (small === undefined) photos.delete(f.id); // No net? Then the page asks again next time.
-    if (small === null) { photos.set(f.id, false); update(); } // Google shows it to you, but not to Soba.
+    if (small === undefined && !again) photos.delete(f.id); // No net? Then the page asks again next time.
+    if (small === null && !again) { // Google shows it to you, but not to Soba.
+      if (f.kind === 'photo') known.offer = await (known.asked ??= store.wantsPictures()); // Both come at the same time, so nothing jumps.
+      if (known.photos !== photos) return;
+      photos.set(f.id, false); update();
+    }
     if (!small) return;
     photos.set(f.id, (canvas) => { canvas.width = small.width; canvas.height = small.height; canvas.getContext('2d').drawImage(small, 0, 0); });
     update();
   }
   /** One after the other, so a slow net has only one thing to do, and five big photos never need 500 MB at once. You went to another card meanwhile? Then the ones that still wait are skipped, and they come when you're back. */
-  let oneByOne = Promise.resolve(), wanted = new Set();
+  let oneByOne = Promise.resolve(), wanted = new Set(), before = wanted;
   /** Only what you see stays. A big photo needs about 100 MB while it opens. */
   async function smallCopy(id, photos) {
     if (!wanted.has(id)) return undefined;
@@ -485,6 +490,14 @@ export function start(store, root) {
       small.getContext('2d').drawImage(pic, 0, 0, small.width, small.height);
       return small;
     } finally { pic.close(); }
+  }
+  /** You want to see the pictures from your AIs in Soba. Only now it makes a sheet for them. */
+  async function makePictures() {
+    const own = known;
+    if (own.making) return;
+    own.making = true; update();
+    if (await store.makePictures()) { own.offer = false; own.asked = Promise.resolve(false); }
+    own.making = false; update();
   }
   async function shareFile(f) {
     if (navigator.share) { try { await navigator.share({ title: fileName(f), url: f.url }); store.say(say('Only people who may see the file can open it.'), 6); } catch { /* You closed the window. */ } return; }
@@ -507,7 +520,8 @@ export function start(store, root) {
       onpointerdown: (e) => { aside = next(e) && e.timeStamp - since > 350; }, onclick: (e) => { if (aside && next(e)) shut(); }, // The second tap of a double tap, or a mouse that only ends up there, doesn't close it.
       oncancel: (e) => { e.preventDefault(); shut(); }, onclose: (e) => { if (e.target.isConnected) shut(); }, born: (el) => { since = performance.now(); aside = false; el.showModal(); }, leave: (el) => el.close() }, // Closed like this, the keyboard goes back to where it was.
       h('div', { class: 'inside' }, look(f), h('h2', { id: 'file', tabindex: -1, autofocus: true }, fileName(f)), h('p', { class: 'soft' }, aboutFile(f)),
-        f.url && f.kind === 'photo' && known.photos?.get(f.id) === false && h('p', { class: 'soft', key: 'closed' }, say('Soba can’t show this photo here. Tap “Open” to see it.')),
+        f.url && f.kind === 'photo' && known.photos?.get(f.id) === false && (known.offer ? h('div', { class: 'offer', key: 'offer' }, button(known.making ? say('One moment…') : say('Show my AIs’ pictures here'), makePictures), h('p', { class: 'soft' }, say('It makes a sheet in your Google Drive. Your AIs need to use the same Google account.')))
+          : h('p', { class: 'soft', key: 'closed' }, say('Soba can’t show this photo here. Tap “Open” to see it.'))),
         f.url && h('div', { class: 'acts' }, door(f.url, 'open', say('Open')), f.get && door(f.get, 'down', say('Download')), h('button', { type: 'button', class: 'act', onclick: () => shareFile(f) }, icon('share'), say('Share'))),
         h('p', { class: 'quiet', role: 'status' }, note || !f.url && say('This is made-up data, so the file isn’t saved.'))),
       h('button', { type: 'button', class: 'round', 'aria-label': say('Close'), onclick: shut }, icon('close')));
@@ -783,7 +797,7 @@ export function start(store, root) {
   function paint() {
     root.querySelectorAll('.scroll').forEach((el) => scrolls.set(el.place, el.scrollTop)); // So you come back to the same spot.
     if (was === 'open' && (store.phase !== 'open' || store.who !== whose)) forget(); // Someone else at this computer starts fresh, too.
-    was = store.phase; whose = store.who; wanted = new Set();
+    was = store.phase; whose = store.who; before = wanted; wanted = new Set();
     const parts = store.phase === 'open' ? main() : [welcome()], look = store.phase !== 'open' ? 'app start-page' : !DESK.matches ? 'app' : parts.length > 2 ? 'app desk three' : 'app desk';
     const next = [h('div', { class: look, key: 'app' }, parts), store.phase === 'open' && store.data && onTop() && fileWindow(onTop()), windows()].filter(Boolean);
     const busy = document.activeElement !== document.body;

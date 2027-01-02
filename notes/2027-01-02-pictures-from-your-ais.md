@@ -1,0 +1,1 @@
+- Your AIs can show you their pictures right in Soba. Tap “Show my AIs’ pictures here” on a picture that stays closed. Then Soba makes one more sheet, “Soba pictures”, in your own Google Drive, and your AIs put their pictures in there. Soba shares it with nobody, and your own sheet stays small.
