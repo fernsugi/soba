@@ -522,15 +522,13 @@ export class Soba {
   }
   /** Wipes the words of one finished item in Bin, for good. Only its time stays, so every row keeps its place, and a helper who saves something in that very moment loses nothing. */
   async wipe({ row, time, text }) {
-    const spot = { tab: 'Bin', row, col: 2, rows: 1, cols: 1 }, here = async () => { const [[line = []]] = await this.backend.read([{ ...spot, col: 1, cols: 2 }]); return at([line], 1, 1) === time && at([line], 1, 2) === text; };
-    if (!await here()) throw changed(); // Your helpers made the Book, and the rows moved? Then this could be someone else's.
+    const spot = { tab: 'Bin', row, col: 2, rows: 1, cols: 1 }, says = async (words) => { const [line] = await this.backend.read([{ ...spot, col: 1, cols: 2 }]); return at(line, 1, 1) === time && at(line, 1, 2) === words; };
+    if (!await says(text)) throw changed(); // Your helpers made the Book, and the rows moved? Then this could be something else.
     this.beforeWrite();
     await saving(() => this.backend.takeOut(spot, text));
     await afterSaving(async () => {
-      if (!await here()) return;
-      this.beforeWrite();
-      await this.backend.clear(spot); // Google doesn't find every kind of words, a number for example. It still says just the same, so now the box gets cleared.
-      if (await here()) throw unsure();
+      if (await says(text)) { this.beforeWrite(); await this.backend.clear(spot); } // Google's search skips some boxes, like one with a formula. It still says just the same, so now the box gets cleared.
+      if (!await says('')) throw changed(); // The row moved away in that very moment? Then the words are still somewhere, and nobody says “deleted”.
     });
   }
 
