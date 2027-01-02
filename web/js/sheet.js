@@ -530,6 +530,9 @@ export class Soba {
    * The new day comes last, when all the other rules are in and read back. Until then the old day stays, with “not finished yet” behind it. So nobody takes half of the rules for all of them.
    */
   async updateRules(list) {
+    if (!list.length) return;
+    const day = dayLine(list), wait = day && half(day.old);
+    if (!day) throw new SobaError(say('In your sheet, the line that says when the rules changed is different. Your AIs look there for new rules. So Soba changes nothing here.'));
     const still = async () => { const [grid] = await this.backend.read([{ tab: 'Soba' }]); if (list.some((r) => at(grid, r.row, 2) !== r.label || at(grid, r.row, 3) !== r.old)) throw changed(); };
     await still();
     await this.#add('Bin', 1, 2, [stamp(this.clock()), `Old house rules | ${list.map((r) => `${r.label}: ${r.old}`).join(' | ')}`]);
@@ -543,12 +546,11 @@ export class Soba {
       await this.backend.write({ tab: 'Soba', row, col: 3, rows: 1, cols: 1 }, [[words]]);
     };
     const all = async (want) => { const [grid] = await this.backend.read([{ tab: 'Soba' }]); if (list.some((r) => at(grid, r.row, 2) !== r.label || at(grid, r.row, 3) !== want(r))) throw changed(); };
-    const day = dayLine(list), wait = day && half(day.old);
     try {
-      if (day) await put(day, day.old, wait);
+      await put(day, day.old, wait);
       for (const r of list) if (r !== day) await put(r, r.old, r.words);
       await all((r) => (r === day ? wait : r.words));
-      if (day) { await put(day, wait, day.words); await all((r) => r.words); }
+      await put(day, wait, day.words); await all((r) => r.words);
     } catch (e) { throw !begun ? e : new SobaError(say('It stopped in the middle, so some rules may still be old. Your old words are safe in Bin. Tap “New rules are out!” to finish.'), { changed: true, signedOut: e.signedOut, keyEnded: e.keyEnded }); }
   }
 

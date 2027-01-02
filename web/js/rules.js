@@ -10,7 +10,7 @@ const HALF = ' (new rules are going in, not finished yet)', isHalf = (words) => 
 export const half = (words) => (isHalf(words) ? words : words.replace(DAY, (day) => day + HALF));
 /** Did it stop in the middle last time? */
 export const stopped = (list) => list.some((r) => isHalf(r.old));
-/** Which rule in the list says the day? It gets its new words last, when all the others are in. */
+/** Which rule in the list says the day? It gets its new words last, when all the others are in. Did somebody write that line in their own way? Then there's none, and nobody could see when all rules are in. So Soba changes nothing. */
 export const dayLine = (list) => list.find((r) => DAY.test(r.old) && DAY.test(r.words));
 /** One name for each rule. “In” stands there twice: once for people, and once for the AIs. */
 export const keys = (house) => { const agents = house.findIndex(([kind]) => kind === 'agents'); return house.map(([, label], i) => `${i < agents ? 'people' : 'agents'} ${label}`); };

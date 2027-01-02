@@ -5,7 +5,7 @@ import { blank } from '../js/blank.js';
 import { DemoSheet } from '../js/demo.js';
 import { HOUSE } from '../js/house.js';
 import { MADE_FOR, OLD } from '../js/old-rules.js';
-import { difference, half as halfDay, keys, mark, oldRules } from '../js/rules.js';
+import { dayLine, difference, half as halfDay, keys, mark, oldRules } from '../js/rules.js';
 import { Soba, SobaError } from '../js/sheet.js';
 import { Store } from '../js/store.js';
 import { address, sheet, signedIn, skip, tell } from './kitchen.mjs';
@@ -111,6 +111,14 @@ test('the connection drops at any step? Then nobody takes half of the rules for 
   }
   assert.ok(half > 40 && steps > half);
 });
+test('the line with the day is your own, or it’s gone? Then Soba changes nothing at all, and says why', async () => {
+  for (const mine of ['Be kind, and read everything.', '', 'last changed: today. Is it the same as on your last visit?', `Last changed: today. ${now('For agents').split('. ').slice(2).join('. ')}`]) {
+    const t = old(); t[DAY_ROW - 1][2] = mine; const [s, soba] = make(t), list = await soba.oldRules(), before = structuredClone(s.tabs);
+    assert.deepEqual(list.map((r) => r.row), [at('Cross-check')]); assert.equal(dayLine(list), undefined);
+    await assert.rejects(soba.updateRules(list), /the line that says when the rules changed is different/); assert.deepEqual(s.tabs, before); assert.equal(s.writes, 0);
+  }
+  const t = old(); t.splice(DAY_ROW - 1, 1); const [s, soba] = make(t), before = structuredClone(s.tabs); await assert.rejects(soba.updateRules(await soba.oldRules()), /when the rules changed/); assert.deepEqual(s.tabs, before, 'also without that whole row');
+});
 test('a friend changes a rule while the new ones go in? It stays, and the next tap brings the rest and the day', async () => {
   const t = old(); t[at('Take one job') - 1][2] = OLD['agents 🤝  Take one job'][0];
   const [s, soba] = make(t), list = await soba.oldRules(); let n = 0; assert.equal(list.length, 3);
@@ -155,6 +163,9 @@ test('Home tells you, its page shows each change, and only your tap does it', { 
   await tell('again', {}); await tell('rules', old()); await p.run(() => localStorage.removeItem('soba.later')); await start();
   await tell('friend', { tab: 'Soba', row: at('Cross-check'), col: 3, value: 'Ask my cat.' }); await p.tap('Update my rules'); await p.sees('Someone just updated this.');
   assert.equal((await sheet()).Soba[at('Cross-check') - 1][2], 'Ask my cat.'); assert.equal((await sheet()).Soba[DAY_ROW - 1][2], old()[DAY_ROW - 1][2]);
+  // The line with the day is your own? Then there's no button, only the reason.
+  const own = old(); own[DAY_ROW - 1][2] = 'Be kind, and read everything.'; await tell('again', {}); await tell('rules', own); await p.run(() => localStorage.removeItem('soba.later')); await start();
+  await p.sees('So Soba changes nothing here.'); await p.sees('See the newest rules'); assert.ok(!(await p.words()).includes('Update my rules')); await p.tap('Later'); await gone(); assert.deepEqual((await sheet()).Soba, own);
   // It stopped in the middle last time? Then Home says so, and one tap finishes it.
   const left = tab(); left[DAY_ROW - 1][2] = halfDay(old()[DAY_ROW - 1][2]); await tell('again', {}); await tell('rules', left);
   await p.go(`${address}/dev/pretend.html?test`); await p.tap('Open my Soba'); await p.tap('Miso'); await p.sees('Not finished yet. Tap to finish it.'); await p.wait(650); await p.tap('New rules are out!'); await p.sees('Last time it stopped in the middle.');

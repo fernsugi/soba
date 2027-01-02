@@ -1,6 +1,6 @@
 // Everything the page knows and does. It shows each change at once, and saves in order behind the scenes.
 import { fileLines, fileNote } from './filelist.js';
-import { mark, stopped } from './rules.js';
+import { dayLine, mark, stopped } from './rules.js';
 import { BOOK_WISH, filled, number, shown, Soba, SobaError, stamp } from './sheet.js';
 import { say } from './words.js';
 
@@ -392,6 +392,8 @@ export class Store {
   }
   /** Did it stop in the middle? Then Home keeps saying so until it's finished. */
   get halfRules() { return stopped(this.oldRules); }
+  /** Can Soba put the new rules in? Not without the line that says the day. */
+  get canUpdateRules() { return !!dayLine(this.oldRules); }
   /** Home tells you about new rules. You said “Later”? Then it comes back once, after three days, and again with the next new rules. */
   get newRules() {
     const { at = 0, times = 0, rules } = this.#stored(LATER, {})[number(this.#place)] ?? {};

@@ -386,8 +386,10 @@ export function start(store, root) {
   /** Our house rules have new words, and this sheet still has the old ones. One quiet line tells you. Nothing changes before you tap. */
   const rulesPage = () => (!store.oldRules.length ? quiet(say('Your rules are up to date.')) : [
     h('p', { class: 'words' }, store.halfRules ? say('Last time it stopped in the middle. Tap the button to finish. Here you see what’s left.') : say('Your AIs work by the rules in your sheet. Some of them have better words now. Here you see what changes.')),
-    h('p', { class: 'words' }, say('Your old rules go to Bin first. Rules that you changed yourself stay as they are.')),
-    button(say('Update my rules'), () => { back(); store.updateRules(); }, 'gold', { key: 'update' }), store.newRules && !store.halfRules && button(say('Later'), () => { back(); store.rulesLater(); }, '', { key: 'later' }),
+    store.canUpdateRules ? [h('p', { class: 'words' }, say('Your old rules go to Bin first. Rules that you changed yourself stay as they are.')), button(say('Update my rules'), () => { back(); store.updateRules(); }, 'gold', { key: 'update' })]
+      : [h('p', { class: 'words' }, say('In your sheet, the line that says when the rules changed is different. Your AIs look there for new rules. So Soba changes nothing here.')), h('p', { class: 'words' }, say('Want the new rules? Ask your AIs on Home: “Please bring our Soba rules up to date.”')),
+        h('a', { class: 'plain wide', key: 'rules', href: 'https://github.com/fernsugi/soba/blob/main/docs/house-rules.md', target: '_blank', rel: 'noopener noreferrer' }, icon('open'), say('See the newest rules'))],
+    store.newRules && !store.halfRules && button(say('Later'), () => { back(); store.rulesLater(); }, '', { key: 'later' }),
     store.oldRules.map((r) => { const { news, gone } = difference(r); return h('article', { class: 'card rule', key: `rule-${r.row}` }, h('h2', { class: 'head' }, r.label), filled(news) && h('div', { class: 'part' }, h('h3', {}, say('New')), fold(`new-${r.row}`, news)), filled(gone) && h('div', { class: 'part' }, h('h3', {}, say('Old')), fold(`old-${r.row}`, gone))); }),
   ]);
   const newRules = () => h('div', { class: 'card rows', key: 'rules' }, row({ symbol: 'again', title: say('New rules are out! 🍱'), state: store.halfRules ? say('Not finished yet. Tap to finish it.') : say('See what’s new for your AIs'), onclick: () => open({ room: 'rules' }) }));
