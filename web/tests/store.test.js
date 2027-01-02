@@ -118,10 +118,13 @@ test('Undo writes nothing, waiting it out saves', async () => {
   assert.equal(store.data.items.Task.length, 1);
 });
 test('a delete that didn’t work hides nothing: are your words really gone? Then you still hear about it', async () => {
-  const { store, sheet } = await make(); await store.ask('Tea?'); const { col } = store.data.items.Out.find((i) => i.cells[0] === 'Tea?');
-  sheet.tabs.Bin.push([stamp(new Date()), 'Out | Your request: Tea? | Agent’s answer: (blank) | Your reply: (blank)']); [3, 4, 5].forEach((row) => sheet.set('Out', row, col, '')); await store.refresh(); assert.equal(store.notice, null);
-  const old = store.data.bin.find((b) => b.item?.cells[0] === 'Tea?'); sheet.set('Bin', old.row, 2, 'Someone else’s words'); // Written over, so your words are nowhere now.
-  assert.equal(await store.wipe(old), false); await store.refresh(); assert.match(store.notice ?? 'nothing', /Your request: Tea\?/);
+  for (const drops of [false, true]) {
+    const { store, sheet } = await make(); await store.ask('Tea?'); const { col } = store.data.items.Out.find((i) => i.cells[0] === 'Tea?');
+    sheet.tabs.Bin.push([stamp(new Date()), 'Out | Your request: Tea? | Agent’s answer: (blank) | Your reply: (blank)']); [3, 4, 5].forEach((row) => sheet.set('Out', row, col, '')); await store.refresh(); assert.equal(store.notice, null);
+    const old = store.data.bin.find((b) => b.item?.cells[0] === 'Tea?'), over = () => sheet.set('Bin', old.row, 2, 'Someone else’s words'); // Written over, so your words are nowhere now.
+    if (drops) sheet.trouble = (what) => { if (what === 'takeOut') { over(); no('No connection right now. Please try again.', { maybeSaved: true })(); } }; else over(); // Or just when the net drops, before anything can be gone.
+    assert.equal(await store.wipe(old), false); sheet.trouble = null; await store.refresh(); assert.match(store.notice ?? 'nothing', /Your request: Tea\?/);
+  }
 });
 test('a wiped one leaves Bin at once, comes back when it didn’t work, and its words are in no note', async () => {
   const { store, sheet } = await make(), old = store.data.bin[0], has = () => store.data.bin.some((b) => b.text === old.text), { trouble } = sheet;
