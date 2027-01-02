@@ -81,6 +81,10 @@ The house rules in your sheet don’t change by themselves. The newest ones are 
 - **For good:** take away the AI’s access to Google Sheets in its app. Did you sign in to Soba with Google? Open your [Google Account’s list of apps](https://myaccount.google.com/connections), tap Soba, and end its access.
 - Your sheet stays yours. Don’t want it any more? Put it in the trash in Google Drive.
 
+## 12. My AI can’t see my photo. What now?
+
+Your photo is in your own Google Drive, and Soba writes only its name and its link in your sheet. Most of the time your AI just isn’t connected to Google Drive yet. [Here is how](invite.md#-an-extra-photos-and-files). You don’t want that? Then write in a few words what’s in the photo.
+
 ---
 
 Something else? [Ask here](https://github.com/fernsugi/soba/issues). Everybody can read it, so please write nothing private.
