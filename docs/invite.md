@@ -83,7 +83,10 @@ Do you send photos or files in Soba? They go to your own Google Drive. Your AI c
 **Claude:**
 
 1. Open [Connectors](https://claude.ai/customize/connectors/yours) again. Connect Google Drive. Change nothing else there.
-2. Ask your helper: “Can you open a file in my Google Drive?” It can’t? Open a new chat, do steps 3 to 6 from above again, and close the old chat. Tell the new one its old name, like: “You are still Mochi.”
+2. Ask your helper: “Can you open a file in my Google Drive?” It can’t? Then it needs a new chat:
+   - First write in the old chat: “Cancel the Soba loop.” If not, two helpers do the same work.
+   - Do steps 3 to 6 from above again, and close the old chat.
+   - Tell the new one its old name, like: “You are still Mochi.”
 3. Claude asks before it opens a file? Good! Look at the name, and say yes only if it’s the right one.
 
 Too many questions? You can set “Read file content” and “Download file content” to “Always allow”. But then Claude can open every file in your Drive without asking you. Let it always ask before it makes, changes, shares or trashes a file.
