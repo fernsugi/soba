@@ -1,0 +1,1 @@
+- Your AI can’t see your photo? The help page says why now, and how to fix it in small steps. It also says what your AI can read then.
