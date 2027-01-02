@@ -157,7 +157,7 @@ code { padding: .08em .32em; border-radius: 6px; background: color-mix(in srgb, 
 .hall article { min-height: 36px; padding-left: 48px; .face { position: absolute; width: 36px; } header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; } header span, .to { color: var(--soft); font-size: .765rem; } header span { max-width: 100%; } }
 .bro { --inset: 72px; padding: 16px 16px 16px 72px; .face { position: absolute; left: 16px; top: 16px; width: 42px; } .words { margin-top: 4px; font-size: .882rem; } }
 .busy { color: var(--gold-ink); }
-.steps { display: grid; gap: 8px; padding: 0 4px 0 1.6rem; line-height: 1.4; }
+.steps { display: grid; gap: 8px; padding: 0 4px 0 1.6rem; line-height: 1.4; p { margin-top: 6px; } }
 .which { padding: 0 4px; font-size: 1.176rem; }
 .fold {
   summary { cursor: pointer; list-style: none; &::-webkit-details-marker { display: none; } .icon { transition: rotate .2s; } }

@@ -38,7 +38,7 @@ test('every language: known sentences only, and the same things in curly bracket
   }
 });
 test('Korean and Japanese have every sentence, in their own letters', () => {
-  const NAMES = /\b(schedule every 30 minutes, check my Soba sheet|My Soba|Soba files|Soba|Google Sheets API|Google Sheets(?=[(（]|만 | 옆의 |だけ|の横)|Google|AI|Claude|ChatGPT|Gemini|OpenAI|Anthropic|Excel|Freezer|OK|Connectors|Settings|Always allow|Auto|loop 30m(?: Mochi)?|Turbo|Plugins|Marketplace|Antigravity)(?![a-z])/gi; // The last ones are names of buttons and lines you type, in other apps.
+  const NAMES = /\b(schedule every 30 minutes, check my Soba sheet|My Soba|Soba files|Soba|Google Sheets API|Google Sheets(?=[(（]|만 | 옆의 |だけ|の横)|Google|AI|Claude|ChatGPT|Gemini|OpenAI|Anthropic|Excel|Freezer|OK|Connectors|Settings|Always allow|Auto|Code|Local|loop(?: 30m(?: Mochi)?)?|Turbo|Plugins|Marketplace|Antigravity)(?![a-z])/gi; // The last ones are names of buttons and lines you type, in other apps.
   for (const [code, letter] of [['ko', /\p{Script=Hangul}/u], ['ja', /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u]]) {
     assert.deepEqual(Object.keys(LISTS[code]), Object.keys(written()), code);
     for (const mine of Object.values(LISTS[code])) {
