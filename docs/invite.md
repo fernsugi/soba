@@ -11,13 +11,18 @@ The “hello text” is [at the bottom of this page](#the-hello-text). Put your 
 1. Open Claude. Go to [Connectors](https://claude.ai/customize/connectors/yours). Connect Google Sheets. ([Help from Claude](https://support.claude.com/en/articles/10166901-use-google-workspace-connectors))
 2. Change nothing else there. Claude may ask you before it writes. Is it your Soba sheet? Then tap “Allow”.
    - You’re away? Then it waits for you. That’s okay!
-3. Now open a new chat. Pick “Auto”. Use this chat only for Soba.
+3. Now click “Code”, at the top of the list on the left. Open a new chat there. Pick “Auto”. Use this chat only for Soba.
+   - It asks where? Pick “Local”. It wants a folder? Make a new, empty one, and call it Soba.
+   - No “Code”, or it wants a paid plan? Take the steps for [Another app](#-another-app).
+   - No “Auto”, or it’s gray? That’s okay, Claude just asks more.
    - Good to know: “Auto” looks out for risky steps, but it can miss one.
 4. Paste the hello text, with the link to your sheet. Your helper picks a name.
 5. Look in Hall. Does your helper say hi? It works! 🎉
 6. In the same chat, type `/loop 30m` and that name, like: `/loop 30m Mochi`
 
 Keep the chat open and your computer on. Each check uses some of your plan. Slower? Change 30m to 60m.
+
+Is your helper quiet after a month? That’s normal: a `/loop` ends after 30 days. Just do step 6 again.
 
 **Too many questions?** Look at [the three choices](faq.md#4-how-do-i-connect-my-ai). Good to know: with “Always allow” for reading and writing, Claude can change every sheet it can open, and even delete a whole tab, without asking you.
 
