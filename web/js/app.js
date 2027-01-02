@@ -443,7 +443,7 @@ export function start(store, root) {
     const small = await (oneByOne = oneByOne.then(() => smallCopy(f.id, photos)).catch(() => null)); // One that doesn't open never stops the next one.
     if (known.photos !== photos) return; // You signed out while it came: then nothing of it stays.
     if (small === undefined) photos.delete(f.id); // No net? Then the page asks again next time.
-    if (small === null) { photos.set(f.id, false); update(); } // Google shows it to you, but not to Soba.
+    if (small === null || small === false) { photos.set(f.id, false); if (small === false) (known.closed ??= new Set()).add(f.id); update(); } // Google shows it to you, but not to Soba.
     if (!small) return;
     photos.set(f.id, (canvas) => { canvas.width = small.width; canvas.height = small.height; canvas.getContext('2d').drawImage(small, 0, 0); });
     update();
@@ -467,13 +467,25 @@ export function start(store, root) {
     try { await navigator.clipboard.writeText(f.url); store.say(say('The link is copied.')); } catch { store.say(say('Copying didn’t work.')); }
   }
   /** The files that a text talks about, each on a small card. A photo that Soba saved shows itself there. */
-  const fileCards = (text, how) => { const all = filesIn(text, how).filter((f) => f.id !== store.sheetID); return all.length > 0 && h('div', { class: 'filecards', key: `cards-${all[0].id}` }, all.map(fileCard)); };
+  const fileCards = (text, how) => { const all = filesIn(text, how).filter((f) => f.id !== store.sheetID); return all.length > 0 && h('div', { class: 'filecards', key: `cards-${all[0].id}` }, all.map(fileCard), showHere(all)); };
+  /** Photos from your AIs stay closed for Soba until you pick them in Google's window, once. */
+  const showHere = (all) => {
+    const closed = all.filter((f) => f.kind === 'photo' && known.closed?.has(f.id)).map((f) => f.id);
+    return closed.length > 0 && h('div', { class: 'showhere', key: 'showhere' }, button(say('Show photos here'), () => showPhotos(closed), '', { disabled: store.signingIn }), h('p', { class: 'soft' }, say('Pick them once in Google’s window. Then Soba can show them.')));
+  };
+  async function showPhotos(ids) {
+    const got = await store.openPhotos(ids.slice(0, 50)); // The address of Google's window has room for about that many.
+    if (!got) return; // You closed the window.
+    for (const id of got) { known.closed?.delete(id); known.photos?.delete(id); } // Now they come, like every other photo.
+    if (!got.length) store.say(say('Google didn’t give Soba a photo. Tap one, then “Open”.'));
+    update();
+  }
   const fileCard = (f) => { const all = files().find((x) => x.id === f.id) ?? f; fetchPhoto(all); return h('button', { type: 'button', key: `file-${f.id}`, class: 'card filecard', onclick: () => openFile(all) }, look(all), h('span', { class: 'title' }, fileName(all)), icon('go', 'end')); };
   function onefile({ file: old }) {
     const f = files().find((x) => x.id === old.id) ?? old;
     fetchPhoto(f);
     const door = (href, picture, words) => h('a', { class: 'act', href, target: '_blank', rel: 'noopener noreferrer' }, icon(picture), words);
-    return { content: () => [h('div', { class: 'onefile', key: f.id }, h('h1', { class: 'name', tabindex: -1 }, fileName(f)), look(f), h('p', { class: 'soft' }, aboutFile(f)), f.url && f.kind === 'photo' && known.photos?.get(f.id) === false && h('p', { class: 'soft', key: 'closed' }, say('Soba can’t show this photo here. Tap “Open” to see it.'))),
+    return { content: () => [h('div', { class: 'onefile', key: f.id }, h('h1', { class: 'name', tabindex: -1 }, fileName(f)), look(f), h('p', { class: 'soft' }, aboutFile(f)), f.url && f.kind === 'photo' && (showHere([f]) || (known.photos?.get(f.id) === false && h('p', { class: 'soft', key: 'closed' }, say('Soba can’t show this photo here. Tap “Open” to see it.'))))),
       h('div', { class: 'filedo', key: 'do' }, f.url ? [h('div', { class: 'acts' }, door(f.url, 'open', say('Open')), f.get && door(f.get, 'down', say('Download')), h('button', { type: 'button', class: 'act', onclick: () => shareFile(f) }, icon('share'), say('Share'))),
         quiet(say('Soba shares only the link. Only people who may see the file can open it.'))] : quiet(say('This is made-up data, so the file isn’t saved.')))] };
   }

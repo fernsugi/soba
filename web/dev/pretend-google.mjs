@@ -5,6 +5,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { DemoSheet, sample } from '../js/demo.js';
 import { area } from '../js/sheet.js';
 
+/** A friend's photo: all green, 40 by 30. */
+const PHOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACgAAAAeCAIAAADRv8uKAAAAK0lEQVR42u3NMQ0AAAgDsIlADjrRiww4mvRvavpExGKxWCwWi8VisVj8N17PcjZdpKpS2gAAAABJRU5ErkJggg==', 'base64').toString('latin1');
 const no = (code, status, message, more = {}) => ({ code, body: { error: { code, status, message, ...more } } });
 const why = (reason) => ({ details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason }] });
 /** Every kind of trouble you can switch on. */
@@ -39,6 +41,7 @@ export function pretend() {
       if (url.pathname === '/pretend/trouble') { google.trouble = JSON.parse(text); return say(200, {}); }
       if (url.pathname === '/pretend/friend') { friend(google.sheets['my-soba'], JSON.parse(text)); return say(200, {}); }
       if (url.pathname === '/pretend/long') { grow(google.sheets['my-soba'], JSON.parse(text)); return say(200, {}); }
+      if (url.pathname === '/pretend/picked') { for (const id of JSON.parse(text)) google.files.push({ id, name: id, type: 'image/png', size: PHOTO.length, data: PHOTO }); return say(200, {}); } // Your friend's photo. Now Soba may open it, too.
       if (url.pathname === '/pretend/files') return say(200, google.files.map(({ data, ...f }) => f));
       if (url.pathname === '/pretend/sheet') return say(200, google.sheets[url.searchParams.get('id') ?? 'my-soba'].tabs);
       if (url.pathname === '/pretend/again') { google.sheets['my-soba'] = soba(); google.trouble = null; google.calls = []; google.files = []; google.half.clear(); return say(200, {}); }

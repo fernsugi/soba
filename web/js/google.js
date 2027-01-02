@@ -90,11 +90,11 @@ export class GoogleSheets {
     const look = this.#folder; let home;
     try { home = await look; return await work({ id: file.mark, name: file.name, parents: [home] }); } catch (e) { if ((!home || e.code === 404) && this.#folder === look) this.#folder = null; throw e; }
   }
-  /** A photo that Soba saved, to look at. Null for everything else: Google shows Soba only its own files, and a very big one would take too long. */
+  /** A photo to look at. False when Google keeps it closed for Soba, because it isn't Soba's own and you didn't pick it. Null when there's nothing to show: not a photo, in the trash, or so big that it would take too long. */
   async photo(id) {
     const ask = (more, wait = 60000) => this.#net(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?${more}`, { method: 'GET', headers: { Authorization: `Bearer ${this.#key()}` }, signal: AbortSignal.timeout(wait), cache: 'no-store', referrerPolicy: 'no-referrer' });
     const about = await ask('fields=mimeType,size,trashed');
-    const no = (x) => { if (![403, 404].includes(x.status)) throw notSaved(x.status); return null; }; // Not Soba's file, or gone. Any other “no” may be over in a moment.
+    const no = (x) => { if (![403, 404].includes(x.status)) throw notSaved(x.status); return false; }; // Closed for Soba, or gone. Any other “no” may be over in a moment.
     if (!about.ok) return no(about);
     const { mimeType = '', size, trashed } = await about.json();
     if (trashed || !/^image\/(?!svg)/.test(mimeType) || !(Number(size) <= 10 * 1024 * 1024)) return null;
@@ -207,6 +207,18 @@ const stopped = () => Object.assign(new SobaError(say('You closed Google’s win
 /** The values from config.js, or none. During a trial the doors to Google show only at the address with #try at the end. */
 export const values = ({ trial = false, ...own }, end = '') => (trial && end !== '#try' ? {} : own);
 
+/** Asks Google whose key this is, so your words never go on with another account. Not sure who? Then nobody new comes in, and you can try again. */
+async function whose(key) {
+  for (let left = 2; left > 0; left -= 1) {
+    try {
+      const r = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress)', { headers: { Authorization: `Bearer ${key}` }, cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
+      const { user } = await r.json();
+      if (user.permissionId) return user;
+    } catch { /* Once more. */ }
+  }
+  throw new SobaError(say('We can’t reach Google right now. Please try again.'));
+}
+
 /** Google's own window, for signing in and for picking your sheet. No password ever reaches this page. */
 export class Google {
   #key = ''; #until = 0; #email = ''; #ready = null;
@@ -233,6 +245,11 @@ export class Google {
     if (!id) { this.signOut(); throw new SobaError(say('Google didn’t tell Soba which sheet you picked. Please try again.')); }
     return id;
   }
+  /** Photos that your AIs put in your Drive. Google's window shows only these, and from then on Soba may open the ones you pick, also next time. Gives their IDs. */
+  async pickPhotos(ids) {
+    const answer = await this.#window({ prompt: 'consent', trigger_onepick: true, allow_multiple: true, file_ids: ids.join(','), login_hint: this.#email || undefined });
+    return String(answer.picked_file_ids ?? '').split(',').filter((id) => ids.includes(id));
+  }
   async #window(more) {
     if (!this.ready) throw new SobaError(say('Google sign-in isn’t set up yet.'));
     await this.prepare();
@@ -247,23 +264,11 @@ export class Google {
       }).requestAccessToken();
     });
     if (!oauth2.hasGrantedAllScopes(answer, SCOPE)) throw new SobaError(say('Please tick the box for the files you pick when you sign in.'));
-    this.#key = answer.access_token; this.#until = Date.now() + (Number(answer.expires_in) - 60) * 1000;
-    await this.#ask();
+    const until = Date.now() + (Number(answer.expires_in) - 60) * 1000, user = await whose(answer.access_token);
+    // The key, its time and its person change all at once. Until here the old key counts, so nothing you save meanwhile goes out as somebody else. Is it somebody else? Then a sheet from before gets no key any more.
+    if (this.who && this.who !== user.permissionId) this.#round += 1;
+    this.#key = answer.access_token; this.#until = until; this.who = user.permissionId; this.#email = user.emailAddress ?? '';
     return answer;
-  }
-  /** Asks Google whose key this is, so your words never go on with another account. Not sure who? Then nobody comes in, and you can try again. */
-  async #ask() {
-    for (let left = 2; left > 0; left -= 1) {
-      try {
-        const r = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress)', { headers: { Authorization: `Bearer ${this.#key}` }, cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
-        const { user } = await r.json();
-        if (!user.permissionId) continue;
-        this.who = user.permissionId; this.#email = user.emailAddress ?? '';
-        return;
-      } catch { /* Once more. */ }
-    }
-    this.#key = ''; this.#until = 0;
-    throw new SobaError(say('We can’t reach Google right now. Please try again.'));
   }
   create() { return makeSheet(this.#key); }
   sheet(id) {

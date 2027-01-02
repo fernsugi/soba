@@ -1,0 +1,1 @@
+- Photos from your AIs can show themselves in Soba now. Tap “Show photos here” and pick them once in Google’s window. That’s all!
