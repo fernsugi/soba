@@ -59,8 +59,8 @@ export function start(store, root) {
     update();
     focusPage();
   }
-  /** The pages before the one you read. In a wide window they stay open next to it. */
-  const shelf = () => { const n = place.pages.findIndex((p) => !p.room); return n < 0 ? place.pages : place.pages.slice(0, n); };
+  /** The pages before the one you read, and a file is something you read, too. In a wide window they stay open next to it. */
+  const shelf = () => { const n = place.pages.findIndex((p) => !p.room || p.file); return n < 0 ? place.pages : place.pages.slice(0, n); };
   const open = (page) => go({ ...place, pages: [...(WIDE.matches ? shelf() : place.pages), page] });
   /** The arrow on a page leads to the page it belongs to. Often that's the one before. Did you come from another tab? Then it isn't. */
   function back() {

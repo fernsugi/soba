@@ -98,6 +98,14 @@ for (const [where, how] of [['on a phone', {}], ['on a computer', WIDE]]) test(`
   // A friend's photo: Google shows it to you, but not to Soba. So Soba says what to tap.
   await p.wait(650); await p.run(() => document.querySelector('.filecard').click()); await p.sees('Soba can’t show this photo here. Tap “Open” to see it.');
 });
+test('on a computer the first card is open by itself: its photo opens next to your list, and Back leads to the card', { skip }, async () => {
+  const p = await signedIn(WIDE), row = (await sheet()).In, col = 1 + row[2].findIndex((x, i) => i > 1 && x);
+  await tell('friend', { tab: 'In', row: 4, col, value: `Look:\n📎 bowl.png\n${D}bowl-1/view\nNice?` }); await p.run(() => store.refresh()); await p.sees('bowl.png'); await p.wait(650);
+  const first = () => p.run(() => document.querySelector('.reading h1, .reading .big')?.innerText); const title = await first();
+  await p.run(() => document.querySelector('.filecard').click()); await p.sees('Download'); assert.ok(await p.run(() => document.querySelector('.reading .onefile') && document.querySelector('.list')), 'the list stays on the left');
+  await p.tap('Back'); await p.until(() => !document.querySelector('.onefile')); assert.equal(await first(), title); assert.ok(await p.run(() => document.querySelector('.filecard')));
+  await p.tap('Files'); await p.tap('bowl.png'); await p.sees('Download'); await p.tap('Back'); await p.until(() => document.querySelector('.filerow')); assert.deepEqual(p.errors.filter((e) => !/404 .*\/files\/bowl-1\?/.test(e)), []);
+});
 /** What the small cards show: the real colour of a photo, or only a sign. */
 const faces = (p) => p.run(() => [...document.querySelectorAll('.filecard')].map((e) => { const c = e.querySelector('canvas'); return c ? [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data].slice(0, 3).join(' ') : 'sign'; }));
 test('you look at your card again: the photo itself is on its small card, and nobody has to tap it first', { skip }, async () => {
