@@ -32,12 +32,13 @@ You have more than one helper in the cloud?
 
 ## Want it more often? ⏰
 
-One schedule can run once an hour at most. But you can have more than one!
+In the cloud, one schedule runs once an hour at most. These ways help:
 
-- **One helper, twice an hour:** make two schedules with the same words, half an hour apart, like at :07 and :37.
-- **All helpers, twice an hour:** let the schedule that wakes them all run by itself, too, once an hour. Now each helper comes two times: once alone, and once with everybody.
+- **Right now:** press “Run now” on the schedule. Your helper comes at once.
+- **More than one helper:** give each one its own minute, like :07 and :37. Then somebody looks in every half hour.
+- **Every 30 minutes, the same helper:** use your own computer. [That’s how](invite.md)
 
-⚠️ More looks use more of your plan. Is it used up? Then your helpers can’t come until it fills up again. Did you turn on extra usage? Then more looks can cost money. So start with once an hour, and add a second one only for busy days. ([Claude’s page about the limits](https://code.claude.com/docs/en/routines))
+⚠️ More looks use more of your plan. Is it used up? Then your helpers can’t come until it fills up again. Did you turn on extra usage? Then more looks can cost money. So start with once an hour. ([Claude’s page about the limits](https://code.claude.com/docs/en/routines))
 
 ## Good to know 🌱
 

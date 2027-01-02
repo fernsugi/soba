@@ -1,1 +1,1 @@
-- New tip on the help page “Cloud or your own computer?”: how your AI in the cloud can look in twice an hour.
+- New tip on the help page “Cloud or your own computer?”: what to do when once an hour is not enough.
