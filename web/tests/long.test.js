@@ -17,7 +17,7 @@ test('nothing in the app can ask Google to move, cut or delete a row', () => {
   // One “find and replace” is fine, in exactly this shape: it empties one box, and only if the box still says exactly our words. Any other one is a no.
   // Other words go in there only for a delete in Bin: first a mark behind the same words, and if it's the wrong box, its own words again.
   assert.equal(all.map(([, code]) => code).join('').split(ONE_BOX).length, 2); const files = all.map(([f, code]) => [f, code.replace(ONE_BOX, 'ONE_BOX')]);
-  assert.deepEqual(files.flatMap(([, code]) => [...code.matchAll(/\.takeOut\(([^)]*)\)/g)].map((m) => m[1])), ['spot, old, marked', 'box, marked, old', 'box, marked', 'spot, text']);
+  assert.deepEqual(files.flatMap(([, code]) => [...code.matchAll(/\.takeOut\(([^)]*)\)/g)].map((m) => m[1])), ['spot, old, marked', 'box, marked', 'box, marked, old', 'spot, text']);
   assert.ok(files.length >= 12); for (const words of ['deleteDimension', 'cutPaste', 'insertDimension', 'moveDimension', 'deleteRange', 'deleteSheet', 'sortRange', 'updateCells', 'copyPaste', 'pasteData', 'insertDataOption=INSERT_ROWS']) assert.match(words, MOVES);
   assert.deepEqual(files.filter(([, code]) => MOVES.test(code)).map(([f, code]) => `${f}: ${MOVES.exec(code)[0]}`), []);
   // Google's door for many things in one step is used at two places only: for this one box, and to paint a sheet that Soba has just made. That changes the look, never a word.

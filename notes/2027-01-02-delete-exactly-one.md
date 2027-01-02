@@ -1,2 +1,3 @@
 - Two finished things in Bin say the very same? The small trash can now takes only the one you chose, even when a helper moves the rows in that very moment.
+- Even their time is the same? Then nobody can tell them apart. So Soba leaves both there and says why.
 - A delete that didn’t work hides nothing: are words you just sent really gone? Then Soba still tells you.

@@ -650,9 +650,10 @@ export class Store {
   finish(item) { this.soon(item.tab === 'Out' && item.needsYou ? say('Done! Moving to Bin…') : say('Moving to Bin…'), { show: (s) => s.remove(item) }, (soba) => soba.moveToBin(item)); }
   /** Deletes one finished item from Bin for good. The little window asked you already, so this doesn't wait for an Undo. */
   wipe(old) {
+    const seen = this.#real?.bin ?? [];
     return this.save(say('Deleting…'), { done: say('Deleted from Bin'), show: (s) => s.wipe(old) }, async (soba) => {
       const one = { soba, old }; this.#wiped.push(one);
-      try { await soba.wipe(old); } catch (e) { if (!e.maybeSaved) this.#wiped = this.#wiped.filter((w) => w !== one); throw e; } // It didn't go? Then it proves nothing about the words you sent.
+      try { await soba.wipe(old, seen); } catch (e) { if (!e.maybeSaved) this.#wiped = this.#wiped.filter((w) => w !== one); throw e; } // It didn't go? Then it proves nothing about the words you sent.
     });
   }
   sendDraft(item, who) {

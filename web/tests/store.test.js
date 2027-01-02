@@ -126,6 +126,11 @@ test('a delete that didn’t work hides nothing: are your words really gone? The
     assert.equal(await store.wipe(old), false); sheet.trouble = null; await store.refresh(); assert.match(store.notice ?? 'nothing', /Your request: Tea\?/);
   }
 });
+test('you see two that are just the same, and a helper takes one away while you tap: the other one stays', async () => {
+  const { store, sheet } = await make(), line = ['2026-12-26 10:00 JST', 'Hi there']; sheet.tabs.Bin = [['When', 'What'], [...line], [...line]]; await store.refresh();
+  sheet.tabs.Bin = [['When', 'What'], ['2026-12-26 09:00 JST', 'A'], [...line]]; assert.equal(await store.wipe(store.data.bin[1]), false); assert.match(store.toast.text, /tell them apart/); assert.equal(sheet.get('Bin', 3, 2), 'Hi there');
+  await store.refresh(); assert.equal(await store.wipe(store.data.bin[1]), true); assert.equal(sheet.get('Bin', 3, 2), '');
+});
 test('a wiped one leaves Bin at once, comes back when it didn’t work, and its words are in no note', async () => {
   const { store, sheet } = await make(), old = store.data.bin[0], has = () => store.data.bin.some((b) => b.text === old.text), { trouble } = sheet;
   sheet.trouble = offline; const no = store.wipe(old); assert.equal(has(), false); assert.ok(!JSON.stringify(store.unsentWords).includes(old.title));
